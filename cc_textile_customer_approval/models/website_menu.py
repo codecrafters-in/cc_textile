@@ -1,0 +1,11 @@
+from odoo import models
+
+
+class WebsiteMenu(models.Model):
+    _inherit = "website.menu"
+
+    def _compute_visible(self):
+        shop_menus = self.filtered(lambda menu: (menu.url or "")[:5] == "/shop")
+        for menu in shop_menus:
+            menu.is_visible = menu.website_id.has_ecommerce_access()
+        return super(WebsiteMenu, self - shop_menus)._compute_visible()

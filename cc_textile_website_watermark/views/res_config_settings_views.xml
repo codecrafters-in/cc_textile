@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_watermark" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.cc.textile.website.watermark</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="website_sale.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <setting id="ecommerce_access_setting" position="after">
+                <setting
+                    id="cc_textile_watermark_setting"
+                    string="Textile Watermark"
+                    help="Render customer-specific watermarked product images on the website without storing per-customer image copies."
+                >
+                    <field name="cc_textile_watermark_enabled"/>
+                    <div class="content-group" invisible="not cc_textile_watermark_enabled">
+                        <div class="row mt16">
+                            <label for="cc_textile_watermark_shop_size" class="col-lg-4 o_light_label"/>
+                            <field name="cc_textile_watermark_shop_size"/>
+                        </div>
+                        <div class="row">
+                            <label for="cc_textile_watermark_product_size" class="col-lg-4 o_light_label"/>
+                            <field name="cc_textile_watermark_product_size"/>
+                        </div>
+                        <div class="row">
+                            <label for="cc_textile_watermark_opacity" class="col-lg-4 o_light_label"/>
+                            <field name="cc_textile_watermark_opacity"/>
+                        </div>
+                        <div class="row">
+                            <label for="cc_textile_watermark_quality" class="col-lg-4 o_light_label"/>
+                            <field name="cc_textile_watermark_quality"/>
+                        </div>
+                    </div>
+                </setting>
+            </setting>
+        </field>
+    </record>
+</odoo>

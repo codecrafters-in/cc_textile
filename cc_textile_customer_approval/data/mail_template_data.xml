@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="mail_template_customer_review_request" model="mail.template">
+        <field name="name">B2B Customer Approval Review</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="subject">Review B2B customer: {{ object.display_name }}</field>
+        <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+        <field name="body_html" type="html">
+            <div>
+                <p>A customer submitted or updated B2B details and needs review.</p>
+                <p><strong>Customer:</strong> <t t-out="object.display_name"/></p>
+                <p><strong>Shop / Company:</strong> <t t-out="object.cc_textile_shop_name or ''"/></p>
+                <p><strong>Business Type:</strong> <t t-out="dict(object._fields['cc_textile_business_type'].selection).get(object.cc_textile_business_type, '')"/></p>
+                <p><strong>Mobile:</strong> <t t-out="object.cc_textile_mobile or object.phone or ''"/></p>
+                <p><strong>GST:</strong> <t t-out="object.cc_textile_gst_number or ''"/></p>
+                <p>Please open the contact in Odoo and approve, reject, or block the customer.</p>
+            </div>
+        </field>
+        <field name="auto_delete" eval="False"/>
+    </record>
+</odoo>
