@@ -16,9 +16,6 @@
                     <field name="cc_textile_approval_state"/>
                     <field name="cc_textile_details_submitted"/>
                     <field name="cc_textile_business_type"/>
-                    <field name="cc_textile_shop_name"/>
-                    <field name="cc_textile_gst_number"/>
-                    <field name="cc_textile_pincode"/>
                 </group>
             </xpath>
         </field>

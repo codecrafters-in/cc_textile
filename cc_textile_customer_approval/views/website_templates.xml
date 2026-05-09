@@ -1,123 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <template id="b2b_details" name="B2B Details">
-        <t t-call="website.layout">
-            <div id="wrap" class="oe_structure">
-                <section class="container py-5" style="max-width: 920px;">
-                    <div class="mb-4">
-                        <h1 class="mb-2">B2B Account Details</h1>
-                        <p class="text-muted mb-0">Submit your business details so our team can review your shop access.</p>
-                    </div>
-
-                    <div t-attf-class="alert alert-#{state_message['tone']}" role="status">
-                        <h4 class="alert-heading mb-2" t-out="state_message['title']"/>
-                        <p class="mb-0" t-out="state_message['body']"/>
-                    </div>
-
-                    <div t-if="submitted" class="alert alert-success" role="status">
-                        Your details were submitted successfully and are now waiting for approval.
-                    </div>
-                    <div t-if="error" class="alert alert-danger" role="alert">
-                        <t t-out="error"/>
-                    </div>
-
-                    <div t-if="partner.cc_textile_details_submitted and not show_form" class="card shadow-sm border-0 mb-4">
-                        <div class="card-body">
-                            <div class="row g-3">
-                                <div class="col-md-6">
-                                    <div class="text-muted small">Approval Status</div>
-                                    <div class="fw-semibold text-capitalize" t-out="partner.cc_textile_approval_state"/>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="text-muted small">Business Type</div>
-                                    <div class="fw-semibold" t-out="dict(partner._fields['cc_textile_business_type'].selection).get(partner.cc_textile_business_type, '-')"/>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="text-muted small">Shop / Company</div>
-                                    <div class="fw-semibold" t-out="partner.cc_textile_shop_name or '-'"/>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="text-muted small">Mobile</div>
-                                    <div class="fw-semibold" t-out="partner.cc_textile_mobile or partner.phone or '-'"/>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="text-muted small">GST Number</div>
-                                    <div class="fw-semibold" t-out="partner.cc_textile_gst_number or '-'"/>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="text-muted small">State / Pincode</div>
-                                    <div class="fw-semibold">
-                                        <t t-out="partner.state_id.name or '-'"/>
-                                        <t t-if="partner.zip"> - <t t-out="partner.zip"/></t>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="d-flex flex-wrap gap-2 mt-4">
-                                <a href="/b2b/details?edit=1" class="btn btn-outline-primary">Edit Details</a>
-                                <a t-if="partner.cc_textile_approval_state == 'approved'" href="/shop" class="btn btn-primary">Go to Shop</a>
-                            </div>
-                        </div>
-                    </div>
-
-                    <form t-if="show_form" action="/b2b/details" method="post" class="card shadow-sm border-0">
-                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                        <div class="card-body">
-                            <div t-if="partner.cc_textile_details_submitted" class="alert alert-warning">
-                                Updating these details will move your account back to pending review and shop access will pause until approval.
-                            </div>
-                            <div class="row g-3">
-                                <div class="col-md-6">
-                                    <label class="form-label" for="business_type">Business Type</label>
-                                    <select name="business_type" id="business_type" class="form-select" required="required">
-                                        <option value="">Select business type</option>
-                                        <option value="retailer" t-att-selected="(post.get('business_type') or partner.cc_textile_business_type) == 'retailer'">Retailer</option>
-                                        <option value="wholesaler" t-att-selected="(post.get('business_type') or partner.cc_textile_business_type) == 'wholesaler'">Wholesaler</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label" for="shop_name">Shop / Company Name</label>
-                                    <input name="shop_name" id="shop_name" class="form-control" required="required" t-att-value="post.get('shop_name') or partner.cc_textile_shop_name or ''"/>
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label" for="mobile">Mobile</label>
-                                    <input name="mobile" id="mobile" class="form-control" required="required" t-att-value="post.get('mobile') or partner.cc_textile_mobile or partner.phone or ''"/>
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label" for="gst_number">GST Number</label>
-                                    <input name="gst_number" id="gst_number" class="form-control" required="required" t-att-value="post.get('gst_number') or partner.cc_textile_gst_number or ''"/>
-                                </div>
-                                <div class="col-12">
-                                    <label class="form-label" for="street">Address</label>
-                                    <input name="street" id="street" class="form-control" required="required" t-att-value="post.get('street') or partner.street or ''"/>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label" for="city">City</label>
-                                    <input name="city" id="city" class="form-control" required="required" t-att-value="post.get('city') or partner.city or ''"/>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label" for="state_id">State</label>
-                                    <select name="state_id" id="state_id" class="form-select" required="required">
-                                        <option value="">Select state</option>
-                                        <t t-foreach="states" t-as="state">
-                                            <option t-att-value="state.id" t-att-selected="int(post.get('state_id') or partner.state_id.id or 0) == state.id">
-                                                <t t-out="state.display_name"/>
-                                            </option>
-                                        </t>
-                                    </select>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label" for="pincode">Pincode</label>
-                                    <input name="pincode" id="pincode" class="form-control" required="required" t-att-value="post.get('pincode') or partner.zip or partner.cc_textile_pincode or ''"/>
-                                </div>
-                            </div>
-                            <div class="d-flex flex-wrap gap-2 mt-4">
-                                <button type="submit" class="btn btn-primary">Submit for Approval</button>
-                                <a t-if="partner.cc_textile_details_submitted" href="/b2b/details" class="btn btn-outline-secondary">Cancel</a>
-                            </div>
-                        </div>
-                    </form>
-                </section>
+    <template id="portal_my_details_b2b_customer_approval" inherit_id="portal.portal_my_details" name="B2B Approval on My Account">
+        <xpath expr="//div[@name='address_details']" position="inside">
+            <div t-if="cc_textile_b2b_partner" class="col-12 mb-3" style="order: -10;">
+                <div t-attf-class="alert alert-#{cc_textile_b2b_message['tone']} mb-2" role="status">
+                    <h4 class="alert-heading mb-1" t-out="cc_textile_b2b_message['title']"/>
+                    <p class="mb-0" t-out="cc_textile_b2b_message['body']"/>
+                </div>
+                <div t-if="cc_textile_b2b_submitted" class="alert alert-success mb-2" role="status">
+                    Your account details were saved and submitted for approval.
+                </div>
             </div>
-        </t>
+            <div t-if="cc_textile_b2b_partner" id="div_cc_business_type" class="col-lg-6 mb-2" style="order: -9;">
+                <label class="col-form-label" for="cc_textile_business_type">Business Type</label>
+                <select name="cc_textile_business_type" id="cc_textile_business_type" class="form-select" required="required">
+                    <option value="">Select business type</option>
+                    <t t-foreach="cc_textile_b2b_selection.items()" t-as="business_type_item">
+                        <option t-att-value="business_type_item[0]" t-att-selected="cc_textile_b2b_partner.cc_textile_business_type == business_type_item[0]">
+                            <t t-out="business_type_item[1]"/>
+                        </option>
+                    </t>
+                </select>
+            </div>
+            <div t-if="cc_textile_b2b_partner" class="w-100" style="order: -8;"/>
+        </xpath>
+        <xpath expr="//t[@t-call='portal.address_footer']" position="replace">
+            <div class="d-flex flex-column flex-md-row align-items-center justify-content-between mt32 mb32">
+                <a
+                    role="button"
+                    t-att-href="discard_url or '/my/'"
+                    class="btn btn-outline-secondary w-100 w-md-auto order-md-1 order-3"
+                >
+                    <i class="fw-light fa fa-angle-left me-2"/>Discard
+                </a>
+                <div class="position-relative w-100 d-flex d-md-none justify-content-center align-items-center order-2 my-2 opacity-75">
+                    <hr class="w-100"/>
+                    <span class="px-3">or</span>
+                    <hr class="w-100"/>
+                </div>
+                <button id="save_address" class="btn btn-primary w-100 w-md-auto order-1 order-md-3">
+                    <t t-if="cc_textile_b2b_partner">Submit for Approval</t>
+                    <t t-else="">Save Address</t>
+                    <i class="fw-light fa fa-angle-right ms-2"/>
+                </button>
+            </div>
+        </xpath>
+    </template>
+
+    <template id="portal_my_home_b2b_customer_approval_status" inherit_id="portal.portal_my_home" name="B2B Approval Status on Portal Home">
+        <xpath expr="//div[@id='oe_structure_portal_my_home_1']" position="after">
+            <t t-set="cc_textile_home_partner" t-value="request.env.user.partner_id"/>
+            <div t-if="cc_textile_home_partner and not request.env.user._is_internal()" class="alert mt-3"
+                t-attf-class="alert mt-3 alert-#{'success' if cc_textile_home_partner.cc_textile_approval_state == 'approved' and cc_textile_home_partner.cc_textile_details_submitted else 'warning' if cc_textile_home_partner.cc_textile_approval_state in ('rejected', 'blocked') else 'info'}">
+                <div class="d-flex flex-column flex-md-row justify-content-between gap-2">
+                    <div>
+                        <strong>B2B Approval Status:</strong>
+                        <span t-if="cc_textile_home_partner.cc_textile_details_submitted" class="text-capitalize" t-out="cc_textile_home_partner.cc_textile_approval_state"/>
+                        <span t-else="">Details Required</span>
+                        <div class="small mt-1">
+                            <t t-if="cc_textile_home_partner.cc_textile_approval_state == 'approved' and cc_textile_home_partner.cc_textile_details_submitted">
+                                Your shop access is active.
+                            </t>
+                            <t t-elif="cc_textile_home_partner.cc_textile_approval_state == 'pending' and cc_textile_home_partner.cc_textile_details_submitted">
+                                Your details are waiting for review.
+                            </t>
+                            <t t-elif="cc_textile_home_partner.cc_textile_approval_state in ('rejected', 'blocked')">
+                                If you think this is a mistake, please contact the owner or resubmit your details.
+                            </t>
+                            <t t-else="">
+                                Complete your account details and submit them for approval.
+                            </t>
+                        </div>
+                    </div>
+                    <a href="/my/account" class="btn btn-outline-primary align-self-start">Open Account Details</a>
+                </div>
+            </div>
+        </xpath>
     </template>
 </odoo>

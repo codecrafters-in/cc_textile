@@ -1,6 +1,6 @@
 from markupsafe import Markup
 
-from odoo import _, fields, models
+from odoo import _, api, fields, models
 
 
 class ResPartner(models.Model):
@@ -29,19 +29,14 @@ class ResPartner(models.Model):
         string="Business Type",
         tracking=True,
     )
-    cc_textile_shop_name = fields.Char(string="Shop / Company Name", tracking=True)
-    cc_textile_gst_number = fields.Char(string="GST Number", tracking=True)
-    cc_textile_mobile = fields.Char(string="Mobile", tracking=True)
-    cc_textile_pincode = fields.Char(string="Pincode")
+
+    @api.model
+    def _get_frontend_writable_fields(self):
+        return super()._get_frontend_writable_fields() | {"cc_textile_business_type"}
 
     def cc_textile_is_approved_for_shop(self):
         self.ensure_one()
         return self.cc_textile_details_submitted and self.cc_textile_approval_state == "approved"
-
-    def cc_textile_can_access_shop(self):
-        self.ensure_one()
-        users = self.user_ids.filtered(lambda user: not user._is_public())
-        return bool(users) and self.cc_textile_is_approved_for_shop()
 
     def action_cc_textile_approve(self):
         self.write({"cc_textile_approval_state": "approved", "cc_textile_details_submitted": True})
