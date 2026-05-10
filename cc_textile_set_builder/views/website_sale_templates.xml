@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="product_textile_set_selector" inherit_id="website_sale.product" name="Textile Set Selector">
+        <xpath expr="//t[@name='variant_info']/div[contains(@t-attf-class, 'o_wsale_product_details_content_section_attributes')]" position="after">
+            <t t-if="product.sudo().cc_textile_set_id">
+                <t t-set="cc_textile_selector_data" t-value="product.sudo().cc_textile_set_id._cc_textile_get_website_selector_data()"/>
+                <div
+                    t-if="cc_textile_selector_data.get('options')"
+                    class="o_wsale_product_details_content_section cc_textile_set_selector mb-4"
+                    t-att-data-cc-textile-set-data="json.dumps(cc_textile_selector_data)"
+                >
+                    <input type="hidden" name="cc_textile_set_combo_item_id"/>
+                    <input type="hidden" name="cc_textile_set_option_product_id"/>
+                    <input type="hidden" name="cc_textile_set_option_product_tmpl_id"/>
+
+                    <t t-foreach="cc_textile_selector_data.get('attributes')" t-as="attribute">
+                        <div class="cc_textile_set_attribute mb-3" t-att-data-attribute-id="attribute.get('id')">
+                            <h6 class="attribute_name mb-2">
+                                <t t-out="attribute.get('name')"/>
+                            </h6>
+                            <ul class="o_wsale_product_attribute d-flex flex-wrap gap-3 list-unstyled mb-0">
+                                <t t-foreach="attribute.get('values')" t-as="value">
+                                    <li
+                                        class="cc_textile_set_value"
+                                        t-att-data-attribute-id="attribute.get('id')"
+                                        t-att-data-value-id="value.get('id')"
+                                    >
+                                        <label class="col-form-label p-0">
+                                            <div class="form-check cursor-pointer">
+                                                <input
+                                                    type="radio"
+                                                    class="form-check-input cc_textile_set_value_input"
+                                                    t-att-title="value.get('name')"
+                                                    t-att-name="'cc_textile_set_attr_%s' % attribute.get('id')"
+                                                    t-att-value="value.get('id')"
+                                                    t-att-data-attribute-id="attribute.get('id')"
+                                                    t-att-data-value-id="value.get('id')"
+                                                    t-attf-id="cc_textile_set_attr_{{attribute.get('id')}}_{{value.get('id')}}"
+                                                    autocomplete="off"
+                                                />
+                                                <div class="radio_input_value form-check-label">
+                                                    <span t-out="value.get('name')"/>
+                                                </div>
+                                            </div>
+                                        </label>
+                                    </li>
+                                </t>
+                            </ul>
+                        </div>
+                    </t>
+                    <div class="text-muted small cc_textile_set_message"/>
+                </div>
+            </t>
+        </xpath>
+    </template>
+</odoo>

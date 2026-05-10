@@ -1,3 +1,5 @@
+import json
+
 from odoo import fields, models
 
 
@@ -44,6 +46,72 @@ class CcTextileSet(models.Model):
             'res_model': 'product.template',
             'res_id': self.product_tmpl_id.id,
             'view_mode': 'form',
+        }
+
+    def _cc_textile_get_website_selector_data(self):
+        self.ensure_one()
+        textile_set = self.sudo()
+        attributes = textile_set.matching_attribute_ids.sorted(
+            lambda attribute: (attribute.sequence, attribute.id)
+        )
+        options = []
+        values_by_attribute = {attribute.id: self.env['product.attribute.value'] for attribute in attributes}
+        combo_items_by_product = {
+            item.product_id.id: item
+            for item in textile_set.combo_id.combo_item_ids
+            if item.product_id
+        }
+
+        for option in textile_set.option_ids.sorted(lambda set_option: (set_option.sequence, set_option.id)):
+            if not option.product_id.active or not option.product_tmpl_id.active:
+                continue
+            combo_item = combo_items_by_product.get(option.product_id.id)
+            if not combo_item:
+                continue
+            try:
+                option_key = json.loads(option.option_key or '{}')
+            except json.JSONDecodeError:
+                option_key = {}
+            option_key = {
+                str(attribute_id): int(value_id)
+                for attribute_id, value_id in option_key.items()
+                if value_id
+            }
+            for attribute_id, value_id in option_key.items():
+                attribute_id = int(attribute_id)
+                if attribute_id in values_by_attribute:
+                    values_by_attribute[attribute_id] |= self.env['product.attribute.value'].browse(value_id)
+            options.append({
+                'id': option.id,
+                'name': option.name,
+                'key': option_key,
+                'product_id': option.product_id.id,
+                'product_tmpl_id': option.product_tmpl_id.id,
+                'combo_item_id': combo_item.id,
+            })
+
+        return {
+            'set_id': textile_set.id,
+            'attributes': [
+                {
+                    'id': attribute.id,
+                    'name': attribute.name,
+                    'display_type': attribute.display_type,
+                    'values': [
+                        {
+                            'id': value.id,
+                            'name': value.name,
+                            'html_color': value.html_color,
+                        }
+                        for value in values_by_attribute[attribute.id].exists().sorted(
+                            lambda value: (value.sequence, value.id)
+                        )
+                    ],
+                }
+                for attribute in attributes
+                if values_by_attribute[attribute.id]
+            ],
+            'options': options,
         }
 
 

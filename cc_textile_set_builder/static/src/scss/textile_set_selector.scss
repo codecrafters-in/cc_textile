@@ -1,0 +1,19 @@
+.cc_textile_set_selector {
+    .cc_textile_set_value {
+        .form-check-input,
+        .form-check-label {
+            cursor: pointer;
+        }
+    }
+
+    .cc_textile_set_value.css_not_available,
+    .cc_textile_set_value.disabled {
+        opacity: 0.45;
+        pointer-events: none;
+
+        .form-check-input,
+        .form-check-label {
+            cursor: not-allowed;
+        }
+    }
+}
