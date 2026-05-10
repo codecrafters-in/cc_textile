@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cc_textile_set_view_list" model="ir.ui.view">
+        <field name="name">cc.textile.set.list</field>
+        <field name="model">cc.textile.set</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="product_tmpl_id"/>
+                <field name="combo_id"/>
+                <field name="option_count"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="cc_textile_set_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.set.form</field>
+        <field name="model">cc.textile.set</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_open_combo_product" string="Open Combo Product" type="object" class="btn-primary" invisible="not product_tmpl_id"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1>
+                            <field name="name"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="code" readonly="1"/>
+                            <field name="product_tmpl_id" readonly="1"/>
+                            <field name="combo_id" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="matching_attribute_ids" widget="many2many_tags" readonly="1"/>
+                            <field name="active"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Options">
+                            <field name="option_ids" readonly="1">
+                                <list>
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="product_tmpl_id"/>
+                                    <field name="product_id"/>
+                                    <field name="bom_id"/>
+                                </list>
+                                <form>
+                                    <sheet>
+                                        <group>
+                                            <field name="name"/>
+                                            <field name="product_tmpl_id"/>
+                                            <field name="product_id"/>
+                                            <field name="bom_id"/>
+                                            <field name="component_summary"/>
+                                        </group>
+                                    </sheet>
+                                </form>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="cc_textile_set_action" model="ir.actions.act_window">
+        <field name="name">Textile Sets</field>
+        <field name="res_model">cc.textile.set</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="cc_textile_set_menu"
+        name="Textile Sets"
+        parent="sale.product_menu_catalog"
+        action="cc_textile_set_action"
+        sequence="25"/>
+</odoo>

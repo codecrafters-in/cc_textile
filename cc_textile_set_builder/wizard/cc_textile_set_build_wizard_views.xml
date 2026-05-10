@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cc_textile_set_build_wizard_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.set.build.wizard.form</field>
+        <field name="model">cc.textile.set.build.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="set_name"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="product_tmpl_ids" widget="many2many_tags"/>
+                        </group>
+                        <group>
+                            <field name="matching_attribute_ids" widget="many2many_tags" options="{'no_create': True}"/>
+                            <field name="publish_website"/>
+                        </group>
+                    </group>
+                    <separator string="Components"/>
+                    <field name="component_line_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="role_name"/>
+                            <field name="product_tmpl_id"/>
+                            <field name="match_mode"/>
+                            <field name="quantity"/>
+                            <field name="required"/>
+                        </list>
+                    </field>
+                    <button name="action_refresh_preview" string="Refresh Preview" type="object" class="btn-secondary"/>
+                    <separator string="Preview"/>
+                    <field name="option_line_ids" nolabel="1">
+                        <list editable="bottom" decoration-success="status == 'ready'" decoration-warning="status == 'blocked'">
+                            <field name="sequence" widget="handle"/>
+                            <field name="include"/>
+                            <field name="name"/>
+                            <field name="component_summary"/>
+                            <field name="status"/>
+                            <field name="status_message"/>
+                        </list>
+                        <form>
+                            <sheet>
+                                <group>
+                                    <field name="include"/>
+                                    <field name="name"/>
+                                    <field name="status"/>
+                                    <field name="status_message"/>
+                                </group>
+                                <field name="component_line_ids">
+                                    <list editable="bottom">
+                                        <field name="sequence" widget="handle"/>
+                                        <field name="role_name"/>
+                                        <field name="product_tmpl_id"/>
+                                        <field name="product_id"/>
+                                        <field name="quantity"/>
+                                        <field name="required"/>
+                                        <field name="match_note"/>
+                                    </list>
+                                </field>
+                            </sheet>
+                        </form>
+                    </field>
+                </sheet>
+                <footer>
+                    <button name="action_create_set_product" string="Create Set Product" type="object" class="btn-primary"/>
+                    <button string="Discard" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="cc_textile_set_build_wizard_action" model="ir.actions.act_window">
+        <field name="name">Build Textile Set</field>
+        <field name="res_model">cc.textile.set.build.wizard</field>
+        <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'form', 'view_id': ref('cc_textile_set_build_wizard_view_form')})]"/>
+        <field name="target">new</field>
+    </record>
+</odoo>

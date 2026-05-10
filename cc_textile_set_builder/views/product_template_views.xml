@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_product_template_build_textile_set" model="ir.actions.server">
+        <field name="name">Build Textile Set</field>
+        <field name="model_id" ref="product.model_product_template"/>
+        <field name="group_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="binding_model_id" ref="product.model_product_template"/>
+        <field name="state">code</field>
+        <field name="code">
+            if records:
+                action = records.action_open_textile_set_builder()
+        </field>
+    </record>
+
+    <record id="product_template_search_view_textile_set" model="ir.ui.view">
+        <field name="name">product.template.search.textile.set</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_search_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <filter string="Textile Sets" name="cc_textile_sets" domain="[('cc_textile_set_id', '!=', False)]"/>
+                <filter string="Textile Set Options" name="cc_textile_set_options" domain="[('cc_textile_set_option_id', '!=', False)]"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
