@@ -49,10 +49,14 @@ function findExactOption(data, selected) {
     return (data.options || []).find((option) => optionMatchesSelection(option, attributes, selected, true));
 }
 
+function optionIsAvailable(option) {
+    return Boolean(option?.is_available);
+}
+
 function valueIsAvailable(data, selected, attributeId, valueId) {
     const candidate = { ...selected, [String(attributeId)]: Number(valueId) };
     return (data.options || []).some((option) => (
-        optionMatchesSelection(option, data.attributes || [], candidate)
+        optionIsAvailable(option) && optionMatchesSelection(option, data.attributes || [], candidate)
     ));
 }
 
@@ -61,6 +65,14 @@ function setHiddenValue(selector, name, value) {
     if (input) {
         input.value = value || '';
     }
+}
+
+function isReadyForCart(selector) {
+    return Boolean(
+        selector.querySelector('input[name="cc_textile_set_combo_item_id"]')?.value &&
+        selector.querySelector('input[name="cc_textile_set_option_product_id"]')?.value &&
+        selector.querySelector('input[name="cc_textile_set_option_product_tmpl_id"]')?.value
+    );
 }
 
 function updateButtons(selector, enabled) {
@@ -77,6 +89,62 @@ function setMessage(selector, message) {
     if (messageElement) {
         messageElement.textContent = message || '';
     }
+}
+
+function getQuantityInput(selector) {
+    const container = selector.closest('#product_detail') || selector.closest('form') || document;
+    return container.querySelector('input[name="add_qty"], input[name="quantity"]');
+}
+
+function findSelectorFromElement(element) {
+    const container = element?.closest?.('#product_detail') || element?.closest?.('form');
+    return container?.querySelector(SELECTOR) || null;
+}
+
+function formatQty(qty) {
+    const number = Number(qty || 0);
+    return Number.isInteger(number) ? String(number) : String(number);
+}
+
+function updateQuantityLimit(selector, option, preferredQty = null, notify = true) {
+    const quantityInput = getQuantityInput(selector);
+    if (!quantityInput) {
+        return;
+    }
+    if (!optionIsAvailable(option)) {
+        quantityInput.removeAttribute('max');
+        delete quantityInput.dataset.max;
+        return;
+    }
+    const availableQty = Number(option.available_qty || 0);
+    const minQty = Number(quantityInput.dataset.min || 1);
+    const currentQty = Number(quantityInput.value || minQty);
+    const requestedQty = preferredQty === null ? currentQty : Number(preferredQty || minQty);
+    const nextQty = Math.max(minQty, Math.min(requestedQty, availableQty));
+    quantityInput.max = String(availableQty);
+    quantityInput.dataset.max = String(availableQty);
+    if (currentQty !== nextQty) {
+        quantityInput.value = String(nextQty);
+    }
+    if (notify && currentQty !== nextQty) {
+        quantityInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+}
+
+function updateSelectedOptionQuantityLimit(selector, preferredQty = null, notify = true) {
+    const exactOption = findExactOption(getSelectorData(selector), getSelectedValues(selector));
+    updateQuantityLimit(selector, exactOption, preferredQty, notify);
+}
+
+function getAvailabilityMessage(option) {
+    if (!option) {
+        return 'Select an available set option.';
+    }
+    if (!optionIsAvailable(option)) {
+        return `${option.name} is not available.`;
+    }
+    const qty = formatQty(option.available_qty);
+    return `${qty} ${Number(option.available_qty) === 1 ? 'set' : 'sets'} available.`;
 }
 
 function clearInvalidSelections(selector, changedAttributeId) {
@@ -128,13 +196,16 @@ function refreshSelector(selector, changedAttributeId = false) {
     });
 
     const exactOption = findExactOption(data, getSelectedValues(selector));
-    setHiddenValue(selector, 'cc_textile_set_combo_item_id', exactOption?.combo_item_id);
-    setHiddenValue(selector, 'cc_textile_set_option_product_id', exactOption?.product_id);
-    setHiddenValue(selector, 'cc_textile_set_option_product_tmpl_id', exactOption?.product_tmpl_id);
-    updateButtons(selector, Boolean(exactOption));
-    setMessage(selector, exactOption ? '' : 'Select an available set option.');
+    const canSellExactOption = optionIsAvailable(exactOption);
+    setHiddenValue(selector, 'cc_textile_set_combo_item_id', canSellExactOption && exactOption.combo_item_id);
+    setHiddenValue(selector, 'cc_textile_set_option_product_id', canSellExactOption && exactOption.product_id);
+    setHiddenValue(selector, 'cc_textile_set_option_product_tmpl_id', canSellExactOption && exactOption.product_tmpl_id);
+    setHiddenValue(selector, 'cc_textile_set_option_available_qty', canSellExactOption && exactOption.available_qty);
+    updateButtons(selector, canSellExactOption);
+    updateQuantityLimit(selector, exactOption);
+    setMessage(selector, getAvailabilityMessage(exactOption));
 
-    if (!attributes.length && exactOption) {
+    if (!attributes.length && canSellExactOption) {
         updateButtons(selector, true);
     }
 }
@@ -145,6 +216,9 @@ function preselectSingleOption(selector) {
         return;
     }
     const option = data.options[0];
+    if (!optionIsAvailable(option)) {
+        return;
+    }
     for (const [attributeId, valueId] of Object.entries(option.key || {})) {
         const input = selector.querySelector(
             `${VALUE_INPUT_SELECTOR}[data-attribute-id="${attributeId}"][value="${valueId}"]`
@@ -183,6 +257,20 @@ patch(WebsiteSale.prototype, {
         this.el.querySelectorAll(SELECTOR).forEach(initSelector);
     },
 
+    async onClickAdd(ev) {
+        const selector = findSelectorFromElement(ev.currentTarget);
+        if (selector) {
+            refreshSelector(selector);
+            if (!isReadyForCart(selector)) {
+                ev.preventDefault();
+                updateButtons(selector, false);
+                setMessage(selector, 'Select an available set option.');
+                return 0;
+            }
+        }
+        return super.onClickAdd(...arguments);
+    },
+
     _updateRootProduct(form) {
         super._updateRootProduct(...arguments);
         const selector = form.querySelector(SELECTOR);
@@ -194,12 +282,41 @@ patch(WebsiteSale.prototype, {
         const optionProductTemplateId = Number(
             selector.querySelector('input[name="cc_textile_set_option_product_tmpl_id"]')?.value
         );
+        const optionAvailableQty = Number(
+            selector.querySelector('input[name="cc_textile_set_option_available_qty"]')?.value
+        );
         Object.assign(this.rootProduct, {
             ccTextileSet: true,
             ccTextileSetComboItemId: comboItemId || false,
             ccTextileSetOptionProductId: optionProductId || false,
             ccTextileSetOptionProductTemplateId: optionProductTemplateId || false,
+            ccTextileSetOptionAvailableQty: optionAvailableQty || 0,
         });
+    },
+
+    onChangeQuantity(ev) {
+        const selector = findSelectorFromElement(ev.currentTarget);
+        if (selector) {
+            updateSelectedOptionQuantityLimit(selector, null, false);
+        }
+        const result = super.onChangeQuantity(...arguments);
+        if (selector) {
+            const quantityInput = getQuantityInput(selector);
+            updateSelectedOptionQuantityLimit(selector, Number(quantityInput?.value || 1), false);
+        }
+        return result;
+    },
+
+    async _onChangeCombinationStock(ev, parent, combination) {
+        const selector = findSelectorFromElement(parent);
+        const quantityInput = selector && getQuantityInput(selector);
+        const preferredQty = Number(quantityInput?.value || 1);
+        const result = await super._onChangeCombinationStock(...arguments);
+        if (selector) {
+            refreshSelector(selector);
+            updateSelectedOptionQuantityLimit(selector, preferredQty, false);
+        }
+        return result;
     },
 });
 

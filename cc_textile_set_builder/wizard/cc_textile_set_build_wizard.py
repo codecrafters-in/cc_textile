@@ -177,8 +177,10 @@ class CcTextileSetBuildWizard(models.TransientModel):
         kit_values = {
             'name': '%s - %s' % (self.set_name, option.name),
             'type': 'consu',
+            'is_storable': True,
             'sale_ok': True,
             'purchase_ok': False,
+            'allow_out_of_stock_order': False,
             'list_price': 0.0,
             'company_id': self.company_id.id,
         }

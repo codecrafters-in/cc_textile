@@ -1,6 +1,8 @@
 import json
 
 from odoo import fields, models
+from odoo.http import request
+from odoo.tools import float_round
 
 
 class CcTextileSet(models.Model):
@@ -51,6 +53,7 @@ class CcTextileSet(models.Model):
     def _cc_textile_get_website_selector_data(self):
         self.ensure_one()
         textile_set = self.sudo()
+        website, sale_order = textile_set._cc_textile_get_stock_context()
         attributes = textile_set.matching_attribute_ids.sorted(
             lambda attribute: (attribute.sequence, attribute.id)
         )
@@ -81,6 +84,7 @@ class CcTextileSet(models.Model):
                 attribute_id = int(attribute_id)
                 if attribute_id in values_by_attribute:
                     values_by_attribute[attribute_id] |= self.env['product.attribute.value'].browse(value_id)
+            availability = option._cc_textile_get_website_availability(website, sale_order)
             options.append({
                 'id': option.id,
                 'name': option.name,
@@ -88,6 +92,8 @@ class CcTextileSet(models.Model):
                 'product_id': option.product_id.id,
                 'product_tmpl_id': option.product_tmpl_id.id,
                 'combo_item_id': combo_item.id,
+                'available_qty': availability['available_qty'],
+                'is_available': availability['is_available'],
             })
 
         return {
@@ -113,6 +119,17 @@ class CcTextileSet(models.Model):
             ],
             'options': options,
         }
+
+    def _cc_textile_get_stock_context(self):
+        website = self.env['website'].get_current_website()
+        sale_order = self.env['sale.order']
+        try:
+            if request and getattr(request, 'website', False):
+                website = request.website
+                sale_order = request.cart
+        except RuntimeError:
+            pass
+        return website, sale_order
 
 
 class CcTextileSetOption(models.Model):
@@ -161,3 +178,17 @@ class CcTextileSetOption(models.Model):
                 '%s x %s' % (line.product_qty, line.product_id.display_name)
                 for line in option.bom_id.bom_line_ids
             )
+
+    def _cc_textile_get_website_availability(self, website, sale_order):
+        self.ensure_one()
+        product = self.product_id
+        max_quantity = product._get_max_quantity(website, sale_order) if website else None
+        if max_quantity is None:
+            available_qty = website._get_product_available_qty(product.sudo()) if website else product.sudo().free_qty
+        else:
+            available_qty = max_quantity
+        available_qty = float_round(max(available_qty, 0.0), precision_digits=0, rounding_method='DOWN')
+        return {
+            'available_qty': available_qty,
+            'is_available': available_qty > 0,
+        }

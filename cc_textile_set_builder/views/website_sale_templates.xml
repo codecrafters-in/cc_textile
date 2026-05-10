@@ -12,6 +12,7 @@
                     <input type="hidden" name="cc_textile_set_combo_item_id"/>
                     <input type="hidden" name="cc_textile_set_option_product_id"/>
                     <input type="hidden" name="cc_textile_set_option_product_tmpl_id"/>
+                    <input type="hidden" name="cc_textile_set_option_available_qty"/>
 
                     <t t-foreach="cc_textile_selector_data.get('attributes')" t-as="attribute">
                         <div class="cc_textile_set_attribute mb-3" t-att-data-attribute-id="attribute.get('id')">
