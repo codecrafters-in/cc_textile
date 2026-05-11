@@ -17,6 +17,21 @@ class CcTextileBundle(models.Model):
         copy=False,
         ondelete='restrict',
     )
+    is_published = fields.Boolean(
+        string='Published on Website',
+        related='product_tmpl_id.is_published',
+        readonly=False,
+    )
+    website_published = fields.Boolean(
+        string='Visible on Current Website',
+        related='product_tmpl_id.website_published',
+        readonly=False,
+    )
+    website_url = fields.Char(
+        string='Website URL',
+        related='product_tmpl_id.website_url',
+        readonly=True,
+    )
     product_id = fields.Many2one(
         'product.product',
         string='Bundle Variant',
@@ -55,6 +70,14 @@ class CcTextileBundle(models.Model):
             'res_id': self.product_tmpl_id.id,
             'view_mode': 'form',
         }
+
+    def website_publish_button(self):
+        self.ensure_one()
+        return self.product_tmpl_id.website_publish_button() if self.product_tmpl_id else False
+
+    def open_website_url(self):
+        self.ensure_one()
+        return self.product_tmpl_id.open_website_url() if self.product_tmpl_id else False
 
 
 class CcTextileBundleLine(models.Model):

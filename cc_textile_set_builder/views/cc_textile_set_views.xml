@@ -10,6 +10,7 @@
                 <field name="product_tmpl_id"/>
                 <field name="combo_id"/>
                 <field name="option_count"/>
+                <field name="is_published" optional="show"/>
                 <field name="company_id" groups="base.group_multi_company"/>
             </list>
         </field>
@@ -24,6 +25,12 @@
                     <button name="action_open_combo_product" string="Open Combo Product" type="object" class="btn-primary" invisible="not product_tmpl_id"/>
                 </header>
                 <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="website_publish_button" type="object" class="oe_stat_button" icon="fa-globe" invisible="not product_tmpl_id">
+                            <field name="is_published" widget="website_publish_button"/>
+                        </button>
+                        <field name="is_published" widget="website_redirect_button" invisible="not product_tmpl_id"/>
+                    </div>
                     <div class="oe_title">
                         <label for="name"/>
                         <h1>
@@ -39,6 +46,7 @@
                         <group>
                             <field name="company_id" groups="base.group_multi_company"/>
                             <field name="matching_attribute_ids" widget="many2many_tags" readonly="1"/>
+                            <field name="is_published" widget="boolean_toggle" invisible="not product_tmpl_id"/>
                             <field name="active"/>
                         </group>
                     </group>
