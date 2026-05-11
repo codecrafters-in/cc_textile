@@ -1,7 +1,11 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_cc_textile_set_user,cc.textile.set.user,model_cc_textile_set,base.group_user,1,1,1,0
 access_cc_textile_set_option_user,cc.textile.set.option.user,model_cc_textile_set_option,base.group_user,1,1,1,0
+access_cc_textile_bundle_user,cc.textile.bundle.user,model_cc_textile_bundle,base.group_user,1,1,1,0
+access_cc_textile_bundle_line_user,cc.textile.bundle.line.user,model_cc_textile_bundle_line,base.group_user,1,1,1,0
 access_cc_textile_set_build_wizard_user,cc.textile.set.build.wizard.user,model_cc_textile_set_build_wizard,base.group_user,1,1,1,1
 access_cc_textile_set_build_component_wizard_user,cc.textile.set.build.component.wizard.user,model_cc_textile_set_build_component_wizard,base.group_user,1,1,1,1
 access_cc_textile_set_build_option_wizard_user,cc.textile.set.build.option.wizard.user,model_cc_textile_set_build_option_wizard,base.group_user,1,1,1,1
 access_cc_textile_set_build_option_component_wizard_user,cc.textile.set.build.option.component.wizard.user,model_cc_textile_set_build_option_component_wizard,base.group_user,1,1,1,1
+access_cc_textile_bundle_build_wizard_user,cc.textile.bundle.build.wizard.user,model_cc_textile_bundle_build_wizard,base.group_user,1,1,1,1
+access_cc_textile_bundle_build_line_wizard_user,cc.textile.bundle.build.line.wizard.user,model_cc_textile_bundle_build_line_wizard,base.group_user,1,1,1,1

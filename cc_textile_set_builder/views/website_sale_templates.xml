@@ -52,6 +52,21 @@
                     <div class="text-muted small cc_textile_set_message"/>
                 </div>
             </t>
+            <t t-if="product.sudo().cc_textile_bundle_id">
+                <div class="o_wsale_product_details_content_section cc_textile_bundle_summary mb-4">
+                    <h6>This bundle includes</h6>
+                    <ul class="list-unstyled mb-0">
+                        <t t-foreach="product.sudo().cc_textile_bundle_id.line_ids.sorted('sequence')" t-as="bundle_line">
+                            <li class="d-flex justify-content-between gap-3 py-1">
+                                <span t-out="bundle_line.product_id.display_name"/>
+                                <span class="text-muted">
+                                    x <t t-out="bundle_line.quantity"/>
+                                </span>
+                            </li>
+                        </t>
+                    </ul>
+                </div>
+            </t>
         </xpath>
     </template>
 </odoo>

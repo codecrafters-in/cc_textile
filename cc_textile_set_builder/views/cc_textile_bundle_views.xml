@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cc_textile_bundle_view_list" model="ir.ui.view">
+        <field name="name">cc.textile.bundle.list</field>
+        <field name="model">cc.textile.bundle</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="product_tmpl_id"/>
+                <field name="bom_id"/>
+                <field name="line_count"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="cc_textile_bundle_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.bundle.form</field>
+        <field name="model">cc.textile.bundle</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_open_bundle_product" string="Open Bundle Product" type="object" class="btn-primary" invisible="not product_tmpl_id"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1>
+                            <field name="name"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="code" readonly="1"/>
+                            <field name="product_tmpl_id" readonly="1"/>
+                            <field name="product_id" readonly="1"/>
+                            <field name="bom_id" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="active"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Products">
+                            <field name="line_ids" readonly="1">
+                                <list>
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="product_id"/>
+                                    <field name="quantity"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Summary">
+                            <field name="component_summary" nolabel="1" readonly="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="cc_textile_bundle_action" model="ir.actions.act_window">
+        <field name="name">Textile Bundles</field>
+        <field name="res_model">cc.textile.bundle</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="cc_textile_bundle_menu"
+        name="Textile Bundles"
+        parent="sale.product_menu_catalog"
+        action="cc_textile_bundle_action"
+        sequence="26"/>
+</odoo>

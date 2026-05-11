@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cc_textile_bundle_build_wizard_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.bundle.build.wizard.form</field>
+        <field name="model">cc.textile.bundle.build.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="bundle_name"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="product_tmpl_ids" widget="many2many_tags"/>
+                        </group>
+                        <group>
+                            <field name="bundle_price"/>
+                            <field name="publish_website"/>
+                            <field name="final_available_qty" readonly="1"/>
+                        </group>
+                    </group>
+                    <separator string="Bundle Products"/>
+                    <field name="line_ids" nolabel="1">
+                        <list editable="bottom" decoration-success="status == 'ready'" decoration-warning="status == 'blocked'">
+                            <field name="sequence" widget="handle"/>
+                            <field name="product_tmpl_id"/>
+                            <field name="product_id"/>
+                            <field name="quantity"/>
+                            <field name="available_qty" readonly="1"/>
+                            <field name="possible_bundle_qty" readonly="1"/>
+                            <field name="status" readonly="1"/>
+                            <field name="status_message" readonly="1"/>
+                        </list>
+                    </field>
+                    <button name="action_refresh_availability" string="Refresh Availability" type="object" class="btn-secondary"/>
+                </sheet>
+                <footer>
+                    <button name="action_create_bundle_product" string="Create Bundle Product" type="object" class="btn-primary"/>
+                    <button string="Discard" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="cc_textile_bundle_build_wizard_action" model="ir.actions.act_window">
+        <field name="name">Build Textile Bundle</field>
+        <field name="res_model">cc.textile.bundle.build.wizard</field>
+        <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'form', 'view_id': ref('cc_textile_bundle_build_wizard_view_form')})]"/>
+        <field name="target">new</field>
+    </record>
+</odoo>
