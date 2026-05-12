@@ -49,6 +49,7 @@
             <form>
                 <header>
                     <button name="action_open_combo_product" string="Open Combo Product" type="object" class="btn-primary" invisible="not product_tmpl_id"/>
+                    <button name="action_open_media_upload_wizard" string="Add Option Media" type="object" class="btn-secondary" invisible="not option_ids"/>
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
@@ -82,30 +83,34 @@
                     </group>
                     <notebook>
                         <page string="Options">
-                            <field name="option_ids" mode="list,kanban">
-                                <list editable="bottom" create="0" delete="0">
-                                    <field name="sequence" widget="handle"/>
-                                    <field name="product_tmpl_id"/>
-                                    <field name="is_published" widget="boolean_toggle"/>
-                                    <field name="currency_id" column_invisible="True"/>
-                                    <field name="extra_price" widget="monetary" options="{'currency_field': 'currency_id', 'field_digits': True}"/>
-                                    <field name="final_price" widget="monetary" options="{'currency_field': 'currency_id', 'field_digits': True}"/>
-                                </list>
-                                <kanban class="o_kanban_mobile" create="0" delete="0">
+                            <field name="option_ids" mode="kanban">
+                                <kanban create="0" delete="0" default_order="sequence">
                                     <field name="currency_id"/>
+                                    <field name="kanban_image_128"/>
+                                    <field name="media_count"/>
+                                    <field name="product_tmpl_id"/>
                                     <templates>
                                         <t t-name="card">
-                                            <div class="d-flex align-items-start gap-2">
-                                                <div class="flex-grow-1">
-                                                    <field name="name" class="fw-bolder fs-5"/>
+                                            <div class="d-flex gap-3">
+                                                <field name="kanban_image_128" widget="image" class="rounded" style="width: 96px; height: 96px; object-fit: cover;"/>
+                                                <div class="flex-grow-1 min-w-0">
+                                                    <field name="name" class="fw-bolder fs-5 text-truncate d-block"/>
+                                                    <field name="product_tmpl_id" class="text-muted small text-truncate d-block"/>
+                                                    <div class="text-muted small">
+                                                        <field name="media_count"/> media
+                                                    </div>
+                                                    <div class="mt-2">
+                                                        <span class="text-muted">Extra</span>
+                                                        <field name="extra_price" widget="monetary" class="fw-medium ms-1"/>
+                                                    </div>
                                                 </div>
-                                                <field name="final_price" widget="monetary" class="fw-bolder text-nowrap"/>
+                                                <div class="text-end">
+                                                    <field name="final_price" widget="monetary" class="fw-bolder text-nowrap"/>
+                                                    <div class="mt-2">
+                                                        <field name="is_published" widget="boolean_toggle"/>
+                                                    </div>
+                                                </div>
                                             </div>
-                                            <footer class="pt-1 align-items-center">
-                                                <span class="text-muted">Extra</span>
-                                                <field name="extra_price" widget="monetary" class="fw-medium ms-1"/>
-                                                <field name="is_published" widget="boolean_toggle" class="ms-auto"/>
-                                            </footer>
                                         </t>
                                     </templates>
                                 </kanban>

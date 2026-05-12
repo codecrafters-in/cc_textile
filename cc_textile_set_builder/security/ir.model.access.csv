@@ -9,3 +9,5 @@ access_cc_textile_set_build_option_wizard_user,cc.textile.set.build.option.wizar
 access_cc_textile_set_build_option_component_wizard_user,cc.textile.set.build.option.component.wizard.user,model_cc_textile_set_build_option_component_wizard,base.group_user,1,1,1,1
 access_cc_textile_bundle_build_wizard_user,cc.textile.bundle.build.wizard.user,model_cc_textile_bundle_build_wizard,base.group_user,1,1,1,1
 access_cc_textile_bundle_build_line_wizard_user,cc.textile.bundle.build.line.wizard.user,model_cc_textile_bundle_build_line_wizard,base.group_user,1,1,1,1
+access_cc_textile_set_media_wizard_user,cc.textile.set.media.wizard.user,model_cc_textile_set_media_wizard,base.group_user,1,1,1,1
+access_cc_textile_set_media_wizard_line_user,cc.textile.set.media.wizard.line.user,model_cc_textile_set_media_wizard_line,base.group_user,1,1,1,1

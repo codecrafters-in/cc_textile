@@ -103,6 +103,19 @@ class CcTextileSet(models.Model):
         self.ensure_one()
         return self.product_tmpl_id.open_website_url() if self.product_tmpl_id else False
 
+    def action_open_media_upload_wizard(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Add Media to Set Options',
+            'res_model': 'cc.textile.set.media.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {
+                'default_set_id': self.id,
+            },
+        }
+
     def _cc_textile_get_website_selector_data(self):
         self.ensure_one()
         textile_set = self.sudo()
@@ -243,6 +256,14 @@ class CcTextileSetOption(models.Model):
         compute='_compute_final_price',
         help='Set sales price plus this option extra price.',
     )
+    kanban_image_128 = fields.Image(
+        string='Image',
+        compute='_compute_media_info',
+    )
+    media_count = fields.Integer(
+        string='Media',
+        compute='_compute_media_info',
+    )
     bom_id = fields.Many2one(
         'mrp.bom',
         string='Kit BoM',
@@ -264,6 +285,14 @@ class CcTextileSetOption(models.Model):
     def _compute_final_price(self):
         for option in self:
             option.final_price = option.set_id.list_price + option.extra_price
+
+    @api.depends('product_tmpl_id.image_128', 'product_tmpl_id.product_template_image_ids.image_128')
+    def _compute_media_info(self):
+        for option in self:
+            template = option.product_tmpl_id
+            media = template.product_template_image_ids.filtered('image_128')[:1]
+            option.kanban_image_128 = media.image_128 or template.image_128
+            option.media_count = len(template.product_template_image_ids)
 
     def _compute_component_summary(self):
         for option in self:

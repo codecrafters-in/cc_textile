@@ -1,2 +1,3 @@
 from . import cc_textile_set_build_wizard
 from . import cc_textile_bundle_build_wizard
+from . import cc_textile_set_media_wizard
