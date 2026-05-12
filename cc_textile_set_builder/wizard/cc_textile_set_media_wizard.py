@@ -56,26 +56,25 @@ class CcTextileSetMediaWizard(models.TransientModel):
         if self.replace_existing:
             templates.product_template_image_ids.unlink()
 
-        media_values = [
-            {
-                'name': line.name,
-                'sequence': line.sequence,
-                'image_1920': line.image_1920,
-                'video_url': line.video_url,
-            }
-            for line in lines
-        ]
+        first_image_line = lines.filtered('image_1920')[:1]
         image_values = []
         for template in templates:
+            main_image_line = self.env['cc.textile.set.media.wizard.line']
+            if first_image_line and (self.replace_existing or not template.image_1920):
+                template.image_1920 = first_image_line.image_1920
+                main_image_line = first_image_line
             image_values.extend(
                 {
-                    **media_value,
-                    'name': media_value['name'] or template.display_name,
+                    'name': line.name or template.display_name,
+                    'sequence': line.sequence,
+                    'image_1920': line.image_1920,
+                    'video_url': line.video_url,
                     'product_tmpl_id': template.id,
                 }
-                for media_value in media_values
+                for line in lines - main_image_line
             )
-        self.env['product.image'].create(image_values)
+        if image_values:
+            self.env['product.image'].create(image_values)
         return {'type': 'ir.actions.act_window_close'}
 
 
