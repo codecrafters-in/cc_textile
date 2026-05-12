@@ -9,6 +9,8 @@
                     <group>
                         <group>
                             <field name="bundle_name"/>
+                            <field name="product_categ_id"/>
+                            <field name="public_categ_ids" widget="many2many_tags"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                             <field name="product_tmpl_ids" widget="many2many_tags"/>
                         </group>

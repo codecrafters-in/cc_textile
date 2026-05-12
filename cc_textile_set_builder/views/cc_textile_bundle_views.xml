@@ -71,6 +71,8 @@
                             <field name="bom_id" readonly="1"/>
                             <field name="currency_id" invisible="1"/>
                             <field name="list_price" widget="monetary" options="{'currency_field': 'currency_id'}" invisible="not product_tmpl_id"/>
+                            <field name="categ_id" invisible="not product_tmpl_id"/>
+                            <field name="public_categ_ids" widget="many2many_tags" invisible="not product_tmpl_id"/>
                         </group>
                         <group>
                             <field name="company_id" groups="base.group_multi_company"/>
@@ -84,12 +86,14 @@
                                 <list editable="bottom" create="0" delete="0">
                                     <field name="sequence" widget="handle"/>
                                     <field name="product_id" readonly="1"/>
+                                    <field name="is_published" widget="boolean_toggle"/>
                                     <field name="quantity"/>
                                 </list>
                                 <form>
                                     <sheet>
                                         <group>
                                             <field name="product_id" readonly="1"/>
+                                            <field name="is_published" widget="boolean_toggle"/>
                                             <field name="quantity"/>
                                         </group>
                                     </sheet>
@@ -105,6 +109,9 @@
                                                     Qty <field name="quantity"/>
                                                 </span>
                                             </div>
+                                            <footer class="pt-1">
+                                                <field name="is_published" widget="boolean_toggle" class="ms-auto"/>
+                                            </footer>
                                         </t>
                                     </templates>
                                 </kanban>
@@ -156,6 +163,12 @@
     <menuitem id="cc_textile_bundle_menu"
         name="Textile Bundles"
         parent="sale.product_menu_catalog"
+        action="cc_textile_bundle_action"
+        sequence="26"/>
+
+    <menuitem id="cc_textile_bundle_inventory_menu"
+        name="Textile Bundles"
+        parent="stock.menu_stock_inventory_control"
         action="cc_textile_bundle_action"
         sequence="26"/>
 </odoo>

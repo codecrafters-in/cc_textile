@@ -43,6 +43,18 @@ class CcTextileBundle(models.Model):
         related='product_tmpl_id.list_price',
         readonly=False,
     )
+    categ_id = fields.Many2one(
+        'product.category',
+        string='Product Category',
+        related='product_tmpl_id.categ_id',
+        readonly=False,
+    )
+    public_categ_ids = fields.Many2many(
+        'product.public.category',
+        string='Website Categories',
+        related='product_tmpl_id.public_categ_ids',
+        readonly=False,
+    )
     pricelist_rule_ids = fields.One2many(
         related='product_tmpl_id.pricelist_rule_ids',
         readonly=False,
@@ -121,6 +133,11 @@ class CcTextileBundleLine(models.Model):
         related='product_id.product_tmpl_id',
         string='Product Template',
         store=True,
+    )
+    is_published = fields.Boolean(
+        string='Published',
+        related='product_tmpl_id.is_published',
+        readonly=False,
     )
     quantity = fields.Float(default=1.0, digits='Product Unit', required=True)
 

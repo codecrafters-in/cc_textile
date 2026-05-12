@@ -6,12 +6,14 @@
     'author': 'CodeCrafters',
     'depends': [
         'sale_mrp',
+        'stock',
         'website_sale',
         'website_sale_stock',
     ],
     'data': [
         'security/ir.model.access.csv',
         'data/ir_sequence_data.xml',
+        'data/product_category_data.xml',
         'views/cc_textile_set_views.xml',
         'views/cc_textile_bundle_views.xml',
         'wizard/cc_textile_set_build_wizard_views.xml',

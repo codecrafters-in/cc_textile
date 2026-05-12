@@ -10,6 +10,23 @@ class CcTextileBundleBuildWizard(models.TransientModel):
 
     bundle_name = fields.Char(required=True)
     company_id = fields.Many2one('res.company', default=lambda self: self.env.company, required=True)
+    product_categ_id = fields.Many2one(
+        'product.category',
+        string='Product Category',
+        default=lambda self: self.env.ref(
+            'cc_textile_set_builder.cc_textile_bundle_product_category',
+            raise_if_not_found=False,
+        ),
+        required=True,
+    )
+    public_categ_ids = fields.Many2many(
+        'product.public.category',
+        string='Website Categories',
+        default=lambda self: self.env.ref(
+            'cc_textile_set_builder.cc_textile_bundle_public_category',
+            raise_if_not_found=False,
+        ),
+    )
     product_tmpl_ids = fields.Many2many('product.template', string='Selected Products', readonly=True)
     bundle_price = fields.Float(string='Sales Price')
     publish_website = fields.Boolean(string='Publish Website Product')
@@ -144,6 +161,8 @@ class CcTextileBundleBuildWizard(models.TransientModel):
             'allow_out_of_stock_order': False,
             'list_price': self.bundle_price,
             'company_id': self.company_id.id,
+            'categ_id': self.product_categ_id.id,
+            'public_categ_ids': [Command.set(self.public_categ_ids.ids)],
             'cc_textile_bundle_id': bundle.id,
         }
         if 'website_published' in self.env['product.template']._fields:

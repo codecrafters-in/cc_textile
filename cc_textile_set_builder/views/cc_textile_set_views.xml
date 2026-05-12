@@ -70,6 +70,8 @@
                             <field name="combo_id" readonly="1"/>
                             <field name="currency_id" invisible="1"/>
                             <field name="list_price" widget="monetary" options="{'currency_field': 'currency_id'}" invisible="not product_tmpl_id"/>
+                            <field name="categ_id" invisible="not product_tmpl_id"/>
+                            <field name="public_categ_ids" widget="many2many_tags" invisible="not product_tmpl_id"/>
                         </group>
                         <group>
                             <field name="company_id" groups="base.group_multi_company"/>
@@ -84,6 +86,7 @@
                                 <list editable="bottom" create="0" delete="0">
                                     <field name="sequence" widget="handle"/>
                                     <field name="product_tmpl_id"/>
+                                    <field name="is_published" widget="boolean_toggle"/>
                                     <field name="currency_id" column_invisible="True"/>
                                     <field name="extra_price" widget="monetary" options="{'currency_field': 'currency_id', 'field_digits': True}"/>
                                     <field name="final_price" widget="monetary" options="{'currency_field': 'currency_id', 'field_digits': True}"/>
@@ -101,6 +104,7 @@
                                             <footer class="pt-1 align-items-center">
                                                 <span class="text-muted">Extra</span>
                                                 <field name="extra_price" widget="monetary" class="fw-medium ms-1"/>
+                                                <field name="is_published" widget="boolean_toggle" class="ms-auto"/>
                                             </footer>
                                         </t>
                                     </templates>
@@ -110,6 +114,7 @@
                                         <group>
                                             <field name="name"/>
                                             <field name="product_tmpl_id"/>
+                                            <field name="is_published" widget="boolean_toggle"/>
                                             <field name="currency_id" invisible="1"/>
                                             <field name="extra_price" widget="monetary" options="{'currency_field': 'currency_id', 'field_digits': True}"/>
                                             <field name="final_price" widget="monetary" options="{'currency_field': 'currency_id', 'field_digits': True}"/>
@@ -161,6 +166,12 @@
     <menuitem id="cc_textile_set_menu"
         name="Textile Sets"
         parent="sale.product_menu_catalog"
+        action="cc_textile_set_action"
+        sequence="25"/>
+
+    <menuitem id="cc_textile_set_inventory_menu"
+        name="Textile Sets"
+        parent="stock.menu_stock_inventory_control"
         action="cc_textile_set_action"
         sequence="25"/>
 </odoo>

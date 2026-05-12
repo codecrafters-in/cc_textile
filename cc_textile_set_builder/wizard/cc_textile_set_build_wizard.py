@@ -12,6 +12,23 @@ class CcTextileSetBuildWizard(models.TransientModel):
     set_name = fields.Char(required=True)
     set_price = fields.Float(string='Sales Price')
     company_id = fields.Many2one('res.company', default=lambda self: self.env.company, required=True)
+    product_categ_id = fields.Many2one(
+        'product.category',
+        string='Product Category',
+        default=lambda self: self.env.ref(
+            'cc_textile_set_builder.cc_textile_set_product_category',
+            raise_if_not_found=False,
+        ),
+        required=True,
+    )
+    public_categ_ids = fields.Many2many(
+        'product.public.category',
+        string='Website Categories',
+        default=lambda self: self.env.ref(
+            'cc_textile_set_builder.cc_textile_set_public_category',
+            raise_if_not_found=False,
+        ),
+    )
     product_tmpl_ids = fields.Many2many('product.template', string='Selected Products', readonly=True)
     matching_attribute_ids = fields.Many2many(
         'product.attribute',
@@ -146,6 +163,8 @@ class CcTextileSetBuildWizard(models.TransientModel):
             'purchase_ok': False,
             'list_price': self.set_price,
             'company_id': self.company_id.id,
+            'categ_id': self.product_categ_id.id,
+            'public_categ_ids': [Command.set(self.public_categ_ids.ids)],
             'cc_textile_set_id': textile_set.id,
             'combo_ids': [Command.set(combo.ids)],
         }
@@ -192,6 +211,8 @@ class CcTextileSetBuildWizard(models.TransientModel):
             'allow_out_of_stock_order': False,
             'list_price': 0.0,
             'company_id': self.company_id.id,
+            'categ_id': self.product_categ_id.id,
+            'public_categ_ids': [Command.set(self.public_categ_ids.ids)],
         }
         if 'website_published' in self.env['product.template']._fields:
             kit_values['website_published'] = False
