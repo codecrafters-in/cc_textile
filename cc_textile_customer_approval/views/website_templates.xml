@@ -3,6 +3,7 @@
     <template id="portal_my_details_b2b_customer_approval" inherit_id="portal.portal_my_details" name="B2B Approval on My Account">
         <xpath expr="//div[@name='address_details']" position="inside">
             <div t-if="cc_textile_b2b_partner" class="col-12 mb-3" style="order: -10;">
+                <input type="hidden" name="cc_textile_approval_submit" value="1"/>
                 <div t-attf-class="alert alert-#{cc_textile_b2b_message['tone']} mb-2" role="status">
                     <h4 class="alert-heading mb-1" t-out="cc_textile_b2b_message['title']"/>
                     <p class="mb-0" t-out="cc_textile_b2b_message['body']"/>
@@ -11,18 +12,6 @@
                     Your account details were saved and submitted for approval.
                 </div>
             </div>
-            <div t-if="cc_textile_b2b_partner" id="div_cc_business_type" class="col-lg-6 mb-2" style="order: -9;">
-                <label class="col-form-label" for="cc_textile_business_type">Business Type</label>
-                <select name="cc_textile_business_type" id="cc_textile_business_type" class="form-select" required="required">
-                    <option value="">Select business type</option>
-                    <t t-foreach="cc_textile_b2b_selection.items()" t-as="business_type_item">
-                        <option t-att-value="business_type_item[0]" t-att-selected="cc_textile_b2b_partner.cc_textile_business_type == business_type_item[0]">
-                            <t t-out="business_type_item[1]"/>
-                        </option>
-                    </t>
-                </select>
-            </div>
-            <div t-if="cc_textile_b2b_partner" class="w-100" style="order: -8;"/>
         </xpath>
         <xpath expr="//t[@t-call='portal.address_footer']" position="replace">
             <div class="d-flex flex-column flex-md-row align-items-center justify-content-between mt32 mb32">

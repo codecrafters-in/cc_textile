@@ -6,9 +6,12 @@
     "license": "LGPL-3",
     "author": "CodeCrafters",
     "website": "https://www.codecrafters.in",
-    "depends": ["website_sale", "auth_signup", "portal", "mail"],
+    "depends": ["website_sale", "auth_signup", "portal", "mail", "contacts", "product"],
     "data": [
+        "security/ir.model.access.csv",
+        "data/customer_type_data.xml",
         "data/mail_template_data.xml",
+        "views/customer_type_views.xml",
         "views/res_config_settings_views.xml",
         "views/res_partner_views.xml",
         "views/website_templates.xml",

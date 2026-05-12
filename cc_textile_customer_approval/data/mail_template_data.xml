@@ -10,7 +10,7 @@
                 <p>A customer submitted or updated B2B details and needs review.</p>
                 <p><strong>Customer:</strong> <t t-out="object.display_name"/></p>
                 <p><strong>Shop / Company:</strong> <t t-out="object.commercial_company_name or object.company_name or ''"/></p>
-                <p><strong>Business Type:</strong> <t t-out="dict(object._fields['cc_textile_business_type'].selection).get(object.cc_textile_business_type, '')"/></p>
+                <p><strong>Customer Type:</strong> <t t-out="object.cc_textile_customer_type_id.display_name or 'Not assigned yet'"/></p>
                 <p><strong>Mobile:</strong> <t t-out="object.phone or ''"/></p>
                 <p><strong>GST:</strong> <t t-out="object.vat or ''"/></p>
                 <p>Please open the contact in Odoo and approve, reject, or block the customer.</p>

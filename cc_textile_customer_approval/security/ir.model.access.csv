@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_cc_textile_customer_type_user,cc.textile.customer.type user,model_cc_textile_customer_type,base.group_user,1,0,0,0
+access_cc_textile_customer_type_system,cc.textile.customer.type system,model_cc_textile_customer_type,base.group_system,1,1,1,1

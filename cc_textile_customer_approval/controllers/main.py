@@ -53,9 +53,8 @@ def _cc_textile_state_message(partner):
     }
 
 
-def _cc_textile_validate_approval_details(partner, business_type):
+def _cc_textile_validate_approval_details(partner):
     required = [
-        (business_type, _("Business Type")),
         (partner.commercial_company_name or partner.company_name, _("Company Name")),
         (partner.phone, _("Phone")),
         (partner.vat, _("GST Number")),
@@ -72,7 +71,6 @@ def _cc_textile_validate_approval_details(partner, business_type):
 
 def _cc_textile_validate_approval_form(form_data):
     required = [
-        ("cc_textile_business_type", _("Business Type")),
         ("company_name", _("Company Name")),
         ("phone", _("Phone")),
         ("vat", _("GST Number")),
@@ -101,7 +99,6 @@ def _cc_textile_standard_details_snapshot(partner):
         "state_id": partner.state_id.id,
         "country_id": partner.country_id.id,
         "zip": partner.zip,
-        "cc_textile_business_type": partner.cc_textile_business_type,
     }
 
 
@@ -121,7 +118,6 @@ def _cc_textile_submitted_details_snapshot(form_data):
         "state_id": _int_or_false(form_data.get("state_id")),
         "country_id": _int_or_false(form_data.get("country_id")),
         "zip": (form_data.get("zip") or form_data.get("zipcode") or "").strip() or False,
-        "cc_textile_business_type": form_data.get("cc_textile_business_type") or False,
     }
 
 
@@ -153,7 +149,6 @@ class CCTextileCustomerPortal(CustomerPortal):
             "cc_textile_b2b_partner": False,
             "cc_textile_b2b_message": {"title": "", "body": "", "tone": "info"},
             "cc_textile_b2b_submitted": False,
-            "cc_textile_b2b_selection": {},
         })
         partner = _cc_textile_current_customer_partner()
         if not partner:
@@ -163,14 +158,13 @@ class CCTextileCustomerPortal(CustomerPortal):
             "cc_textile_b2b_partner": partner,
             "cc_textile_b2b_message": _cc_textile_state_message(partner),
             "cc_textile_b2b_submitted": request.httprequest.args.get("cc_b2b_submitted") == "1",
-            "cc_textile_b2b_selection": dict(partner._fields["cc_textile_business_type"].selection),
         })
         return values
 
     @http.route()
     def portal_address_submit(self, partner_id=None, **form_data):
         partner = _cc_textile_current_customer_partner()
-        is_approval_submit = partner and "cc_textile_business_type" in form_data
+        is_approval_submit = partner and form_data.get("cc_textile_approval_submit") == "1"
         before = _cc_textile_standard_details_snapshot(partner) if partner else {}
         _logger.info(
             "CC Textile approval submit received: partner=%s is_approval_submit=%s fields=%s",
@@ -206,15 +200,14 @@ class CCTextileCustomerPortal(CustomerPortal):
             _logger.info("CC Textile approval submit base portal validation failed: partner=%s feedback=%s", partner.id, feedback)
             return json.dumps(feedback)
 
-        business_type = form_data.get("cc_textile_business_type")
         submitted = _cc_textile_submitted_details_snapshot(form_data)
         approval_partner = updated_partner or partner
         approval_partner.invalidate_recordset()
-        error = _cc_textile_validate_approval_details(approval_partner, business_type)
+        error = _cc_textile_validate_approval_details(approval_partner)
         if error:
             _logger.info("CC Textile approval submit post-save validation failed: partner=%s error=%s", approval_partner.id, error)
             return json.dumps({
-                "invalid_fields": ["cc_textile_business_type"],
+                "invalid_fields": [],
                 "messages": [str(error)],
             })
 
@@ -225,7 +218,6 @@ class CCTextileCustomerPortal(CustomerPortal):
             or approval_partner.cc_textile_approval_state in ("rejected", "blocked")
         )
         write_values = {
-            "cc_textile_business_type": business_type,
             "cc_textile_details_submitted": True,
         }
         if should_request_review:

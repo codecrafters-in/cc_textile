@@ -1,6 +1,7 @@
 from markupsafe import Markup
 
 from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 
 
 class ResPartner(models.Model):
@@ -28,18 +29,53 @@ class ResPartner(models.Model):
         selection=[("retailer", "Retailer"), ("wholesaler", "Wholesaler")],
         string="Business Type",
         tracking=True,
+        help="Legacy field kept for existing records. Use Customer Type for new approvals.",
+    )
+    cc_textile_customer_type_id = fields.Many2one(
+        "cc.textile.customer.type",
+        string="Customer Type",
+        tracking=True,
     )
 
     @api.model
     def _get_frontend_writable_fields(self):
-        return super()._get_frontend_writable_fields() | {"cc_textile_business_type"}
+        return super()._get_frontend_writable_fields()
+
+    @api.onchange("cc_textile_customer_type_id")
+    def _onchange_cc_textile_customer_type_id(self):
+        for partner in self:
+            pricelist = partner.cc_textile_customer_type_id.pricelist_id
+            if pricelist:
+                partner.property_product_pricelist = pricelist
+
+    def write(self, vals):
+        res = super().write(vals)
+        if "cc_textile_customer_type_id" in vals:
+            self._cc_textile_apply_customer_type_pricelist()
+        return res
+
+    def _cc_textile_apply_customer_type_pricelist(self):
+        for partner in self:
+            pricelist = partner.cc_textile_customer_type_id.pricelist_id
+            if pricelist and partner.property_product_pricelist != pricelist:
+                partner.property_product_pricelist = pricelist
 
     def cc_textile_is_approved_for_shop(self):
         self.ensure_one()
         return self.cc_textile_details_submitted and self.cc_textile_approval_state == "approved"
 
     def action_cc_textile_approve(self):
-        self.write({"cc_textile_approval_state": "approved", "cc_textile_details_submitted": True})
+        for partner in self:
+            customer_type = partner.cc_textile_customer_type_id
+            if not customer_type:
+                raise UserError(_("Select a customer type before approving this customer."))
+            if not customer_type.pricelist_id:
+                raise UserError(_("Set a pricelist on customer type '%s' before approving this customer.", customer_type.display_name))
+        self.write({
+            "cc_textile_approval_state": "approved",
+            "cc_textile_details_submitted": True,
+        })
+        self._cc_textile_apply_customer_type_pricelist()
         self._cc_textile_post_state_message(_("Customer approved for website shop access."))
 
     def action_cc_textile_reject(self):

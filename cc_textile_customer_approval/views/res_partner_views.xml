@@ -11,12 +11,10 @@
                 <button name="action_cc_textile_block" type="object" string="Block B2B" class="oe_stat_button" icon="fa-lock" invisible="cc_textile_approval_state == 'blocked'"/>
                 <button name="action_cc_textile_set_pending" type="object" string="Set B2B Pending" class="oe_stat_button" icon="fa-clock-o" invisible="cc_textile_approval_state == 'pending'"/>
             </xpath>
-            <xpath expr="//page[@name='sales_purchases']" position="inside">
-                <group string="B2B Website Approval">
-                    <field name="cc_textile_approval_state"/>
-                    <field name="cc_textile_details_submitted"/>
-                    <field name="cc_textile_business_type"/>
-                </group>
+            <xpath expr="//field[@name='website']" position="after">
+                <field name="cc_textile_customer_type_id" options="{'no_create_edit': False}"/>
+                <field name="cc_textile_approval_state"/>
+                <field name="cc_textile_details_submitted"/>
             </xpath>
         </field>
     </record>
@@ -30,6 +28,7 @@
                 <filter string="B2B Pending" name="cc_textile_pending" domain="[('cc_textile_details_submitted','=',True), ('cc_textile_approval_state','=','pending')]"/>
                 <filter string="B2B Approved" name="cc_textile_approved" domain="[('cc_textile_approval_state','=','approved')]"/>
                 <filter string="B2B Blocked" name="cc_textile_blocked" domain="[('cc_textile_approval_state','=','blocked')]"/>
+                <filter string="Customer Type" name="cc_textile_customer_type" context="{'group_by': 'cc_textile_customer_type_id'}"/>
             </xpath>
         </field>
     </record>
