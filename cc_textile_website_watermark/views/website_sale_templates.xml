@@ -2,7 +2,7 @@
 <odoo>
     <template id="products_item_watermarked_primary_image" inherit_id="website_sale.products_item" name="CC Textile Watermarked Product Tile Images">
         <xpath expr="//span[hasclass('oe_product_image_img_wrapper_primary')]" position="replace">
-            <t t-if="website.cc_textile_watermark_enabled and not request.env.user._is_public()">
+            <t t-if="website.cc_textile_watermark_enabled and not request.env.user._is_public() and primary_image_holder.image_1920">
                 <span class="oe_product_image_img_wrapper oe_product_image_img_wrapper_primary d-flex h-100 justify-content-center align-items-center">
                     <img
                         t-att-src="'/cc_textile/watermark/%s/%s/%s' % (primary_image_holder._name, primary_image_holder.id, website.cc_textile_watermark_shop_size or '512')"
@@ -22,7 +22,7 @@
             </t>
         </xpath>
         <xpath expr="//span[hasclass('oe_product_image_img_wrapper_secondary')]" position="replace">
-            <t t-if="secondary_image_holder and website.cc_textile_watermark_enabled and not request.env.user._is_public()">
+            <t t-if="secondary_image_holder and website.cc_textile_watermark_enabled and not request.env.user._is_public() and secondary_image_holder.image_1920">
                 <span class="oe_product_image_img_wrapper oe_product_image_img_wrapper_secondary h-100 justify-content-center align-items-center">
                     <img
                         t-att-src="'/cc_textile/watermark/%s/%s/%s' % (secondary_image_holder._name, secondary_image_holder.id, website.cc_textile_watermark_shop_size or '512')"
@@ -45,7 +45,7 @@
 
     <template id="shop_product_image_watermarked_single" inherit_id="website_sale.shop_product_image" name="CC Textile Watermarked Single Product Image">
         <xpath expr="//span[@name='o_img_with_max_suggested_width']" position="replace">
-            <t t-if="website.cc_textile_watermark_enabled and not request.env.user._is_public()">
+            <t t-if="website.cc_textile_watermark_enabled and not request.env.user._is_public() and product_image.image_1920">
                 <span
                     name="o_img_with_max_suggested_width"
                     class="o_product_detail_img_wrapper d-flex align-items-start justify-content-center h-100 w-100 oe_unmovable"
@@ -75,7 +75,7 @@
             </t>
         </xpath>
         <xpath expr="//div[@t-else='']" position="replace">
-            <t t-if="website.cc_textile_watermark_enabled and not request.env.user._is_public()">
+            <t t-if="website.cc_textile_watermark_enabled and not request.env.user._is_public() and product_image.image_1920">
                 <div
                     t-att-class="image_classes + ' o_product_detail_img_wrapper oe_unmovable'"
                     t-attf-style="{{
