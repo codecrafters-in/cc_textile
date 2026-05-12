@@ -1,4 +1,6 @@
 import { patch } from '@web/core/utils/patch';
+import { localization } from '@web/core/l10n/localization';
+import { insertThousandsSep } from '@web/core/utils/numbers';
 import { CartService } from '@website_sale/js/cart_service';
 import { WebsiteSale } from '@website_sale/interactions/website_sale';
 
@@ -91,9 +93,64 @@ function setMessage(selector, message) {
     }
 }
 
+function getProductContainer(selector) {
+    return selector.closest('#product_detail') || selector.closest('form') || document;
+}
+
+function getPriceElement(selector) {
+    return getProductContainer(selector).querySelector('.oe_price .oe_currency_value');
+}
+
+function getPricePrecision(selector) {
+    const productPrice = getProductContainer(selector).querySelector('.product_price');
+    const precision = Number.parseInt(productPrice?.dataset.precision, 10);
+    return Number.isInteger(precision) ? precision : 2;
+}
+
+function parsePrice(text) {
+    const { thousandsSep, decimalPoint } = localization;
+    let value = String(text || '').replace(/[^0-9+\-.,]/g, '');
+    if (thousandsSep) {
+        value = value.split(thousandsSep).join('');
+    }
+    if (decimalPoint && decimalPoint !== '.') {
+        value = value.replace(decimalPoint, '.');
+    }
+    return Number(value) || 0;
+}
+
+function formatPrice(price, precision) {
+    const formatted = Number(price || 0).toFixed(precision).split('.');
+    const { thousandsSep, decimalPoint, grouping } = localization;
+    formatted[0] = insertThousandsSep(formatted[0], thousandsSep, grouping);
+    return formatted.join(decimalPoint);
+}
+
+function captureBasePrice(selector, force = false) {
+    if (!force && selector.__ccTextileSetBasePrice !== undefined) {
+        return;
+    }
+    const priceElement = getPriceElement(selector);
+    if (priceElement) {
+        selector.__ccTextileSetBasePrice = parsePrice(priceElement.textContent);
+    }
+}
+
+function updateDisplayedPrice(selector, option) {
+    captureBasePrice(selector);
+    const priceElement = getPriceElement(selector);
+    if (!priceElement || selector.__ccTextileSetBasePrice === undefined) {
+        return;
+    }
+    const extraPrice = optionIsAvailable(option) ? Number(option.extra_price || 0) : 0;
+    priceElement.textContent = formatPrice(
+        selector.__ccTextileSetBasePrice + extraPrice,
+        getPricePrecision(selector)
+    );
+}
+
 function getQuantityInput(selector) {
-    const container = selector.closest('#product_detail') || selector.closest('form') || document;
-    return container.querySelector('input[name="add_qty"], input[name="quantity"]');
+    return getProductContainer(selector).querySelector('input[name="add_qty"], input[name="quantity"]');
 }
 
 function findSelectorFromElement(element) {
@@ -203,6 +260,7 @@ function refreshSelector(selector, changedAttributeId = false) {
     setHiddenValue(selector, 'cc_textile_set_option_available_qty', canSellExactOption && exactOption.available_qty);
     updateButtons(selector, canSellExactOption);
     updateQuantityLimit(selector, exactOption);
+    updateDisplayedPrice(selector, exactOption);
     setMessage(selector, getAvailabilityMessage(exactOption));
 
     if (!attributes.length && canSellExactOption) {
@@ -234,6 +292,7 @@ function initSelector(selector) {
         return;
     }
     selector.__ccTextileSetInitialized = true;
+    captureBasePrice(selector, true);
     preselectSingleOption(selector);
     selector.querySelectorAll('.cc_textile_set_value').forEach((pill) => {
         pill.addEventListener('click', () => {
@@ -313,6 +372,7 @@ patch(WebsiteSale.prototype, {
         const preferredQty = Number(quantityInput?.value || 1);
         const result = await super._onChangeCombinationStock(...arguments);
         if (selector) {
+            captureBasePrice(selector, true);
             refreshSelector(selector);
             updateSelectedOptionQuantityLimit(selector, preferredQty, false);
         }

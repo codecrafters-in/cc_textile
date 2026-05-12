@@ -124,10 +124,15 @@ class CcTextileSetBuildWizard(models.TransientModel):
         })
 
         combo_items = []
+        option_records = self.env['cc.textile.set.option']
         for option in included_options.sorted('sequence'):
             option_record, kit_product = self._create_option_product_and_bom(textile_set, option)
             option_record.product_tmpl_id.cc_textile_set_option_id = option_record.id
-            combo_items.append(Command.create({'product_id': kit_product.id}))
+            combo_items.append(Command.create({
+                'product_id': kit_product.id,
+                'extra_price': option.extra_price,
+            }))
+            option_records |= option_record
 
         combo = self.env['product.combo'].create({
             'name': self._combo_choice_name(),
@@ -151,6 +156,7 @@ class CcTextileSetBuildWizard(models.TransientModel):
             'product_tmpl_id': combo_product.id,
             'combo_id': combo.id,
         })
+        option_records._compute_combo_item_id()
 
         return {
             'type': 'ir.actions.act_window',
@@ -397,6 +403,15 @@ class CcTextileSetBuildOptionWizard(models.TransientModel):
     )
     include = fields.Boolean(default=True)
     name = fields.Char(required=True)
+    extra_price = fields.Float(
+        string='Extra Price',
+        help='Surcharge added on top of the set sales price when this option is selected.',
+    )
+    final_price = fields.Float(
+        string='Final Price',
+        compute='_compute_final_price',
+        help='Set sales price plus this option extra price.',
+    )
     option_key = fields.Char(readonly=True)
     component_line_ids = fields.One2many(
         'cc.textile.set.build.option.component.wizard',
@@ -409,6 +424,11 @@ class CcTextileSetBuildOptionWizard(models.TransientModel):
         compute='_compute_status_fields',
     )
     status_message = fields.Char(compute='_compute_status_fields')
+
+    @api.depends('wizard_id.set_price', 'extra_price')
+    def _compute_final_price(self):
+        for option in self:
+            option.final_price = option.wizard_id.set_price + option.extra_price
 
     @api.depends('component_line_ids.product_id', 'component_line_ids.required', 'component_line_ids.role_name')
     def _compute_status_fields(self):

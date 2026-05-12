@@ -36,6 +36,8 @@
                             <field name="sequence" widget="handle"/>
                             <field name="include"/>
                             <field name="name"/>
+                            <field name="extra_price"/>
+                            <field name="final_price"/>
                             <field name="component_summary"/>
                             <field name="status"/>
                             <field name="status_message"/>
@@ -45,6 +47,8 @@
                                 <group>
                                     <field name="include"/>
                                     <field name="name"/>
+                                    <field name="extra_price"/>
+                                    <field name="final_price"/>
                                     <field name="status"/>
                                     <field name="status_message"/>
                                 </group>

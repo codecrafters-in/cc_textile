@@ -1,6 +1,6 @@
 import json
 
-from odoo import fields, models
+from odoo import api, fields, models
 from odoo.http import request
 from odoo.tools import float_round
 
@@ -133,6 +133,8 @@ class CcTextileSet(models.Model):
                 'product_id': option.product_id.id,
                 'product_tmpl_id': option.product_tmpl_id.id,
                 'combo_item_id': combo_item.id,
+                'extra_price': combo_item.extra_price,
+                'final_price': textile_set.product_tmpl_id.list_price + combo_item.extra_price,
                 'available_qty': availability['available_qty'],
                 'is_available': availability['is_available'],
             })
@@ -201,6 +203,29 @@ class CcTextileSetOption(models.Model):
         copy=False,
         ondelete='restrict',
     )
+    combo_item_id = fields.Many2one(
+        'product.combo.item',
+        string='Combo Item',
+        compute='_compute_combo_item_id',
+        store=True,
+        readonly=True,
+    )
+    currency_id = fields.Many2one(
+        'res.currency',
+        related='combo_item_id.currency_id',
+        readonly=True,
+    )
+    extra_price = fields.Float(
+        string='Extra Price',
+        related='combo_item_id.extra_price',
+        readonly=False,
+        help='Surcharge added on top of the set sales price when this option is selected.',
+    )
+    final_price = fields.Float(
+        string='Final Price',
+        compute='_compute_final_price',
+        help='Set sales price plus this option extra price.',
+    )
     bom_id = fields.Many2one(
         'mrp.bom',
         string='Kit BoM',
@@ -209,6 +234,19 @@ class CcTextileSetOption(models.Model):
         ondelete='restrict',
     )
     component_summary = fields.Text(compute='_compute_component_summary')
+
+    @api.depends('set_id.combo_id.combo_item_ids.product_id', 'product_id')
+    def _compute_combo_item_id(self):
+        for option in self:
+            combo_item = option.set_id.combo_id.combo_item_ids.filtered(
+                lambda item: item.product_id == option.product_id
+            )[:1]
+            option.combo_item_id = combo_item
+
+    @api.depends('set_id.list_price', 'extra_price')
+    def _compute_final_price(self):
+        for option in self:
+            option.final_price = option.set_id.list_price + option.extra_price
 
     def _compute_component_summary(self):
         for option in self:

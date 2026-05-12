@@ -55,12 +55,16 @@
                     </group>
                     <notebook>
                         <page string="Options">
-                            <field name="option_ids" readonly="1">
-                                <list>
+                            <field name="option_ids">
+                                <list editable="bottom" create="0" delete="0">
                                     <field name="sequence" widget="handle"/>
                                     <field name="name"/>
                                     <field name="product_tmpl_id"/>
                                     <field name="product_id"/>
+                                    <field name="combo_item_id"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="extra_price" widget="monetary" options="{'currency_field': 'currency_id', 'field_digits': True}"/>
+                                    <field name="final_price" widget="monetary" options="{'currency_field': 'currency_id', 'field_digits': True}"/>
                                     <field name="bom_id"/>
                                 </list>
                                 <form>
@@ -69,6 +73,10 @@
                                             <field name="name"/>
                                             <field name="product_tmpl_id"/>
                                             <field name="product_id"/>
+                                            <field name="combo_item_id"/>
+                                            <field name="currency_id" invisible="1"/>
+                                            <field name="extra_price" widget="monetary" options="{'currency_field': 'currency_id', 'field_digits': True}"/>
+                                            <field name="final_price" widget="monetary" options="{'currency_field': 'currency_id', 'field_digits': True}"/>
                                             <field name="bom_id"/>
                                             <field name="component_summary"/>
                                         </group>
