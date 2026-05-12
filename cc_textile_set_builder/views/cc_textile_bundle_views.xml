@@ -80,12 +80,20 @@
                     </group>
                     <notebook>
                         <page string="Products">
-                            <field name="line_ids" readonly="1" mode="list,kanban">
-                                <list>
+                            <field name="line_ids" mode="list,kanban">
+                                <list editable="bottom" create="0" delete="0">
                                     <field name="sequence" widget="handle"/>
-                                    <field name="product_id"/>
+                                    <field name="product_id" readonly="1"/>
                                     <field name="quantity"/>
                                 </list>
+                                <form>
+                                    <sheet>
+                                        <group>
+                                            <field name="product_id" readonly="1"/>
+                                            <field name="quantity"/>
+                                        </group>
+                                    </sheet>
+                                </form>
                                 <kanban class="o_kanban_mobile">
                                     <templates>
                                         <t t-name="card">

@@ -1,4 +1,5 @@
-from odoo import fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import ValidationError
 
 
 class CcTextileBundle(models.Model):
@@ -121,4 +122,44 @@ class CcTextileBundleLine(models.Model):
         string='Product Template',
         store=True,
     )
-    quantity = fields.Float(default=1.0, required=True)
+    quantity = fields.Float(default=1.0, digits='Product Unit', required=True)
+
+    @api.constrains('quantity')
+    def _check_quantity(self):
+        for line in self:
+            if line.quantity <= 0:
+                raise ValidationError(_('Bundle product quantity must be greater than zero.'))
+
+    def write(self, vals):
+        result = super().write(vals)
+        if {'quantity', 'product_id', 'sequence'} & set(vals):
+            self._sync_bom_line_quantity()
+        return result
+
+    def _sync_bom_line_quantity(self):
+        for line in self:
+            bom = line.bundle_id.bom_id
+            if not bom or not line.product_id:
+                continue
+
+            bom_line = line._get_matching_bom_line()
+            bom_values = {
+                'product_id': line.product_id.id,
+                'product_qty': line.quantity,
+                'product_uom_id': line.product_id.uom_id.id,
+                'sequence': line.sequence,
+            }
+            if bom_line:
+                bom_line.write(bom_values)
+            else:
+                self.env['mrp.bom.line'].create({
+                    **bom_values,
+                    'bom_id': bom.id,
+                })
+
+    def _get_matching_bom_line(self):
+        self.ensure_one()
+        bom_lines = self.bundle_id.bom_id.bom_line_ids.filtered(
+            lambda bom_line: bom_line.product_id == self.product_id
+        )
+        return bom_lines.filtered(lambda bom_line: bom_line.sequence == self.sequence)[:1] or bom_lines[:1]
