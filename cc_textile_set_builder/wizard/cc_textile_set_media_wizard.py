@@ -33,7 +33,13 @@ class CcTextileSetMediaWizard(models.TransientModel):
         values = super().default_get(fields_list)
         set_id = values.get('set_id') or self.env.context.get('default_set_id')
         if set_id and 'option_ids' in fields_list and not values.get('option_ids'):
-            options = self.env['cc.textile.set'].browse(set_id).option_ids.filtered('product_tmpl_id')
+            default_option_ids = self.env.context.get('default_option_ids')
+            if default_option_ids:
+                options = self.env['cc.textile.set.option'].browse(default_option_ids).filtered(
+                    lambda option: option.set_id.id == set_id and option.product_tmpl_id
+                )
+            else:
+                options = self.env['cc.textile.set'].browse(set_id).option_ids.filtered('product_tmpl_id')
             values['option_ids'] = [Command.set(options.ids)]
         return values
 

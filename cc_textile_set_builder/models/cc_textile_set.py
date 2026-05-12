@@ -233,6 +233,11 @@ class CcTextileSetOption(models.Model):
         copy=False,
         ondelete='restrict',
     )
+    website_url = fields.Char(
+        string='Website URL',
+        related='product_tmpl_id.website_url',
+        readonly=True,
+    )
     combo_item_id = fields.Many2one(
         'product.combo.item',
         string='Combo Item',
@@ -303,6 +308,24 @@ class CcTextileSetOption(models.Model):
                 '%s x %s' % (line.product_qty, line.product_id.display_name)
                 for line in option.bom_id.bom_line_ids
             )
+
+    def action_open_media_upload_wizard(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Add Media to Set Option',
+            'res_model': 'cc.textile.set.media.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {
+                'default_set_id': self.set_id.id,
+                'default_option_ids': self.ids,
+            },
+        }
+
+    def action_open_website_url(self):
+        self.ensure_one()
+        return self.product_tmpl_id.open_website_url() if self.product_tmpl_id else False
 
     def _cc_textile_get_website_availability(self, website, sale_order):
         self.ensure_one()
