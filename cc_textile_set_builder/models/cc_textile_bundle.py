@@ -43,6 +43,15 @@ class CcTextileBundle(models.Model):
         related='product_tmpl_id.list_price',
         readonly=False,
     )
+    image_1920 = fields.Image(
+        string='Bundle Image',
+        related='product_tmpl_id.image_1920',
+        readonly=False,
+    )
+    product_media_count = fields.Integer(
+        string='Bundle Media',
+        compute='_compute_product_media_count',
+    )
     categ_id = fields.Many2one(
         'product.category',
         string='Product Category',
@@ -85,6 +94,11 @@ class CcTextileBundle(models.Model):
         for bundle in self:
             bundle.line_count = len(bundle.line_ids)
 
+    @api.depends('product_tmpl_id.product_template_image_ids')
+    def _compute_product_media_count(self):
+        for bundle in self:
+            bundle.product_media_count = len(bundle.product_tmpl_id.product_template_image_ids)
+
     def _compute_component_summary(self):
         for bundle in self:
             bundle.component_summary = '\n'.join(
@@ -100,6 +114,19 @@ class CcTextileBundle(models.Model):
             'res_model': 'product.template',
             'res_id': self.product_tmpl_id.id,
             'view_mode': 'form',
+        }
+
+    def action_open_product_media_upload_wizard(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Bundle Product Images',
+            'res_model': 'cc.textile.bundle.product.media.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {
+                'default_bundle_id': self.id,
+            },
         }
 
     def website_publish_button(self):
@@ -139,7 +166,23 @@ class CcTextileBundleLine(models.Model):
         related='product_tmpl_id.is_published',
         readonly=False,
     )
+    kanban_image_128 = fields.Image(
+        string='Image',
+        compute='_compute_media_info',
+    )
+    media_count = fields.Integer(
+        string='Media',
+        compute='_compute_media_info',
+    )
     quantity = fields.Float(default=1.0, digits='Product Unit', required=True)
+
+    @api.depends('product_tmpl_id.image_128', 'product_tmpl_id.product_template_image_ids.image_128')
+    def _compute_media_info(self):
+        for line in self:
+            template = line.product_tmpl_id
+            media = template.product_template_image_ids.filtered('image_128')[:1]
+            line.kanban_image_128 = media.image_128 or template.image_128
+            line.media_count = len(template.product_template_image_ids)
 
     @api.constrains('quantity')
     def _check_quantity(self):

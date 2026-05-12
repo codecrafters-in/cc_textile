@@ -47,4 +47,52 @@
             </form>
         </field>
     </record>
+
+    <record id="cc_textile_bundle_product_media_wizard_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.bundle.product.media.wizard.form</field>
+        <field name="model">cc.textile.bundle.product.media.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Bundle Product Images">
+                <sheet>
+                    <group>
+                        <field name="bundle_id"/>
+                        <field name="replace_existing"/>
+                    </group>
+                    <field
+                        name="line_ids"
+                        class="o_website_sale_image_list"
+                        context="{'default_name': 'Bundle Image'}"
+                        mode="kanban"
+                        add-label="Add Media"
+                        nolabel="1"
+                        widget="x2_many_media_viewer"
+                        options="{'convert_to_webp': False}"
+                    >
+                        <kanban string="Media" default_order="sequence">
+                            <field name="image_1920"/>
+                            <field name="video_url"/>
+                            <field name="name"/>
+                            <field name="sequence" widget="handle"/>
+                            <templates>
+                                <t t-name="card" class="p-0 border-0">
+                                    <div class="card">
+                                        <div class="o_squared_image">
+                                            <field class="card-img-top" name="image_1920" widget="x2_many_image"/>
+                                        </div>
+                                        <div class="p-2 m-0 bg-200" t-attf-title="#{record.name.value}">
+                                            <field name="name" class="small fs-5 text-truncate d-block"/>
+                                        </div>
+                                    </div>
+                                </t>
+                            </templates>
+                        </kanban>
+                    </field>
+                </sheet>
+                <footer>
+                    <button name="action_apply" string="Apply" type="object" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
 </odoo>

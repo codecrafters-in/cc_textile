@@ -13,3 +13,5 @@ access_cc_textile_set_media_wizard_user,cc.textile.set.media.wizard.user,model_c
 access_cc_textile_set_media_wizard_line_user,cc.textile.set.media.wizard.line.user,model_cc_textile_set_media_wizard_line,base.group_user,1,1,1,1
 access_cc_textile_set_product_media_wizard_user,cc.textile.set.product.media.wizard.user,model_cc_textile_set_product_media_wizard,base.group_user,1,1,1,1
 access_cc_textile_set_product_media_wizard_line_user,cc.textile.set.product.media.wizard.line.user,model_cc_textile_set_product_media_wizard_line,base.group_user,1,1,1,1
+access_cc_textile_bundle_product_media_wizard_user,cc.textile.bundle.product.media.wizard.user,model_cc_textile_bundle_product_media_wizard,base.group_user,1,1,1,1
+access_cc_textile_bundle_product_media_wizard_line_user,cc.textile.bundle.product.media.wizard.line.user,model_cc_textile_bundle_product_media_wizard_line,base.group_user,1,1,1,1
