@@ -31,5 +31,5 @@ class Website(models.Model):
     cc_textile_watermark_quality = fields.Integer(
         string="Watermarked Image Quality",
         default=78,
-        help="WebP quality from 40 to 95. Lower values load faster.",
+        help="Image quality from 40 to 95. Lower values load faster.",
     )

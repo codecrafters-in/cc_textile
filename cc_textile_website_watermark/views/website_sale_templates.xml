@@ -2,111 +2,148 @@
 <odoo>
     <template id="products_item_watermarked_primary_image" inherit_id="website_sale.products_item" name="CC Textile Watermarked Product Tile Images">
         <xpath expr="//span[hasclass('oe_product_image_img_wrapper_primary')]" position="replace">
-            <t t-if="website.cc_textile_watermark_enabled and not request.env.user._is_public() and primary_image_holder.image_1920">
-                <span class="oe_product_image_img_wrapper oe_product_image_img_wrapper_primary d-flex h-100 justify-content-center align-items-center">
-                    <img
-                        t-att-src="'/cc_textile/watermark/%s/%s/%s' % (primary_image_holder._name, primary_image_holder.id, website.cc_textile_watermark_shop_size or '512')"
-                        t-att-alt="product.name"
-                        class="oe_product_image_img h-100 w-100 cc_textile_watermarked_image"
-                        loading="lazy"
-                        draggable="false"
-                    />
-                </span>
-            </t>
-            <t t-else="">
-                <span
-                    t-field="primary_image_holder.image_1920"
-                    t-options="{'widget': 'image', 'preview_image': 'image_1024', 'class': 'oe_product_image_img h-100 w-100'}"
-                    class="oe_product_image_img_wrapper oe_product_image_img_wrapper_primary d-flex h-100 justify-content-center align-items-center"
-                />
-            </t>
+            <span
+                t-if="website.cc_textile_watermark_enabled and not request.env.user._is_public() and primary_image_holder.image_1920"
+                t-field="primary_image_holder.image_1920"
+                t-options="{'widget': 'cc_textile_watermark_image', 'preview_image': 'image_1024', 'class': 'oe_product_image_img h-100 w-100'}"
+                class="oe_product_image_img_wrapper oe_product_image_img_wrapper_primary d-flex h-100 justify-content-center align-items-center"
+            />
+            <span
+                t-else=""
+                t-field="primary_image_holder.image_1920"
+                t-options="{'widget': 'image', 'preview_image': 'image_1024', 'class': 'oe_product_image_img h-100 w-100'}"
+                class="oe_product_image_img_wrapper oe_product_image_img_wrapper_primary d-flex h-100 justify-content-center align-items-center"
+            />
         </xpath>
         <xpath expr="//span[hasclass('oe_product_image_img_wrapper_secondary')]" position="replace">
-            <t t-if="secondary_image_holder and website.cc_textile_watermark_enabled and not request.env.user._is_public() and secondary_image_holder.image_1920">
-                <span class="oe_product_image_img_wrapper oe_product_image_img_wrapper_secondary h-100 justify-content-center align-items-center">
-                    <img
-                        t-att-src="'/cc_textile/watermark/%s/%s/%s' % (secondary_image_holder._name, secondary_image_holder.id, website.cc_textile_watermark_shop_size or '512')"
-                        t-att-alt="product.name"
-                        class="oe_product_image_img_secondary h-100 w-100 cc_textile_watermarked_image"
-                        loading="lazy"
-                        draggable="false"
-                    />
-                </span>
-            </t>
-            <t t-elif="secondary_image_holder">
-                <span
-                    t-field="secondary_image_holder.image_1920"
-                    t-options="{'widget': 'image', 'preview_image': 'image_1024', 'class': 'oe_product_image_img_secondary h-100 w-100'}"
-                    class="oe_product_image_img_wrapper oe_product_image_img_wrapper_secondary h-100 justify-content-center align-items-center"
-                />
-            </t>
+            <span
+                t-if="secondary_image_holder and website.cc_textile_watermark_enabled and not request.env.user._is_public() and secondary_image_holder.image_1920"
+                t-field="secondary_image_holder.image_1920"
+                t-options="{'widget': 'cc_textile_watermark_image', 'preview_image': 'image_1024', 'class': 'oe_product_image_img_secondary h-100 w-100'}"
+                class="oe_product_image_img_wrapper oe_product_image_img_wrapper_secondary h-100 justify-content-center align-items-center"
+            />
+            <span
+                t-elif="secondary_image_holder"
+                t-field="secondary_image_holder.image_1920"
+                t-options="{'widget': 'image', 'preview_image': 'image_1024', 'class': 'oe_product_image_img_secondary h-100 w-100'}"
+                class="oe_product_image_img_wrapper oe_product_image_img_wrapper_secondary h-100 justify-content-center align-items-center"
+            />
         </xpath>
     </template>
 
-    <template id="shop_product_image_watermarked_single" inherit_id="website_sale.shop_product_image" name="CC Textile Watermarked Single Product Image">
+    <template id="shop_product_image_watermarked_single" inherit_id="website_sale.shop_product_image" name="CC Textile Watermarked Product Images">
         <xpath expr="//span[@name='o_img_with_max_suggested_width']" position="replace">
-            <t t-if="website.cc_textile_watermark_enabled and not request.env.user._is_public() and product_image.image_1920">
-                <span
-                    name="o_img_with_max_suggested_width"
-                    class="o_product_detail_img_wrapper d-flex align-items-start justify-content-center h-100 w-100 oe_unmovable"
-                >
-                    <img
-                        t-att-src="'/cc_textile/watermark/%s/%s/%s' % (product_image._name, product_image.id, website.cc_textile_watermark_product_size or '1024')"
-                        t-att-alt="product_image.name or product.name"
-                        class="oe_unmovable product_detail_img h-100 w-100 cc_textile_watermarked_image"
-                        loading="lazy"
-                        draggable="false"
-                    />
-                </span>
-            </t>
-            <t t-else="">
-                <span
-                    t-field="product_image.image_1920"
-                    name="o_img_with_max_suggested_width"
-                    class="o_product_detail_img_wrapper d-flex align-items-start justify-content-center h-100 w-100 oe_unmovable"
-                    t-options="{
-                        'widget': 'image',
-                        'preview_image': 'image_1024',
-                        'class': 'oe_unmovable product_detail_img h-100 w-100',
-                        'alt-field': 'name',
-                        'zoom': product_image.can_image_1024_be_zoomed and 'image_1920',
-                    }"
-                />
-            </t>
+            <span
+                t-if="website.cc_textile_watermark_enabled and not request.env.user._is_public() and product_image.image_1920"
+                t-field="product_image.image_1920"
+                name="o_img_with_max_suggested_width"
+                class="o_product_detail_img_wrapper d-flex align-items-start justify-content-center h-100 w-100 oe_unmovable"
+                t-options="{
+                    'widget': 'cc_textile_watermark_image',
+                    'preview_image': 'image_1024',
+                    'class': 'oe_unmovable product_detail_img h-100 w-100',
+                    'alt-field': 'name',
+                    'zoom': product_image.can_image_1024_be_zoomed and 'image_1920',
+                }"
+            />
+            <span
+                t-else=""
+                t-field="product_image.image_1920"
+                name="o_img_with_max_suggested_width"
+                class="o_product_detail_img_wrapper d-flex align-items-start justify-content-center h-100 w-100 oe_unmovable"
+                t-options="{
+                    'widget': 'image',
+                    'preview_image': 'image_1024',
+                    'class': 'oe_unmovable product_detail_img h-100 w-100',
+                    'alt-field': 'name',
+                    'zoom': product_image.can_image_1024_be_zoomed and 'image_1920',
+                }"
+            />
         </xpath>
         <xpath expr="//div[@t-else='']" position="replace">
-            <t t-if="website.cc_textile_watermark_enabled and not request.env.user._is_public() and product_image.image_1920">
-                <div
-                    t-att-class="image_classes + ' o_product_detail_img_wrapper oe_unmovable'"
-                    t-attf-style="{{
-                        image_natural_index and ('--o-wsale-grid-product-img-natural-order: ' + str(image_natural_index)) or false
-                    }}"
-                >
-                    <img
-                        t-att-src="'/cc_textile/watermark/%s/%s/%s' % (product_image._name, product_image.id, website.cc_textile_watermark_product_size or '1024')"
-                        t-att-alt="product_image.name or product.name"
-                        class="oe_unmovable product_detail_img w-100 h-100 cc_textile_watermarked_image"
-                        loading="lazy"
-                        draggable="false"
-                    />
-                </div>
-            </t>
-            <t t-else="">
-                <div
-                    t-field="product_image.image_1920"
-                    t-att-class="image_classes + ' o_product_detail_img_wrapper oe_unmovable'"
-                    t-attf-style="{{
-                        image_natural_index and ('--o-wsale-grid-product-img-natural-order: ' + str(image_natural_index)) or false
-                    }}"
-                    t-options="{
-                        'widget': 'image',
-                        'preview_image': 'image_1024',
-                        'class': 'oe_unmovable product_detail_img w-100 h-100',
-                        'alt-field': 'name',
-                        'zoom': product_image.can_image_1024_be_zoomed and 'image_1920',
-                    }"
-                />
-            </t>
+            <div
+                t-if="website.cc_textile_watermark_enabled and not request.env.user._is_public() and product_image.image_1920"
+                t-field="product_image.image_1920"
+                t-att-class="image_classes + ' o_product_detail_img_wrapper oe_unmovable'"
+                t-attf-style="{{
+                    image_natural_index and ('--o-wsale-grid-product-img-natural-order: ' + str(image_natural_index)) or false
+                }}"
+                t-options="{
+                    'widget': 'cc_textile_watermark_image',
+                    'preview_image': 'image_1024',
+                    'class': 'oe_unmovable product_detail_img w-100 h-100',
+                    'alt-field': 'name',
+                    'zoom': product_image.can_image_1024_be_zoomed and 'image_1920',
+                }"
+            />
+            <div
+                t-else=""
+                t-field="product_image.image_1920"
+                t-att-class="image_classes + ' o_product_detail_img_wrapper oe_unmovable'"
+                t-attf-style="{{
+                    image_natural_index and ('--o-wsale-grid-product-img-natural-order: ' + str(image_natural_index)) or false
+                }}"
+                t-options="{
+                    'widget': 'image',
+                    'preview_image': 'image_1024',
+                    'class': 'oe_unmovable product_detail_img w-100 h-100',
+                    'alt-field': 'name',
+                    'zoom': product_image.can_image_1024_be_zoomed and 'image_1920',
+                }"
+            />
+        </xpath>
+    </template>
+
+    <template id="carousel_product_indicators_watermarked" inherit_id="website_sale.carousel_product_indicators" name="CC Textile Watermarked Product Thumbnails">
+        <xpath expr="//div[@t-field='product_image.image_128']" position="replace">
+            <div
+                t-if="website.cc_textile_watermark_enabled and not request.env.user._is_public() and product_image.image_128"
+                t-field="product_image.image_128"
+                t-options="{'widget': 'cc_textile_watermark_image', 'qweb_img_responsive': False, 'class': 'object-fit-cover w-100 h-100', 'alt-field': 'name'}"
+            />
+            <div
+                t-else=""
+                t-field="product_image.image_128"
+                t-options="{'widget': 'image', 'qweb_img_responsive': False, 'class': 'object-fit-cover w-100 h-100', 'alt-field': 'name'}"
+            />
+        </xpath>
+    </template>
+
+    <template id="cart_lines_watermarked_images" inherit_id="website_sale.cart_lines" name="CC Textile Watermarked Cart Images">
+        <xpath expr="//div[@t-field='line.product_id.image_128']" position="replace">
+            <div
+                t-if="website.cc_textile_watermark_enabled and not request.env.user._is_public() and line.product_id.image_128"
+                t-field="line.product_id.image_128"
+                t-options="{
+                    'widget': 'cc_textile_watermark_image',
+                    'qweb_img_responsive': False,
+                    'class': 'border rounded',
+                }"
+            />
+            <div
+                t-else=""
+                t-field="line.product_id.image_128"
+                t-options="{
+                    'widget': 'image',
+                    'qweb_img_responsive': False,
+                    'class': 'border rounded',
+                }"
+            />
+        </xpath>
+    </template>
+
+    <template id="cart_summary_watermarked_images" inherit_id="website_sale.cart_summary_content" name="CC Textile Watermarked Cart Summary Images">
+        <xpath expr="//span[@t-field='line.product_id.image_128']" position="replace">
+            <span
+                t-if="website.cc_textile_watermark_enabled and not request.env.user._is_public() and line.product_id.image_128"
+                t-field="line.product_id.image_128"
+                t-options="{'widget': 'cc_textile_watermark_image', 'qweb_img_responsive': False, 'class': 'rounded'}"
+            />
+            <span
+                t-else=""
+                t-field="line.product_id.image_128"
+                t-options="{'widget': 'image', 'qweb_img_responsive': False, 'class': 'rounded'}"
+            />
         </xpath>
     </template>
 </odoo>
