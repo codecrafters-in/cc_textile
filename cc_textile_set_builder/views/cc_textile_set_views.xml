@@ -17,6 +17,31 @@
         </field>
     </record>
 
+    <record id="cc_textile_set_view_kanban" model="ir.ui.view">
+        <field name="name">cc.textile.set.kanban</field>
+        <field name="model">cc.textile.set</field>
+        <field name="arch" type="xml">
+            <kanban class="o_kanban_mobile" sample="1">
+                <field name="currency_id"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex align-items-start gap-2">
+                            <div class="flex-grow-1">
+                                <field name="name" class="fw-bolder fs-5"/>
+                            </div>
+                            <field name="list_price" widget="monetary" class="fw-bolder text-nowrap"/>
+                        </div>
+                        <footer class="pt-1">
+                            <span class="text-muted">
+                                <field name="option_count"/> options
+                            </span>
+                        </footer>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
     <record id="cc_textile_set_view_form" model="ir.ui.view">
         <field name="name">cc.textile.set.form</field>
         <field name="model">cc.textile.set</field>
@@ -55,7 +80,7 @@
                     </group>
                     <notebook>
                         <page string="Options">
-                            <field name="option_ids">
+                            <field name="option_ids" mode="list,kanban">
                                 <list editable="bottom" create="0" delete="0">
                                     <field name="sequence" widget="handle"/>
                                     <field name="name"/>
@@ -67,6 +92,23 @@
                                     <field name="final_price" widget="monetary" options="{'currency_field': 'currency_id', 'field_digits': True}"/>
                                     <field name="bom_id"/>
                                 </list>
+                                <kanban class="o_kanban_mobile" create="0" delete="0">
+                                    <field name="currency_id"/>
+                                    <templates>
+                                        <t t-name="card">
+                                            <div class="d-flex align-items-start gap-2">
+                                                <div class="flex-grow-1">
+                                                    <field name="name" class="fw-bolder fs-5"/>
+                                                </div>
+                                                <field name="final_price" widget="monetary" class="fw-bolder text-nowrap"/>
+                                            </div>
+                                            <footer class="pt-1 align-items-center">
+                                                <span class="text-muted">Extra</span>
+                                                <field name="extra_price" widget="monetary" class="fw-medium ms-1"/>
+                                            </footer>
+                                        </t>
+                                    </templates>
+                                </kanban>
                                 <form>
                                     <sheet>
                                         <group>
@@ -120,7 +162,8 @@
     <record id="cc_textile_set_action" model="ir.actions.act_window">
         <field name="name">Textile Sets</field>
         <field name="res_model">cc.textile.set</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">list,kanban,form</field>
+        <field name="mobile_view_mode">kanban</field>
     </record>
 
     <menuitem id="cc_textile_set_menu"
