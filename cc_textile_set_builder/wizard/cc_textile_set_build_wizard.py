@@ -10,6 +10,7 @@ class CcTextileSetBuildWizard(models.TransientModel):
     _description = 'Build Textile Set'
 
     set_name = fields.Char(required=True)
+    set_price = fields.Float(string='Sales Price')
     company_id = fields.Many2one('res.company', default=lambda self: self.env.company, required=True)
     product_tmpl_ids = fields.Many2many('product.template', string='Selected Products', readonly=True)
     matching_attribute_ids = fields.Many2many(
@@ -45,6 +46,8 @@ class CcTextileSetBuildWizard(models.TransientModel):
             values['set_name'] = templates[:1].display_name
         if 'product_tmpl_ids' in fields_list:
             values['product_tmpl_ids'] = [Command.set(templates.ids)]
+        if 'set_price' in fields_list and not values.get('set_price'):
+            values['set_price'] = sum(templates.mapped('list_price'))
         if 'component_line_ids' in fields_list:
             role_names = self._default_role_names(len(templates))
             values['component_line_ids'] = [
@@ -136,7 +139,7 @@ class CcTextileSetBuildWizard(models.TransientModel):
             'type': 'combo',
             'sale_ok': True,
             'purchase_ok': False,
-            'list_price': 0.0,
+            'list_price': self.set_price,
             'company_id': self.company_id.id,
             'cc_textile_set_id': textile_set.id,
             'combo_ids': [Command.set(combo.ids)],

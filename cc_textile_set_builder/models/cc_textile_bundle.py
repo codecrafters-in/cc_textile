@@ -32,6 +32,24 @@ class CcTextileBundle(models.Model):
         related='product_tmpl_id.website_url',
         readonly=True,
     )
+    currency_id = fields.Many2one(
+        'res.currency',
+        related='product_tmpl_id.currency_id',
+        readonly=True,
+    )
+    list_price = fields.Float(
+        string='Sales Price',
+        related='product_tmpl_id.list_price',
+        readonly=False,
+    )
+    pricelist_rule_ids = fields.One2many(
+        related='product_tmpl_id.pricelist_rule_ids',
+        readonly=False,
+    )
+    product_variant_count = fields.Integer(
+        related='product_tmpl_id.product_variant_count',
+        readonly=True,
+    )
     product_id = fields.Many2one(
         'product.product',
         string='Bundle Variant',

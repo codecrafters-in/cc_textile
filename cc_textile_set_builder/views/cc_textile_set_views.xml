@@ -10,6 +10,7 @@
                 <field name="product_tmpl_id"/>
                 <field name="combo_id"/>
                 <field name="option_count"/>
+                <field name="list_price" optional="show"/>
                 <field name="is_published" optional="show"/>
                 <field name="company_id" groups="base.group_multi_company"/>
             </list>
@@ -42,6 +43,8 @@
                             <field name="code" readonly="1"/>
                             <field name="product_tmpl_id" readonly="1"/>
                             <field name="combo_id" readonly="1"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="list_price" widget="monetary" options="{'currency_field': 'currency_id'}" invisible="not product_tmpl_id"/>
                         </group>
                         <group>
                             <field name="company_id" groups="base.group_multi_company"/>
@@ -71,6 +74,33 @@
                                         </group>
                                     </sheet>
                                 </form>
+                            </field>
+                        </page>
+                        <page string="Prices" groups="product.group_product_pricelist" invisible="not product_tmpl_id">
+                            <field
+                                name="pricelist_rule_ids"
+                                context="{
+                                    'form_view_ref': 'product.product_pricelist_item_product_template_form_view',
+                                    'default_product_tmpl_id': product_tmpl_id,
+                                    'default_applied_on': '1_product',
+                                    'default_display_applied_on': '1_product',
+                                    'default_compute_price': 'fixed',
+                                    'default_fixed_price': list_price,
+                                }"
+                            >
+                                <list>
+                                    <control>
+                                        <create name="add_product_price" string="Add a price"/>
+                                    </control>
+                                    <field name="pricelist_id" required="is_pricelist_required"/>
+                                    <field name="name" string="Applied On" column_invisible="parent.product_variant_count &lt; 2"/>
+                                    <field name="price"/>
+                                    <field name="min_quantity"/>
+                                    <field name="date_start" optional="hide"/>
+                                    <field name="date_end" optional="hide"/>
+                                    <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                                    <field name="product_tmpl_id" column_invisible="True"/>
+                                </list>
                             </field>
                         </page>
                     </notebook>
