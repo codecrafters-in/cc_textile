@@ -19,6 +19,7 @@
         'wizard/cc_textile_set_build_wizard_views.xml',
         'wizard/cc_textile_bundle_build_wizard_views.xml',
         'wizard/cc_textile_set_media_wizard_views.xml',
+        'wizard/cc_textile_set_product_media_wizard_views.xml',
         'views/product_template_views.xml',
         'views/website_sale_templates.xml',
     ],

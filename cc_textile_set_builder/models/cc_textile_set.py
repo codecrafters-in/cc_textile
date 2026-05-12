@@ -46,6 +46,15 @@ class CcTextileSet(models.Model):
         related='product_tmpl_id.list_price',
         readonly=False,
     )
+    image_1920 = fields.Image(
+        string='Set Image',
+        related='product_tmpl_id.image_1920',
+        readonly=False,
+    )
+    product_media_count = fields.Integer(
+        string='Set Media',
+        compute='_compute_product_media_count',
+    )
     categ_id = fields.Many2one(
         'product.category',
         string='Product Category',
@@ -85,6 +94,11 @@ class CcTextileSet(models.Model):
         for textile_set in self:
             textile_set.option_count = len(textile_set.option_ids)
 
+    @api.depends('product_tmpl_id.product_template_image_ids')
+    def _compute_product_media_count(self):
+        for textile_set in self:
+            textile_set.product_media_count = len(textile_set.product_tmpl_id.product_template_image_ids)
+
     def action_open_combo_product(self):
         self.ensure_one()
         return {
@@ -109,6 +123,19 @@ class CcTextileSet(models.Model):
             'type': 'ir.actions.act_window',
             'name': 'Add Media to Set Options',
             'res_model': 'cc.textile.set.media.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {
+                'default_set_id': self.id,
+            },
+        }
+
+    def action_open_product_media_upload_wizard(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Set Product Images',
+            'res_model': 'cc.textile.set.product.media.wizard',
             'view_mode': 'form',
             'target': 'new',
             'context': {
