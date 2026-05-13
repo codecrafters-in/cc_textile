@@ -92,6 +92,12 @@ class TestSetBuilderWatermarkCart(WebsiteSaleCommon, TransactionCase):
             f"/cc_textile/set_builder/watermark/cart_combo/{self.child_line.id}/image_128",
             html,
         )
+        self.assertIn(
+            f"/cc_textile/set_builder/watermark/cart_combo/{self.child_line.id}/image_1920",
+            html,
+        )
+        self.assertIn("cc_textile_watermark_viewer_link", html)
+        self.assertNotIn('target="_blank"', html)
         self.assertNotIn("cart_textile_set_combo_item_media' not found", html)
 
     def test_cart_combo_watermark_route_returns_private_image(self):

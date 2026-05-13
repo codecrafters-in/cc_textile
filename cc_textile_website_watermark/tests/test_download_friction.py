@@ -1,4 +1,6 @@
-from odoo.modules.module import get_manifest
+from pathlib import Path
+
+from odoo.modules.module import get_manifest, get_module_path
 from odoo.tests import TransactionCase, tagged
 
 
@@ -53,3 +55,12 @@ class TestWatermarkDownloadFriction(TransactionCase):
         ))
         bundle.js()
         bundle.css()
+
+    def test_download_friction_supports_cart_fullscreen_viewer(self):
+        source = Path(get_module_path("cc_textile_website_watermark")) / "static/src/js/download_friction.js"
+        js = source.read_text()
+
+        self.assertIn("cc_textile_watermark_viewer_link", js)
+        self.assertIn("/cc_textile/set_builder/watermark/", js)
+        self.assertIn("openViewer", js)
+        self.assertIn("target", js)

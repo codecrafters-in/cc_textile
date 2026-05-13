@@ -3,3 +3,50 @@
     -webkit-user-drag: none;
     user-select: none;
 }
+
+body.cc_textile_watermark_viewer_open {
+    overflow: hidden;
+}
+
+.cc_textile_watermark_viewer {
+    align-items: center;
+    background: rgba(0, 0, 0, .72);
+    bottom: 0;
+    display: flex;
+    justify-content: center;
+    left: 0;
+    padding: 40px 72px;
+    position: fixed;
+    right: 0;
+    top: 0;
+    z-index: 1060;
+}
+
+.cc_textile_watermark_viewer_image {
+    max-height: calc(100vh - 80px);
+    max-width: calc(100vw - 144px);
+    object-fit: contain;
+}
+
+.cc_textile_watermark_viewer_close {
+    background: transparent;
+    border: 0;
+    color: #fff;
+    font-size: 40px;
+    line-height: 1;
+    padding: 8px 14px;
+    position: absolute;
+    right: 12px;
+    top: 4px;
+}
+
+@media (max-width: 767.98px) {
+    .cc_textile_watermark_viewer {
+        padding: 48px 16px 24px;
+    }
+
+    .cc_textile_watermark_viewer_image {
+        max-height: calc(100vh - 72px);
+        max-width: calc(100vw - 32px);
+    }
+}
