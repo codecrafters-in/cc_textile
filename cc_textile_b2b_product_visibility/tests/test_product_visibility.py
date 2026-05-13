@@ -1,5 +1,7 @@
 import json
 
+from lxml import etree
+
 from odoo.exceptions import UserError
 from odoo.fields import Command
 from odoo.tests import TransactionCase, new_test_user, tagged
@@ -9,6 +11,8 @@ from odoo.addons.website_sale.tests.common import MockRequest, WebsiteSaleCommon
 
 @tagged("post_install", "-at_install", "cc_textile_b2b_product_visibility")
 class TestB2BProductVisibility(WebsiteSaleCommon, TransactionCase):
+
+    STATE_DOMAIN_FIELD = "cc_textile_visibility_country_id"
 
     @classmethod
     def setUpClass(cls):
@@ -82,6 +86,50 @@ class TestB2BProductVisibility(WebsiteSaleCommon, TransactionCase):
         )
         self.assertEqual(product.cc_textile_visibility_country_id, self.india)
 
+    def test_state_fields_are_limited_to_configured_country(self):
+        for model_name in (
+            "product.template",
+            "cc.textile.set",
+            "cc.textile.set.option",
+            "cc.textile.bundle",
+            "cc.textile.bundle.line",
+            "cc.textile.set.build.wizard",
+            "cc.textile.bundle.build.wizard",
+        ):
+            with self.subTest(model_name=model_name):
+                domain = self.env[model_name]._fields["cc_textile_visible_state_ids"].domain
+                self.assertIn(self.STATE_DOMAIN_FIELD, str(domain))
+
+    def test_state_fields_in_views_are_limited_to_configured_country(self):
+        view_cases = (
+            ("product.template", "website_sale.product_template_form_view", "form"),
+            ("product.template", "website_sale.product_template_view_tree_website_sale", "list"),
+            ("cc.textile.set", "cc_textile_set_builder.cc_textile_set_view_form", "form"),
+            ("cc.textile.set", "cc_textile_set_builder.cc_textile_set_view_list", "list"),
+            ("cc.textile.bundle", "cc_textile_set_builder.cc_textile_bundle_view_form", "form"),
+            ("cc.textile.bundle", "cc_textile_set_builder.cc_textile_bundle_view_list", "list"),
+            (
+                "cc.textile.set.build.wizard",
+                "cc_textile_set_builder.cc_textile_set_build_wizard_view_form",
+                "form",
+            ),
+            (
+                "cc.textile.bundle.build.wizard",
+                "cc_textile_set_builder.cc_textile_bundle_build_wizard_view_form",
+                "form",
+            ),
+        )
+        for model_name, view_xmlid, view_type in view_cases:
+            with self.subTest(view_xmlid=view_xmlid):
+                view = self.env.ref(view_xmlid)
+                arch = self.env[model_name].get_view(view.id, view_type=view_type)["arch"]
+                tree = etree.fromstring(arch)
+                state_fields = tree.xpath(
+                    "//field[@name='cc_textile_visible_state_ids'][contains(@domain, $domain_field)]",
+                    domain_field=self.STATE_DOMAIN_FIELD,
+                )
+                self.assertTrue(state_fields)
+
     def test_state_visibility_all_states_and_restricted_state(self):
         all_state_product = self._create_visible_product(
             "All State Product",
@@ -102,6 +150,97 @@ class TestB2BProductVisibility(WebsiteSaleCommon, TransactionCase):
         self.assertIn(all_state_product, retailer_products)
         self.assertNotIn(maharashtra_product, retailer_products)
         self.assertIn(maharashtra_product, wholesaler_products)
+
+    def test_set_builder_applies_role_and_state_visibility_to_generated_products(self):
+        component_a = self._create_visible_product(
+            "Set Builder Component A",
+            self.all_customer_types,
+            type="consu",
+            is_storable=True,
+            allow_out_of_stock_order=False,
+        )
+        component_b = self._create_visible_product(
+            "Set Builder Component B",
+            self.all_customer_types,
+            type="consu",
+            is_storable=True,
+            allow_out_of_stock_order=False,
+        )
+        wizard = self.env["cc.textile.set.build.wizard"].create({
+            "set_name": "State Restricted Set",
+            "set_price": 250.0,
+            "company_id": self.env.company.id,
+            "product_categ_id": self.env.ref("cc_textile_set_builder.cc_textile_set_product_category").id,
+            "public_categ_ids": [
+                Command.set(self.env.ref("cc_textile_set_builder.cc_textile_set_public_category").ids),
+            ],
+            "cc_textile_visible_customer_type_ids": [Command.set(self.retailer_type.ids)],
+            "cc_textile_visible_state_ids": [Command.set(self.gujarat.ids)],
+            "component_line_ids": [
+                Command.create({
+                    "sequence": 10,
+                    "role_name": "Top",
+                    "product_tmpl_id": component_a.id,
+                    "quantity": 1.0,
+                    "match_mode": "common",
+                    "required": True,
+                }),
+                Command.create({
+                    "sequence": 20,
+                    "role_name": "Bottom",
+                    "product_tmpl_id": component_b.id,
+                    "quantity": 1.0,
+                    "match_mode": "common",
+                    "required": True,
+                }),
+            ],
+        })
+
+        wizard.action_refresh_preview()
+        action = wizard.action_create_set_product()
+        combo_product = self.env["product.template"].browse(action["res_id"])
+        option_products = combo_product.cc_textile_set_id.option_ids.product_tmpl_id
+
+        self.assertEqual(combo_product.cc_textile_visible_customer_type_ids, self.retailer_type)
+        self.assertEqual(combo_product.cc_textile_visible_state_ids, self.gujarat)
+        self.assertTrue(option_products)
+        for option_product in option_products:
+            self.assertEqual(option_product.cc_textile_visible_customer_type_ids, self.retailer_type)
+            self.assertEqual(option_product.cc_textile_visible_state_ids, self.gujarat)
+
+    def test_bundle_builder_applies_role_and_state_visibility_to_generated_product(self):
+        component = self._create_visible_product(
+            "Bundle Builder Component",
+            self.all_customer_types,
+            type="consu",
+            is_storable=True,
+            allow_out_of_stock_order=False,
+        )
+        wizard = self.env["cc.textile.bundle.build.wizard"].create({
+            "bundle_name": "State Restricted Bundle",
+            "bundle_price": 300.0,
+            "company_id": self.env.company.id,
+            "product_categ_id": self.env.ref("cc_textile_set_builder.cc_textile_bundle_product_category").id,
+            "public_categ_ids": [
+                Command.set(self.env.ref("cc_textile_set_builder.cc_textile_bundle_public_category").ids),
+            ],
+            "cc_textile_visible_customer_type_ids": [Command.set(self.wholesaler_type.ids)],
+            "cc_textile_visible_state_ids": [Command.set(self.maharashtra.ids)],
+            "line_ids": [
+                Command.create({
+                    "sequence": 10,
+                    "product_tmpl_id": component.id,
+                    "product_id": component.product_variant_id.id,
+                    "quantity": 1.0,
+                }),
+            ],
+        })
+
+        action = wizard.action_create_bundle_product()
+        bundle_product = self.env["product.template"].browse(action["res_id"])
+
+        self.assertEqual(bundle_product.cc_textile_visible_customer_type_ids, self.wholesaler_type)
+        self.assertEqual(bundle_product.cc_textile_visible_state_ids, self.maharashtra)
 
     def test_shop_domain_and_add_to_cart_respect_customer_type(self):
         product = self._create_visible_product(
