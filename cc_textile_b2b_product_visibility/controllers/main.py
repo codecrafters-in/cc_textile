@@ -15,7 +15,7 @@ from odoo.addons.website_sale.controllers.variant import WebsiteSaleVariantContr
 class WebsiteSaleB2BProductVisibility(WebsiteSale):
 
     def _cc_textile_check_product_visibility(self, product):
-        if not product._cc_textile_is_visible_for_current_customer_type():
+        if not product._cc_textile_is_visible_for_current_website_customer():
             raise NotFound()
 
     @route()
@@ -39,7 +39,7 @@ class CartB2BProductVisibility(Cart):
     @route()
     def cart(self, id=None, access_token=None, revive_method="", **post):
         if request.cart:
-            request.cart._cc_textile_remove_unavailable_customer_type_lines()
+            request.cart._cc_textile_remove_unavailable_visibility_lines()
         return super().cart(
             id=id,
             access_token=access_token,
@@ -65,9 +65,9 @@ class CartB2BProductVisibility(Cart):
             product = request.env["product.product"].sudo().browse(
                 product_data["product_id"]
             ).exists()
-            if product and not product.product_tmpl_id._cc_textile_is_visible_for_current_customer_type():
+            if product and not product.product_tmpl_id._cc_textile_is_visible_for_current_website_customer():
                 raise UserError(_(
-                    "%s is not available for your customer type.",
+                    "%s is not available for your customer profile.",
                     product.display_name,
                 ))
 
@@ -89,9 +89,9 @@ class WebsiteSaleVariantB2BProductVisibility(WebsiteSaleVariantController):
         product_template = request.env["product.template"].browse(
             int(product_template_id)
         ).exists()
-        if product_template and not product_template._cc_textile_is_visible_for_current_customer_type():
+        if product_template and not product_template._cc_textile_is_visible_for_current_website_customer():
             raise UserError(_(
-                "%s is not available for your customer type.",
+                "%s is not available for your customer profile.",
                 product_template.display_name,
             ))
 
@@ -141,10 +141,10 @@ class WebsiteSaleProductConfiguratorB2BProductVisibility(
         if (
             request.is_frontend
             and product_template
-            and not product_template._cc_textile_is_visible_for_current_customer_type()
+            and not product_template._cc_textile_is_visible_for_current_website_customer()
         ):
             raise UserError(_(
-                "%s is not available for your customer type.",
+                "%s is not available for your customer profile.",
                 product_template.display_name,
             ))
         return product_template
@@ -152,5 +152,5 @@ class WebsiteSaleProductConfiguratorB2BProductVisibility(
     def _should_show_product(self, product_template, parent_combination):
         return (
             super()._should_show_product(product_template, parent_combination)
-            and product_template._cc_textile_is_visible_for_current_customer_type()
+            and product_template._cc_textile_is_visible_for_current_website_customer()
         )

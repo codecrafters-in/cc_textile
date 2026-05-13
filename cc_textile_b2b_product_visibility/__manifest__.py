@@ -11,6 +11,7 @@
         "cc_textile_set_builder",
     ],
     "data": [
+        "views/res_config_settings_views.xml",
         "views/product_template_views.xml",
         "views/cc_textile_set_views.xml",
         "views/cc_textile_bundle_views.xml",

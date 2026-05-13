@@ -6,7 +6,9 @@
         <field name="inherit_id" ref="cc_textile_set_builder.cc_textile_bundle_build_wizard_view_form"/>
         <field name="arch" type="xml">
             <field name="publish_website" position="after">
+                <field name="cc_textile_visibility_country_id" invisible="1"/>
                 <field name="cc_textile_visible_customer_type_ids" widget="many2many_tags"/>
+                <field name="cc_textile_visible_state_ids" widget="many2many_tags" domain="[('country_id', '=', cc_textile_visibility_country_id)]"/>
             </field>
         </field>
     </record>

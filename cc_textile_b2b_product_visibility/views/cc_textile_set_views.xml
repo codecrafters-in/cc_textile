@@ -6,7 +6,9 @@
         <field name="inherit_id" ref="cc_textile_set_builder.cc_textile_set_view_list"/>
         <field name="arch" type="xml">
             <field name="is_published" position="after">
+                <field name="cc_textile_visibility_country_id" column_invisible="1"/>
                 <field name="cc_textile_visible_customer_type_ids" widget="many2many_tags" optional="hide"/>
+                <field name="cc_textile_visible_state_ids" widget="many2many_tags" optional="hide" domain="[('country_id', '=', cc_textile_visibility_country_id)]"/>
             </field>
         </field>
     </record>
@@ -17,16 +19,22 @@
         <field name="inherit_id" ref="cc_textile_set_builder.cc_textile_set_view_form"/>
         <field name="arch" type="xml">
             <field name="public_categ_ids" position="after">
+                <field name="cc_textile_visibility_country_id" invisible="1"/>
                 <field name="cc_textile_visible_customer_type_ids" widget="many2many_tags" invisible="not product_tmpl_id"/>
+                <field name="cc_textile_visible_state_ids" widget="many2many_tags" invisible="not product_tmpl_id" domain="[('country_id', '=', cc_textile_visibility_country_id)]"/>
             </field>
             <xpath expr="//field[@name='option_ids']/form//field[@name='is_published']" position="after">
+                <field name="cc_textile_visibility_country_id" invisible="1"/>
                 <field name="cc_textile_visible_customer_type_ids" widget="many2many_tags"/>
+                <field name="cc_textile_visible_state_ids" widget="many2many_tags" domain="[('country_id', '=', cc_textile_visibility_country_id)]"/>
             </xpath>
             <xpath expr="//field[@name='option_ids']/kanban//field[@name='media_count']" position="after">
                 <field name="cc_textile_visible_customer_type_ids"/>
+                <field name="cc_textile_visible_state_ids"/>
             </xpath>
             <xpath expr="//field[@name='option_ids']/kanban//field[@name='product_tmpl_id']" position="after">
                 <field name="cc_textile_visible_customer_type_ids" widget="many2many_tags" class="text-muted small d-block"/>
+                <field name="cc_textile_visible_state_ids" widget="many2many_tags" class="text-muted small d-block"/>
             </xpath>
         </field>
     </record>

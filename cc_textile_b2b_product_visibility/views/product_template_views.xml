@@ -6,7 +6,9 @@
         <field name="inherit_id" ref="website_sale.product_template_form_view"/>
         <field name="arch" type="xml">
             <xpath expr="//group[@name='extra_info']/field[@name='public_categ_ids']" position="after">
+                <field name="cc_textile_visibility_country_id" invisible="1"/>
                 <field name="cc_textile_visible_customer_type_ids" widget="many2many_tags"/>
+                <field name="cc_textile_visible_state_ids" widget="many2many_tags" domain="[('country_id', '=', cc_textile_visibility_country_id)]"/>
             </xpath>
         </field>
     </record>
@@ -17,7 +19,9 @@
         <field name="inherit_id" ref="website_sale.product_template_view_tree_website_sale"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='public_categ_ids']" position="after">
+                <field name="cc_textile_visibility_country_id" column_invisible="1"/>
                 <field name="cc_textile_visible_customer_type_ids" widget="many2many_tags" optional="hide"/>
+                <field name="cc_textile_visible_state_ids" widget="many2many_tags" optional="hide" domain="[('country_id', '=', cc_textile_visibility_country_id)]"/>
             </xpath>
         </field>
     </record>

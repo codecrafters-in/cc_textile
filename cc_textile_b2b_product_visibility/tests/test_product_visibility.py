@@ -17,18 +17,23 @@ class TestB2BProductVisibility(WebsiteSaleCommon, TransactionCase):
         cls.wholesaler_type = cls.env.ref("cc_textile_customer_approval.customer_type_wholesaler")
         cls.vip_type = cls.env.ref("cc_textile_customer_approval.customer_type_vip")
         cls.all_customer_types = cls.retailer_type | cls.wholesaler_type | cls.vip_type
+        cls.india = cls.env.ref("base.in")
+        cls.gujarat = cls.env.ref("base.state_in_gj")
+        cls.maharashtra = cls.env.ref("base.state_in_mh")
 
         cls.retailer_user = cls._create_approved_portal_user(
             "cc_textile_retailer_user",
             cls.retailer_type,
+            cls.gujarat,
         )
         cls.wholesaler_user = cls._create_approved_portal_user(
             "cc_textile_wholesaler_user",
             cls.wholesaler_type,
+            cls.maharashtra,
         )
 
     @classmethod
-    def _create_approved_portal_user(cls, login, customer_type):
+    def _create_approved_portal_user(cls, login, customer_type, state):
         user = new_test_user(
             cls.env,
             login=login,
@@ -39,11 +44,13 @@ class TestB2BProductVisibility(WebsiteSaleCommon, TransactionCase):
             "cc_textile_customer_type_id": customer_type.id,
             "cc_textile_approval_state": "approved",
             "cc_textile_details_submitted": True,
+            "country_id": state.country_id.id,
+            "state_id": state.id,
         })
         return user
 
     @classmethod
-    def _create_visible_product(cls, name, customer_types=None, **values):
+    def _create_visible_product(cls, name, customer_types=None, states=None, **values):
         product_values = {
             "name": name,
             "sale_ok": True,
@@ -55,6 +62,10 @@ class TestB2BProductVisibility(WebsiteSaleCommon, TransactionCase):
             product_values["cc_textile_visible_customer_type_ids"] = [
                 Command.set(customer_types.ids)
             ]
+        if states is not None:
+            product_values["cc_textile_visible_state_ids"] = [
+                Command.set(states.ids)
+            ]
         return cls.env["product.template"].create(product_values)
 
     def test_new_product_defaults_to_all_customer_types(self):
@@ -65,6 +76,32 @@ class TestB2BProductVisibility(WebsiteSaleCommon, TransactionCase):
             set(self.all_customer_types.ids),
             "New products should default to all active customer types.",
         )
+        self.assertFalse(
+            product.cc_textile_visible_state_ids,
+            "New products should default to all states by leaving the state field empty.",
+        )
+        self.assertEqual(product.cc_textile_visibility_country_id, self.india)
+
+    def test_state_visibility_all_states_and_restricted_state(self):
+        all_state_product = self._create_visible_product(
+            "All State Product",
+            self.all_customer_types,
+        )
+        maharashtra_product = self._create_visible_product(
+            "Maharashtra Product",
+            self.all_customer_types,
+            self.maharashtra,
+        )
+
+        retailer_domain = self.website.with_user(self.retailer_user).sale_product_domain()
+        wholesaler_domain = self.website.with_user(self.wholesaler_user).sale_product_domain()
+
+        retailer_products = self.env["product.template"].with_user(self.retailer_user).search(retailer_domain)
+        wholesaler_products = self.env["product.template"].with_user(self.wholesaler_user).search(wholesaler_domain)
+
+        self.assertIn(all_state_product, retailer_products)
+        self.assertNotIn(maharashtra_product, retailer_products)
+        self.assertIn(maharashtra_product, wholesaler_products)
 
     def test_shop_domain_and_add_to_cart_respect_customer_type(self):
         product = self._create_visible_product(
@@ -100,6 +137,7 @@ class TestB2BProductVisibility(WebsiteSaleCommon, TransactionCase):
         product = self._create_visible_product(
             "Retail Cart Product",
             self.retailer_type,
+            self.gujarat,
         )
         order = self.env["sale.order"].create({
             "partner_id": self.retailer_user.partner_id.id,
@@ -111,14 +149,14 @@ class TestB2BProductVisibility(WebsiteSaleCommon, TransactionCase):
                 }),
             ],
         })
-        product.cc_textile_visible_customer_type_ids = self.wholesaler_type
+        product.cc_textile_visible_state_ids = self.maharashtra
 
         with MockRequest(
             self.env(user=self.retailer_user),
             website=self.website,
             sale_order_id=order.id,
         ) as request:
-            removed = order.sudo()._cc_textile_remove_unavailable_customer_type_lines()
+            removed = order.sudo()._cc_textile_remove_unavailable_visibility_lines()
 
             self.assertTrue(removed)
             self.assertFalse(order.order_line)
@@ -133,10 +171,12 @@ class TestB2BProductVisibility(WebsiteSaleCommon, TransactionCase):
         retail_option_product = self._create_visible_product(
             "Retail Set Option",
             self.retailer_type,
+            self.gujarat,
         )
         wholesale_option_product = self._create_visible_product(
             "Wholesale Set Option",
-            self.wholesaler_type,
+            self.retailer_type | self.wholesaler_type,
+            self.maharashtra,
         )
         combo = self.env["product.combo"].create({
             "name": "Role Filter Combo",
