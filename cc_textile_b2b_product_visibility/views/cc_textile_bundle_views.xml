@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cc_textile_bundle_view_list_b2b_visibility" model="ir.ui.view">
+        <field name="name">cc.textile.bundle.list.b2b.visibility</field>
+        <field name="model">cc.textile.bundle</field>
+        <field name="inherit_id" ref="cc_textile_set_builder.cc_textile_bundle_view_list"/>
+        <field name="arch" type="xml">
+            <field name="is_published" position="after">
+                <field name="cc_textile_visible_customer_type_ids" widget="many2many_tags" optional="hide"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="cc_textile_bundle_view_form_b2b_visibility" model="ir.ui.view">
+        <field name="name">cc.textile.bundle.form.b2b.visibility</field>
+        <field name="model">cc.textile.bundle</field>
+        <field name="inherit_id" ref="cc_textile_set_builder.cc_textile_bundle_view_form"/>
+        <field name="arch" type="xml">
+            <field name="public_categ_ids" position="after">
+                <field name="cc_textile_visible_customer_type_ids" widget="many2many_tags" invisible="not product_tmpl_id"/>
+            </field>
+            <xpath expr="//field[@name='line_ids']/form//field[@name='product_id']" position="after">
+                <field name="cc_textile_visible_customer_type_ids" widget="many2many_tags"/>
+            </xpath>
+            <xpath expr="//field[@name='line_ids']/kanban//field[@name='media_count']" position="after">
+                <field name="cc_textile_visible_customer_type_ids"/>
+            </xpath>
+            <xpath expr="//field[@name='line_ids']/kanban//field[@name='product_id']" position="after">
+                <field name="cc_textile_visible_customer_type_ids" widget="many2many_tags" class="text-muted small d-block"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

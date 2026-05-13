@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cc_textile_bundle_build_wizard_view_form_b2b_visibility" model="ir.ui.view">
+        <field name="name">cc.textile.bundle.build.wizard.form.b2b.visibility</field>
+        <field name="model">cc.textile.bundle.build.wizard</field>
+        <field name="inherit_id" ref="cc_textile_set_builder.cc_textile_bundle_build_wizard_view_form"/>
+        <field name="arch" type="xml">
+            <field name="publish_website" position="after">
+                <field name="cc_textile_visible_customer_type_ids" widget="many2many_tags"/>
+            </field>
+        </field>
+    </record>
+</odoo>
