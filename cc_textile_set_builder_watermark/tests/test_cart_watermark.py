@@ -69,6 +69,23 @@ class TestSetBuilderWatermarkCart(WebsiteSaleCommon, TransactionCase):
             "linked_line_id": cls.parent_line.id,
             "combo_item_id": cls.combo_item.id,
         })
+        cls.previous_order = cls.env["sale.order"].create({
+            "partner_id": cls.portal_user.partner_id.id,
+            "website_id": cls.website.id,
+            "state": "sale",
+        })
+        cls.previous_parent_line = cls.env["sale.order.line"].create({
+            "order_id": cls.previous_order.id,
+            "product_id": cls.set_product.product_variant_id.id,
+            "product_uom_qty": 1.0,
+        })
+        cls.previous_child_line = cls.env["sale.order.line"].create({
+            "order_id": cls.previous_order.id,
+            "product_id": cls.option_product.product_variant_id.id,
+            "product_uom_qty": 1.0,
+            "linked_line_id": cls.previous_parent_line.id,
+            "combo_item_id": cls.combo_item.id,
+        })
 
     def test_cart_lines_render_watermarked_combo_item_media(self):
         with MockRequest(
@@ -99,6 +116,40 @@ class TestSetBuilderWatermarkCart(WebsiteSaleCommon, TransactionCase):
         self.assertIn("cc_textile_watermark_viewer_link", html)
         self.assertNotIn('target="_blank"', html)
         self.assertNotIn("cart_textile_set_combo_item_media' not found", html)
+
+    def test_quick_reorder_uses_product_watermark_for_previous_combo_item_media(self):
+        with MockRequest(
+            self.env(user=self.portal_user),
+            website=self.website,
+            sale_order_id=self.order.id,
+        ) as request:
+            request.session.uid = self.portal_user.id
+            html = self.env["ir.ui.view"]._render_template(
+                "website_sale.quick_reorder_history",
+                {
+                    "website_sale_order": self.order,
+                    "order_history": [{
+                        "label": "Today",
+                        "lines": self.previous_parent_line,
+                    }],
+                },
+            )
+
+        html = str(html)
+        self.assertIn("cc_textile_set_combo_item_media", html)
+        self.assertIn(
+            f"/cc_textile/watermark/product.product/{self.previous_child_line.product_id.id}/image_128",
+            html,
+        )
+        self.assertIn(
+            f"/cc_textile/watermark/product.product/{self.previous_child_line.product_id.id}/image_1920",
+            html,
+        )
+        self.assertNotIn(
+            f"/cc_textile/set_builder/watermark/cart_combo/{self.previous_child_line.id}",
+            html,
+        )
+        self.assertIn("cc_textile_watermark_viewer_link", html)
 
     def test_cart_combo_watermark_route_returns_private_image(self):
         controller = CCTextileSetBuilderWatermark()
