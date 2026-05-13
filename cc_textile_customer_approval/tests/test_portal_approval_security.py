@@ -1,0 +1,82 @@
+import json
+
+from odoo.tests import TransactionCase, new_test_user, tagged
+
+from odoo.addons.website_sale.tests.common import MockRequest, WebsiteSaleCommon
+from odoo.addons.cc_textile_customer_approval.controllers.main import (
+    CCTextileCustomerPortal,
+)
+
+
+@tagged("post_install", "-at_install", "cc_textile_customer_approval")
+class TestPortalApprovalSecurity(WebsiteSaleCommon, TransactionCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.portal_user = new_test_user(
+            cls.env,
+            login="cc_textile_approval_portal",
+            groups="base.group_portal",
+            password="password",
+        )
+        cls.portal_partner = cls.portal_user.partner_id
+        cls.country = cls.env.ref("base.us")
+        cls.state = cls.env.ref("base.state_us_39")
+        cls.customer_type = cls.env.ref("cc_textile_customer_approval.customer_type_retailer")
+
+    def _approval_form_values(self, **extra):
+        values = {
+            "name": "Portal Buyer",
+            "email": "portal-buyer@example.com",
+            "phone": "+1 555 123 4567",
+            "company_name": "Portal Buyer LLC",
+            "vat": "GST12345",
+            "street": "215 Vine St",
+            "street2": "",
+            "city": "Scranton",
+            "state_id": str(self.state.id),
+            "country_id": str(self.country.id),
+            "zip": "18503",
+            "cc_textile_approval_submit": "1",
+            "callback": "/my/account",
+        }
+        values.update(extra)
+        return values
+
+    def test_approval_fields_are_not_frontend_writable(self):
+        writable_fields = self.env["res.partner"]._get_frontend_writable_fields()
+
+        self.assertIn("state_id", writable_fields, "Portal may edit the standard address state.")
+        self.assertNotIn("cc_textile_approval_state", writable_fields)
+        self.assertNotIn("cc_textile_details_submitted", writable_fields)
+        self.assertNotIn("cc_textile_customer_type_id", writable_fields)
+
+    def test_malicious_portal_submit_cannot_approve_or_assign_customer_type(self):
+        controller = CCTextileCustomerPortal()
+        self.portal_partner.write({
+            "cc_textile_approval_state": "rejected",
+            "cc_textile_details_submitted": False,
+            "cc_textile_customer_type_id": False,
+        })
+
+        with MockRequest(
+            self.env(user=self.portal_user),
+            website=self.website,
+        ) as request:
+            request.session.uid = self.portal_user.id
+            response = CCTextileCustomerPortal.portal_address_submit.__wrapped__(
+                controller,
+                partner_id=self.portal_partner.id,
+                **self._approval_form_values(
+                    cc_textile_approval_state="approved",
+                    cc_textile_details_submitted="1",
+                    cc_textile_customer_type_id=str(self.customer_type.id),
+                )
+            )
+
+        self.assertEqual(json.loads(response), {"redirectUrl": "/my/account?cc_b2b_submitted=1"})
+        self.portal_partner.invalidate_recordset()
+        self.assertEqual(self.portal_partner.cc_textile_approval_state, "pending")
+        self.assertTrue(self.portal_partner.cc_textile_details_submitted)
+        self.assertFalse(self.portal_partner.cc_textile_customer_type_id)
