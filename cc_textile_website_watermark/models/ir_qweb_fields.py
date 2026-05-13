@@ -9,6 +9,18 @@ class CCTextileWatermarkQWebFieldImage(models.AbstractModel):
     _inherit = "ir.qweb.field.image"
     _description = "CC Textile Watermarked Image Field"
 
+    def record_to_html(self, record, field_name, options):
+        options = dict(options)
+        options["class"] = " ".join(
+            class_name
+            for class_name in (
+                options.get("class"),
+                "cc_textile_watermark_protected",
+            )
+            if class_name
+        )
+        return super().record_to_html(record, field_name, options)
+
     def _get_src_urls(self, record, field_name, options):
         max_size = None
         if options.get("resize"):
