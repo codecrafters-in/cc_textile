@@ -43,9 +43,9 @@ class TextileInventoryImportWizard(models.TransientModel):
     barcode_column = fields.Char(string="Barcode Column")
     quantity_column = fields.Char(string="On Hand Quantity Column")
     sale_price_column = fields.Char(string="Sales Price Column")
-    sale_price_fallback_column = fields.Char(string="Sales Price Fallback Column")
+    sale_price_fallback_column = fields.Char(string="MRP / Sales Price Fallback Column")
     cost_column = fields.Char(string="Cost Column")
-    cost_fallback_column = fields.Char(string="Cost Fallback Column")
+    cost_fallback_column = fields.Char(string="Purchase Price / Cost Fallback Column")
     sale_tax_column = fields.Char(string="Sales Tax % Column")
     purchase_tax_column = fields.Char(string="Purchase Tax % Column")
     attribute_1_name = fields.Char(string="Attribute 1 Name", default="Size")
@@ -606,13 +606,30 @@ class TextileInventoryImportWizard(models.TransientModel):
     def _default_sample_structure(cls):
         return "\n".join(
             [
-                "Recommended CSV columns:",
+                "\nRecommended CSV columns:",
                 "ItemName, DesignNo, ItemCategoryName, UOM, HSNCode, SizeName, ColorName, BarCode, CurrentStock, GSTPercentageForSales, GSTPercentageForPurchase, SellRate, MRP, CostPrice, PurchasePrice",
                 "",
                 "Sample row:",
                 "KURTI, 9001, KURTI, PCS, 620449, XL, Black, 8900012345678, 10, 5, 5, 450, 500, 300, 280",
                 "",
                 "Use the Download Sample CSV button to get a ready-to-fill file.",
+                "",
+                "Column meaning in Odoo:",
+                "ItemName + DesignNo        -> Product Template name",
+                "DesignNo                   -> Internal Reference",
+                "ItemCategoryName           -> Product Category",
+                "UOM                        -> Unit of Measure",
+                "HSNCode                    -> HSN Code when the localization field is available",
+                "SizeName                   -> Attribute value for Attribute 1, usually Size",
+                "ColorName                  -> Attribute value for Attribute 2, usually Color",
+                "BarCode                    -> Variant Barcode",
+                "CurrentStock               -> On Hand Quantity at the selected stock location",
+                "SellRate                   -> Sales Price",
+                "MRP                        -> Sales Price fallback, used only when SellRate is empty or zero",
+                "CostPrice                  -> Cost",
+                "PurchasePrice              -> Cost fallback, used only when CostPrice is empty or zero",
+                "GSTPercentageForSales      -> Customer Tax",
+                "GSTPercentageForPurchase   -> Vendor Tax",
                 "",
                 "If your columns have different names, map them below.",
                 "Attribute Name is the Odoo attribute to create, for example Size or Color.",
