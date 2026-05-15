@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cc_textile_inventory_import_wizard_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.inventory.import.wizard.form</field>
+        <field name="model">cc.textile.inventory.import.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Import Textile Inventory">
+                <sheet>
+                    <group>
+                        <field name="upload_file" filename="filename"/>
+                        <field name="filename" invisible="1"/>
+                        <field name="location_id"/>
+                        <field name="archive_missing_variants"/>
+                        <field name="create_missing_taxes"/>
+                    </group>
+                    <notebook>
+                        <page string="Mapping">
+                            <group>
+                                <group string="Product">
+                                    <field name="product_name_column"/>
+                                    <field name="reference_column"/>
+                                    <field name="category_column"/>
+                                    <field name="uom_column"/>
+                                    <field name="hsn_column"/>
+                                </group>
+                                <group string="Variant and Stock">
+                                    <field name="barcode_column"/>
+                                    <field name="quantity_column"/>
+                                    <field name="closing_quantity_column"/>
+                                    <field name="sale_price_column"/>
+                                    <field name="sale_price_fallback_column"/>
+                                    <field name="cost_column"/>
+                                    <field name="cost_fallback_column"/>
+                                    <field name="sale_tax_column"/>
+                                    <field name="purchase_tax_column"/>
+                                </group>
+                            </group>
+                            <group string="Attributes">
+                                <group>
+                                    <field name="attribute_1_name"/>
+                                    <field name="attribute_1_column"/>
+                                </group>
+                                <group>
+                                    <field name="attribute_2_name"/>
+                                    <field name="attribute_2_column"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Preview">
+                            <field name="preview" nolabel="1" readonly="1"/>
+                        </page>
+                        <page string="Sample Structure">
+                            <field name="sample_structure" nolabel="1" readonly="1"/>
+                        </page>
+                    </notebook>
+                    <field name="result_summary" readonly="1" nolabel="1" invisible="not result_summary"/>
+                </sheet>
+                <footer>
+                    <button name="action_preview" type="object" string="Preview / Auto Map"/>
+                    <button name="action_import" type="object" string="Import" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="cc_textile_inventory_import_wizard_action" model="ir.actions.act_window">
+        <field name="name">Import Textile Inventory</field>
+        <field name="res_model">cc.textile.inventory.import.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem
+        id="cc_textile_inventory_import_menu"
+        name="Import Textile Inventory"
+        parent="stock.menu_stock_adjustments"
+        action="cc_textile_inventory_import_wizard_action"
+        sequence="90"
+        groups="stock.group_stock_manager"/>
+</odoo>

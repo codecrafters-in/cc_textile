@@ -1,0 +1,19 @@
+{
+    "name": "CC Textile Inventory Import",
+    "summary": "Import textile products, variants, barcodes, and stock from a single CSV",
+    "version": "19.0.1.0.0",
+    "category": "Inventory/Inventory",
+    "license": "LGPL-3",
+    "author": "CodeCrafters",
+    "website": "https://www.codecrafters.in",
+    "depends": [
+        "account",
+        "stock",
+    ],
+    "data": [
+        "security/ir.model.access.csv",
+        "views/inventory_import_views.xml",
+    ],
+    "installable": True,
+    "application": False,
+}
