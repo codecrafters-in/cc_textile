@@ -4,15 +4,20 @@ import io
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
-from odoo.tools import float_compare
 
 
 class TextileInventoryImportWizard(models.TransientModel):
     _name = "cc.textile.inventory.import.wizard"
     _description = "Textile Inventory Import Wizard"
 
-    upload_file = fields.Binary(string="CSV File", required=True)
+    upload_file = fields.Binary(string="CSV File")
     filename = fields.Char()
+    sample_file = fields.Binary(
+        string="Sample CSV",
+        readonly=True,
+        default=lambda self: self._default_sample_file(),
+    )
+    sample_filename = fields.Char(default="textile_inventory_import_sample.csv")
     location_id = fields.Many2one(
         "stock.location",
         string="Stock Location",
@@ -37,7 +42,6 @@ class TextileInventoryImportWizard(models.TransientModel):
     hsn_column = fields.Char(string="HSN Column")
     barcode_column = fields.Char(string="Barcode Column")
     quantity_column = fields.Char(string="On Hand Quantity Column")
-    closing_quantity_column = fields.Char(string="Closing Quantity Column")
     sale_price_column = fields.Char(string="Sales Price Column")
     sale_price_fallback_column = fields.Char(string="Sales Price Fallback Column")
     cost_column = fields.Char(string="Cost Column")
@@ -64,7 +68,6 @@ class TextileInventoryImportWizard(models.TransientModel):
         "hsn_column": ("HSNCode", "HSN", "HSN Code"),
         "barcode_column": ("BarCode", "Barcode", "EAN", "UPC"),
         "quantity_column": ("CurrentStock", "On Hand", "Quantity", "Qty", "Stock"),
-        "closing_quantity_column": ("ClosingQuantity", "Closing Quantity"),
         "sale_price_column": ("SellRate", "Sales Price", "Sale Price", "Price"),
         "sale_price_fallback_column": ("MRP", "List Price", "MRP Price"),
         "cost_column": ("CostPrice", "Cost", "Cost Price"),
@@ -105,6 +108,18 @@ class TextileInventoryImportWizard(models.TransientModel):
             "res_id": self.id,
             "view_mode": "form",
             "target": "new",
+        }
+
+    def action_download_sample_csv(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_url",
+            "target": "self",
+            "url": (
+                "/web/content?model=%s&id=%s&field=sample_file&"
+                "filename_field=sample_filename&download=true"
+            )
+            % (self._name, self.id),
         }
 
     def action_import(self):
@@ -207,7 +222,6 @@ class TextileInventoryImportWizard(models.TransientModel):
                     "hsn_code": self._mapped_value(row, self.hsn_column),
                     "barcode": self._mapped_value(row, self.barcode_column),
                     "quantity": self._mapped_value(row, self.quantity_column),
-                    "closing_quantity": self._mapped_value(row, self.closing_quantity_column),
                     "sale_price": self._mapped_value(row, self.sale_price_column),
                     "sale_price_fallback": self._mapped_value(
                         row, self.sale_price_fallback_column
@@ -241,7 +255,6 @@ class TextileInventoryImportWizard(models.TransientModel):
             self.hsn_column,
             self.barcode_column,
             self.quantity_column,
-            self.closing_quantity_column,
             self.sale_price_column,
             self.sale_price_fallback_column,
             self.cost_column,
@@ -303,16 +316,6 @@ class TextileInventoryImportWizard(models.TransientModel):
                         % {"first": barcodes[barcode], "second": index, "barcode": barcode}
                 )
                 barcodes[barcode] = index
-
-            current_stock = self._float(row.get("quantity"))
-            closing_quantity = self._float(row.get("closing_quantity"))
-            if self._clean(row.get("closing_quantity")) and float_compare(
-                current_stock, closing_quantity, precision_digits=6
-            ):
-                errors.append(
-                    _("Row %(row)s: mapped on hand quantity and closing quantity do not match.")
-                    % {"row": index}
-                )
 
         if errors:
             raise UserError("\n".join(errors[:20]))
@@ -609,11 +612,80 @@ class TextileInventoryImportWizard(models.TransientModel):
                 "Sample row:",
                 "KURTI, 9001, KURTI, PCS, 620449, XL, Black, 8900012345678, 10, 5, 5, 450, 500, 300, 280",
                 "",
+                "Use the Download Sample CSV button to get a ready-to-fill file.",
+                "",
                 "If your columns have different names, map them below.",
                 "Attribute Name is the Odoo attribute to create, for example Size or Color.",
                 "Attribute Value Column is the CSV column that contains values, for example XL/XXL or Black/Red.",
             ]
         )
+
+    @classmethod
+    def _default_sample_file(cls):
+        return base64.b64encode(cls._sample_csv_content().encode("utf-8"))
+
+    @staticmethod
+    def _sample_csv_content():
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(
+            [
+                "ItemName",
+                "DesignNo",
+                "ItemCategoryName",
+                "UOM",
+                "HSNCode",
+                "SizeName",
+                "ColorName",
+                "BarCode",
+                "CurrentStock",
+                "GSTPercentageForSales",
+                "GSTPercentageForPurchase",
+                "SellRate",
+                "MRP",
+                "CostPrice",
+                "PurchasePrice",
+            ]
+        )
+        writer.writerow(
+            [
+                "KURTI",
+                "9001",
+                "KURTI",
+                "PCS",
+                "620449",
+                "XL",
+                "Black",
+                "8900012345678",
+                "10",
+                "5",
+                "5",
+                "450",
+                "500",
+                "300",
+                "280",
+            ]
+        )
+        writer.writerow(
+            [
+                "KURTI",
+                "9001",
+                "KURTI",
+                "PCS",
+                "620449",
+                "XXL",
+                "Red",
+                "8900012345679",
+                "6",
+                "5",
+                "5",
+                "450",
+                "500",
+                "300",
+                "280",
+            ]
+        )
+        return output.getvalue()
 
     @staticmethod
     def _normalize_column(value):

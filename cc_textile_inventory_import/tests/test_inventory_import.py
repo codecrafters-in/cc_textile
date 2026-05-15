@@ -21,6 +21,17 @@ class TestTextileInventoryImport(TransactionCase):
         wizard.action_import()
         return wizard
 
+    def test_sample_csv_can_be_downloaded_before_upload(self):
+        wizard = self.env["cc.textile.inventory.import.wizard"].create({})
+        sample_csv = base64.b64decode(wizard.sample_file).decode()
+        action = wizard.action_download_sample_csv()
+
+        self.assertTrue(sample_csv.startswith("ItemName,DesignNo,ItemCategoryName"))
+        self.assertIn("KURTI,9001,KURTI,PCS,620449,XL,Black", sample_csv)
+        self.assertEqual(action["type"], "ir.actions.act_url")
+        self.assertIn("field=sample_file", action["url"])
+        self.assertIn("download=true", action["url"])
+
     def test_import_creates_exact_sparse_variants(self):
         csv_content = """TagItemCode,BarCode,ItemName,ItemCategoryName,UOM,HSNName,HSNCode,DesignNo,SizeName,ColorName,CurrentStock,GSTPercentageForPurchase,PurchasePrice,CostPrice,GSTPercentageForSales,MRP,SellRate,WholeSalesRate,ExpiryDate,StockPointCode,ImageName,OpeningQuantity,InwardQuantity,OutWardQuantity,ClosingQuantity
 5872,BC-001,KURTI,KURTI,PCS,620449,620449,TEST-001,XL,Black,7,,0,0,,100,90,0,1/1/1900,0,,0,0,0,7

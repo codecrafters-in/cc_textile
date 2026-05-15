@@ -9,6 +9,8 @@
                     <group>
                         <field name="upload_file" filename="filename"/>
                         <field name="filename" invisible="1"/>
+                        <field name="sample_file" invisible="1"/>
+                        <field name="sample_filename" invisible="1"/>
                         <field name="location_id"/>
                         <field name="archive_missing_variants"/>
                         <field name="create_missing_taxes"/>
@@ -26,7 +28,6 @@
                                 <group string="Variant and Stock">
                                     <field name="barcode_column"/>
                                     <field name="quantity_column"/>
-                                    <field name="closing_quantity_column"/>
                                     <field name="sale_price_column"/>
                                     <field name="sale_price_fallback_column"/>
                                     <field name="cost_column"/>
@@ -50,6 +51,7 @@
                             <field name="preview" nolabel="1" readonly="1"/>
                         </page>
                         <page string="Sample Structure">
+                            <button name="action_download_sample_csv" type="object" string="Download Sample CSV" class="btn-primary"/>
                             <field name="sample_structure" nolabel="1" readonly="1"/>
                         </page>
                     </notebook>
