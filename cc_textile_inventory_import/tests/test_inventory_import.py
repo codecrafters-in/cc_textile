@@ -33,9 +33,9 @@ class TestTextileInventoryImport(TransactionCase):
         self.assertIn("download=true", action["url"])
 
     def test_import_creates_exact_sparse_variants(self):
-        csv_content = """TagItemCode,BarCode,ItemName,ItemCategoryName,UOM,HSNName,HSNCode,DesignNo,SizeName,ColorName,CurrentStock,GSTPercentageForPurchase,PurchasePrice,CostPrice,GSTPercentageForSales,MRP,SellRate,WholeSalesRate,ExpiryDate,StockPointCode,ImageName,OpeningQuantity,InwardQuantity,OutWardQuantity,ClosingQuantity
-5872,BC-001,KURTI,KURTI,PCS,620449,620449,TEST-001,XL,Black,7,,0,0,,100,90,0,1/1/1900,0,,0,0,0,7
-5873,BC-002,KURTI,KURTI,PCS,620449,620449,TEST-001,XXL,Red,11,,0,0,,100,90,0,1/1/1900,0,,0,0,0,11
+        csv_content = """TagItemCode,BarCode,ItemName,ItemCategoryName,UOM,HSNName,HSNCode,DesignNo,SizeName,ColorName,CurrentStock,GSTPercentageForPurchase,PurchasePrice,CostPrice,GSTPercentageForSales,MRP,SellRate,WholeSalesRate,ExpiryDate,StockPointCode,ImageName,OpeningQuantity,InwardQuantity,OutWardQuantity
+5872,BC-001,KURTI,KURTI,PCS,620449,620449,TEST-001,XL,Black,7,,0,0,,100,90,0,1/1/1900,0,,0,0,0
+5873,BC-002,KURTI,KURTI,PCS,620449,620449,TEST-001,XXL,Red,11,,0,0,,100,90,0,1/1/1900,0,,0,0,0
 """
         wizard = self._run_import(csv_content)
 
@@ -57,8 +57,8 @@ class TestTextileInventoryImport(TransactionCase):
         self.assertIn("Generated variants archived: 2", wizard.result_summary)
 
     def test_import_returns_imported_product_templates_action(self):
-        csv_content = """TagItemCode,BarCode,ItemName,ItemCategoryName,UOM,HSNName,HSNCode,DesignNo,SizeName,ColorName,CurrentStock,GSTPercentageForPurchase,PurchasePrice,CostPrice,GSTPercentageForSales,MRP,SellRate,WholeSalesRate,ExpiryDate,StockPointCode,ImageName,OpeningQuantity,InwardQuantity,OutWardQuantity,ClosingQuantity
-5875,BC-ACTION,KURTI,KURTI,PCS,620449,620449,TEST-ACTION,XL,Black,4,,0,0,,0,0,0,1/1/1900,0,,0,0,0,4
+        csv_content = """TagItemCode,BarCode,ItemName,ItemCategoryName,UOM,HSNName,HSNCode,DesignNo,SizeName,ColorName,CurrentStock,GSTPercentageForPurchase,PurchasePrice,CostPrice,GSTPercentageForSales,MRP,SellRate,WholeSalesRate,ExpiryDate,StockPointCode,ImageName,OpeningQuantity,InwardQuantity,OutWardQuantity
+5875,BC-ACTION,KURTI,KURTI,PCS,620449,620449,TEST-ACTION,XL,Black,4,,0,0,,0,0,0,1/1/1900,0,,0,0,0
 """
         wizard = self.env["cc.textile.inventory.import.wizard"].create(
             {
@@ -75,11 +75,11 @@ class TestTextileInventoryImport(TransactionCase):
         self.assertEqual(action["params"]["next"]["domain"], [("id", "in", template.ids)])
 
     def test_import_is_idempotent_for_existing_variant_barcodes(self):
-        csv_content = """TagItemCode,BarCode,ItemName,ItemCategoryName,UOM,HSNName,HSNCode,DesignNo,SizeName,ColorName,CurrentStock,GSTPercentageForPurchase,PurchasePrice,CostPrice,GSTPercentageForSales,MRP,SellRate,WholeSalesRate,ExpiryDate,StockPointCode,ImageName,OpeningQuantity,InwardQuantity,OutWardQuantity,ClosingQuantity
-5874,BC-003,KURTI,KURTI,PCS,620449,620449,TEST-002,XL,Black,3,,0,0,,0,0,0,1/1/1900,0,,0,0,0,3
+        csv_content = """TagItemCode,BarCode,ItemName,ItemCategoryName,UOM,HSNName,HSNCode,DesignNo,SizeName,ColorName,CurrentStock,GSTPercentageForPurchase,PurchasePrice,CostPrice,GSTPercentageForSales,MRP,SellRate,WholeSalesRate,ExpiryDate,StockPointCode,ImageName,OpeningQuantity,InwardQuantity,OutWardQuantity
+5874,BC-003,KURTI,KURTI,PCS,620449,620449,TEST-002,XL,Black,3,,0,0,,0,0,0,1/1/1900,0,,0,0,0
 """
-        updated_csv_content = """TagItemCode,BarCode,ItemName,ItemCategoryName,UOM,HSNName,HSNCode,DesignNo,SizeName,ColorName,CurrentStock,GSTPercentageForPurchase,PurchasePrice,CostPrice,GSTPercentageForSales,MRP,SellRate,WholeSalesRate,ExpiryDate,StockPointCode,ImageName,OpeningQuantity,InwardQuantity,OutWardQuantity,ClosingQuantity
-5874,BC-003,KURTI,KURTI,PCS,620449,620449,TEST-002,XL,Black,5,,0,0,,0,0,0,1/1/1900,0,,0,0,0,5
+        updated_csv_content = """TagItemCode,BarCode,ItemName,ItemCategoryName,UOM,HSNName,HSNCode,DesignNo,SizeName,ColorName,CurrentStock,GSTPercentageForPurchase,PurchasePrice,CostPrice,GSTPercentageForSales,MRP,SellRate,WholeSalesRate,ExpiryDate,StockPointCode,ImageName,OpeningQuantity,InwardQuantity,OutWardQuantity
+5874,BC-003,KURTI,KURTI,PCS,620449,620449,TEST-002,XL,Black,5,,0,0,,0,0,0,1/1/1900,0,,0,0,0
 """
         self._run_import(csv_content)
         self._run_import(updated_csv_content)
