@@ -4,6 +4,7 @@
     'category': 'Sales/Sales',
     'summary': 'Create textile set combo products from matching component templates.',
     'author': 'CodeCrafters',
+    'icon': '/cc_textile_set_builder/static/description/icon.svg',
     'depends': [
         'sale_mrp',
         'stock',

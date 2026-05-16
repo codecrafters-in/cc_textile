@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Inventory import">
+  <defs>
+    <linearGradient id="bg" x1="18" y1="18" x2="110" y2="110" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E7F5FF"/>
+      <stop offset="1" stop-color="#FFF4E6"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="24" fill="url(#bg)"/>
+  <path d="M28 54l36-18 36 18-36 18-36-18z" fill="#74C0FC" stroke="#1864AB" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M28 54v34l36 18V72L28 54zM100 54v34l-36 18V72l36-18z" fill="#FFFFFF" stroke="#1864AB" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M64 18v32" fill="none" stroke="#F08C00" stroke-width="8" stroke-linecap="round"/>
+  <path d="M50 40l14 14 14-14" fill="none" stroke="#F08C00" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M42 82h14M42 94h14" fill="none" stroke="#F08C00" stroke-width="5" stroke-linecap="round"/>
+</svg>

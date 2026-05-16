@@ -6,6 +6,7 @@
     "license": "LGPL-3",
     "author": "CodeCrafters",
     "website": "https://www.codecrafters.in",
+    "icon": "/cc_textile_customer_approval/static/description/icon.svg",
     "depends": ["website_sale", "auth_signup", "portal", "mail", "contacts", "product"],
     "data": [
         "security/ir.model.access.csv",

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Textile set builder">
+  <defs>
+    <linearGradient id="bg" x1="18" y1="18" x2="110" y2="110" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F3F0FF"/>
+      <stop offset="1" stop-color="#E6FCF5"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="24" fill="url(#bg)"/>
+  <rect x="25" y="33" width="46" height="46" rx="10" fill="#845EF7" stroke="#4C2889" stroke-width="5"/>
+  <rect x="57" y="49" width="46" height="46" rx="10" fill="#20C997" stroke="#087F5B" stroke-width="5"/>
+  <path d="M35 47h26M35 59h26M67 63h26M67 75h26" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity=".8"/>
+  <circle cx="43" cy="91" r="17" fill="#FFFFFF" stroke="#4C2889" stroke-width="5"/>
+  <path d="M43 82v18M34 91h18" stroke="#4C2889" stroke-width="5" stroke-linecap="round"/>
+</svg>

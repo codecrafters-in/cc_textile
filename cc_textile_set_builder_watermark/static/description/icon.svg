@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Set builder watermark">
+  <defs>
+    <linearGradient id="bg" x1="18" y1="16" x2="110" y2="112" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E7F5FF"/>
+      <stop offset="1" stop-color="#F3F0FF"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="24" fill="url(#bg)"/>
+  <rect x="24" y="35" width="44" height="44" rx="10" fill="#5C7CFA" stroke="#364FC7" stroke-width="5"/>
+  <rect x="56" y="51" width="44" height="44" rx="10" fill="#63E6BE" stroke="#087F5B" stroke-width="5"/>
+  <path d="M34 49h24M34 61h24M66 65h24M66 77h24" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity=".8"/>
+  <path d="M83 23c12 15 19 27 19 37 0 11-8 19-19 19s-19-8-19-19c0-10 7-22 19-37z" fill="#FFFFFF" stroke="#0B7285" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M72 68l22-22" stroke="#0B7285" stroke-width="5" stroke-linecap="round"/>
+</svg>

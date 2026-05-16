@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="B2B product visibility">
+  <defs>
+    <linearGradient id="bg" x1="18" y1="16" x2="110" y2="112" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E7F5FF"/>
+      <stop offset="1" stop-color="#D3F9D8"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="24" fill="url(#bg)"/>
+  <rect x="22" y="28" width="84" height="66" rx="14" fill="#FFFFFF" stroke="#1C7ED6" stroke-width="5"/>
+  <path d="M37 53h19v16H37zM72 53h19v16H72zM37 77h19v8H37zM72 77h19v8H72z" fill="#74C0FC"/>
+  <path d="M24 77c13-20 27-30 40-30s27 10 40 30c-13 20-27 30-40 30S37 97 24 77z" fill="#FFFFFF" stroke="#087F5B" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="64" cy="77" r="14" fill="#12B886"/>
+  <circle cx="64" cy="77" r="6" fill="#FFFFFF"/>
+</svg>
