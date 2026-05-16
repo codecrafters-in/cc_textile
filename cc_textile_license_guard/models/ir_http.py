@@ -12,6 +12,7 @@ class IrHttp(models.AbstractModel):
     def _cc_textile_license_guard_whitelisted_path(cls, path):
         prefixes = (
             "/cc_textile/license/expired",
+            "/cc_textile/license/status",
             "/web/login",
             "/web/session/authenticate",
             "/web/session/logout",
@@ -20,7 +21,7 @@ class IrHttp(models.AbstractModel):
             "/web/content",
             "/favicon.ico",
         )
-        return path == "/" or any(path.startswith(prefix) for prefix in prefixes)
+        return any(path.startswith(prefix) for prefix in prefixes)
 
     @classmethod
     def _cc_textile_license_guard_should_check_request(cls, endpoint):

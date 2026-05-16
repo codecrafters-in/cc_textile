@@ -1,4 +1,4 @@
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
@@ -7,6 +7,7 @@ from odoo.exceptions import UserError
 class CcTextileLicenseGuard(models.AbstractModel):
     _name = "cc.textile.license.guard"
     _description = "CC Textile License Guard Helpers"
+    _warning_days = 15
 
     @api.model
     def _get_license_param(self, key, default=False):
@@ -55,6 +56,36 @@ class CcTextileLicenseGuard(models.AbstractModel):
             return False
         expiry_datetime = self._get_expiry_datetime()
         return bool(expiry_datetime and expiry_datetime < fields.Datetime.now())
+
+    @api.model
+    def get_warning_status(self):
+        if not self._is_enforcement_enabled():
+            return {"show_warning": False}
+        expiry_datetime = self._get_expiry_datetime()
+        if not expiry_datetime:
+            return {"show_warning": False}
+
+        now = fields.Datetime.now()
+        if expiry_datetime < now:
+            return {"show_warning": False}
+        if expiry_datetime > now + timedelta(days=self._warning_days):
+            return {"show_warning": False}
+
+        remaining = expiry_datetime - now
+        days_remaining = max(1, remaining.days + (1 if remaining.seconds or remaining.microseconds else 0))
+        return {
+            "show_warning": True,
+            "days_remaining": days_remaining,
+            "expiry": fields.Datetime.to_string(expiry_datetime),
+            "message": self._get_license_param(
+                "cc_textile_license_guard.expired_message",
+                "This Odoo instance has expired. Please contact CodeCrafters to renew your access.",
+            ),
+            "contact": self._get_license_param(
+                "cc_textile_license_guard.contact_details",
+                "support@codecrafters.in",
+            ),
+        }
 
     @api.model
     def _check_expiry(self):

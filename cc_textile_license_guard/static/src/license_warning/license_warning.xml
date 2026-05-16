@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="cc_textile_license_guard.LicenseWarning">
+        <div t-if="state.show_warning" class="cc-textile-license-warning d-print-none">
+            <div class="cc-textile-license-warning__content">
+                <span class="cc-textile-license-warning__title">
+                    Subscription expires in <t t-out="state.days_remaining"/> day<t t-if="state.days_remaining !== 1">s</t>.
+                </span>
+                <span class="cc-textile-license-warning__message" t-out="state.message"/>
+                <span t-if="state.contact" class="cc-textile-license-warning__contact">
+                    Contact: <t t-out="state.contact"/>
+                </span>
+            </div>
+            <span t-if="state.expiry" class="cc-textile-license-warning__expiry">
+                Expiry: <t t-out="state.expiry"/>
+            </span>
+        </div>
+    </t>
+
+    <t t-inherit="web.WebClient" t-inherit-mode="extension">
+        <xpath expr="//ActionContainer" position="before">
+            <CcTextileLicenseWarning/>
+        </xpath>
+    </t>
+</templates>
