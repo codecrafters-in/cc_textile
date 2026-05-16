@@ -6,7 +6,12 @@
         <field name="inherit_id" ref="base.res_config_settings_view_form"/>
         <field name="arch" type="xml">
             <xpath expr="//form" position="inside">
-                <app data-string="CC Textile License" string="CC Textile License" name="cc_textile_license_guard">
+                <app
+                    data-string="CC Textile License"
+                    string="CC Textile License"
+                    name="cc_textile_license_guard"
+                    logo="/cc_textile_license_guard/static/description/icon.svg"
+                >
                     <block title="License Settings">
                         <setting
                             id="cc_textile_license_expiry_setting"
