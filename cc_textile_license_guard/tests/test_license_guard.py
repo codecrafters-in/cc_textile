@@ -25,6 +25,17 @@ class TestCcTextileLicenseGuard(TransactionCase):
         self.assertEqual(self.guard._get_internal_user_limit(), 7)
         self.assertEqual(fields.Datetime.to_string(self.guard._get_expiry_datetime()), expiry)
 
+    def test_settings_license_fields_are_readonly(self):
+        Settings = self.env["res.config.settings"]
+
+        for field_name in (
+            "cc_textile_license_internal_user_limit",
+            "cc_textile_license_expiry_date",
+            "cc_textile_license_expired_message",
+            "cc_textile_license_contact_details",
+        ):
+            self.assertTrue(Settings._fields[field_name].readonly, "%s should be readonly" % field_name)
+
     def test_expiry_parameter_blocks_active_license(self):
         self._set_enforcement_enabled()
         expired_at = fields.Datetime.to_string(fields.Datetime.now() - timedelta(days=1))
@@ -77,35 +88,18 @@ class TestCcTextileLicenseGuard(TransactionCase):
 class TestCcTextileLicenseGuardHttp(HttpCase):
     def test_root_renders_expired_message_when_license_expired(self):
         params = self.env["ir.config_parameter"].sudo()
-        previous_values = {
-            key: params.get_param(key)
-            for key in (
-                "cc_textile_license_guard.enforcement_enabled",
-                "cc_textile_license_guard.expiry_date",
-                "cc_textile_license_guard.expired_message",
-                "cc_textile_license_guard.contact_details",
-            )
-        }
         expired_at = fields.Datetime.to_string(fields.Datetime.now() - timedelta(days=1))
         message = "Test subscription expired message"
         contact = "billing@example.com"
 
-        try:
-            params.set_param("cc_textile_license_guard.enforcement_enabled", "1")
-            params.set_param("cc_textile_license_guard.expiry_date", expired_at)
-            params.set_param("cc_textile_license_guard.expired_message", message)
-            params.set_param("cc_textile_license_guard.contact_details", contact)
-            self.env.cr.commit()
+        params.set_param("cc_textile_license_guard.enforcement_enabled", "1")
+        params.set_param("cc_textile_license_guard.expiry_date", expired_at)
+        params.set_param("cc_textile_license_guard.expired_message", message)
+        params.set_param("cc_textile_license_guard.contact_details", contact)
+        self.env.flush_all()
 
-            response = self.url_open("/", allow_redirects=True)
+        response = self.url_open("/", allow_redirects=True)
 
-            self.assertIn("Subscription Expired", response.text)
-            self.assertIn(message, response.text)
-            self.assertIn(contact, response.text)
-        finally:
-            for key, value in previous_values.items():
-                if value is None:
-                    params.search([("key", "=", key)]).unlink()
-                else:
-                    params.set_param(key, value)
-            self.env.cr.commit()
+        self.assertIn("Subscription Expired", response.text)
+        self.assertIn(message, response.text)
+        self.assertIn(contact, response.text)

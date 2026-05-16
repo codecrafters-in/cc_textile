@@ -7,38 +7,31 @@
         <field name="arch" type="xml">
             <xpath expr="//form" position="inside">
                 <app data-string="CC Textile License" string="CC Textile License" name="cc_textile_license_guard">
-                    <block title="License Enforcement">
-                        <setting
-                            id="cc_textile_license_enforcement_setting"
-                            string="License Enforcement"
-                            help="Lock the customer instance after expiry and enforce the internal user limit."
-                        >
-                            <field name="cc_textile_license_enforcement_enabled"/>
-                        </setting>
+                    <block title="License Settings">
                         <setting
                             id="cc_textile_license_expiry_setting"
                             string="Expiry Date"
-                            help="Users are locked after this date until the system parameter is renewed."
+                            help="Managed through system parameters. Users are locked after this date until renewed."
                         >
-                            <field name="cc_textile_license_expiry_date"/>
+                            <field name="cc_textile_license_expiry_date" readonly="1"/>
                         </setting>
                         <setting
                             id="cc_textile_license_user_limit_setting"
                             string="Internal User Limit"
-                            help="Active internal users are counted against this limit."
+                            help="Managed through system parameters. Active internal users are counted against this limit."
                         >
-                            <field name="cc_textile_license_internal_user_limit"/>
+                            <field name="cc_textile_license_internal_user_limit" readonly="1"/>
                         </setting>
                         <setting
                             id="cc_textile_license_contact_setting"
                             string="Renewal Contact"
-                            help="Message and contact details shown on the expiry page."
+                            help="Managed through system parameters. Message and contact details shown on the expiry page."
                         >
-                            <field name="cc_textile_license_expired_message"/>
+                            <!-- <field name="cc_textile_license_expired_message" readonly="1"/> -->
                             <div class="content-group">
                                 <div class="row mt16">
                                     <label for="cc_textile_license_contact_details" class="col-lg-4 o_light_label"/>
-                                    <field name="cc_textile_license_contact_details"/>
+                                    <field name="cc_textile_license_contact_details" readonly="1"/>
                                 </div>
                             </div>
                         </setting>

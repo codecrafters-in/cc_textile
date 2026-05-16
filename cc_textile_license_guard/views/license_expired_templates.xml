@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <template id="license_expired_page" name="CC Textile License Expired">
-        <t t-call="web.frontend_layout">
+        <t t-call="web.layout">
             <t t-set="title">Subscription Expired</t>
             <t t-set="html_data" t-value="{'style': 'height: 100%;'}"/>
             <t t-set="body_classname" t-value="'bg-100'"/>
-            <t t-set="no_header" t-value="True"/>
-            <t t-set="no_footer" t-value="True"/>
             <style>
                 .cc-license-expired {
                     min-height: 100vh;
