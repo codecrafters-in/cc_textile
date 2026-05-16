@@ -336,6 +336,7 @@ class TextileInventoryImportWizard(models.TransientModel):
             "type": "consu",
             "sale_ok": True,
             "purchase_ok": True,
+            "allow_out_of_stock_order": False,
             "categ_id": self._get_or_create_category(row).id,
             "uom_id": self._get_uom(row).id,
             "list_price": self._row_sale_price(row),

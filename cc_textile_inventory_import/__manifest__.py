@@ -9,6 +9,7 @@
     "depends": [
         "account",
         "stock",
+        "website_sale_stock",
     ],
     "data": [
         "security/ir.model.access.csv",

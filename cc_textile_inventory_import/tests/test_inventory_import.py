@@ -43,6 +43,7 @@ class TestTextileInventoryImport(TransactionCase):
         self.assertEqual(len(template), 1)
         self.assertEqual(template.name, "KURTI TEST-001")
         self.assertEqual(template.list_price, 90.0)
+        self.assertFalse(template.allow_out_of_stock_order)
 
         variants = template.with_context(active_test=False).product_variant_ids
         active_variants = variants.filtered("active")
@@ -86,6 +87,7 @@ class TestTextileInventoryImport(TransactionCase):
 
         template = self.env["product.template"].search([("name", "=", "KURTI TEST-002")])
         self.assertEqual(len(template), 1)
+        self.assertFalse(template.allow_out_of_stock_order)
         variant = template.product_variant_ids
         self.assertEqual(variant.barcode, "BC-003")
         self.assertEqual(variant.qty_available, 5.0)
@@ -125,3 +127,22 @@ Kurti,MAP-001,KURTI,PCS,620449,XL,Blue,BC-MAP-002,8,5,5,260,180
         self.assertIn("Detected columns", wizard.preview)
         self.assertEqual(set(template.product_variant_ids.mapped("barcode")), {"BC-MAP-001", "BC-MAP-002"})
         self.assertEqual(template.list_price, 250.0)
+        self.assertFalse(template.allow_out_of_stock_order)
+
+    def test_import_disables_sell_when_out_of_stock_on_existing_template(self):
+        template = self.env["product.template"].create({
+            "name": "KURTI TEST-STOCK-POLICY",
+            "default_code": "TEST-STOCK-POLICY",
+            "type": "consu",
+            "is_storable": True,
+            "sale_ok": True,
+            "allow_out_of_stock_order": True,
+        })
+        csv_content = """TagItemCode,BarCode,ItemName,ItemCategoryName,UOM,HSNName,HSNCode,DesignNo,SizeName,ColorName,CurrentStock,GSTPercentageForPurchase,PurchasePrice,CostPrice,GSTPercentageForSales,MRP,SellRate,WholeSalesRate,ExpiryDate,StockPointCode,ImageName,OpeningQuantity,InwardQuantity,OutWardQuantity
+5876,BC-STOCK-POLICY,KURTI,KURTI,PCS,620449,620449,TEST-STOCK-POLICY,XL,Black,2,,0,0,,0,0,0,1/1/1900,0,,0,0,0
+"""
+
+        self._run_import(csv_content)
+
+        self.assertEqual(template.name, "KURTI TEST-STOCK-POLICY")
+        self.assertFalse(template.allow_out_of_stock_order)

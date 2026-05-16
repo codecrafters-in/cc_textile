@@ -1,0 +1,15 @@
+{
+    "name": "CC Textile License Guard",
+    "summary": "Expiry and internal user limits for textile deployments",
+    "version": "19.0.1.0.0",
+    "category": "Technical",
+    "license": "LGPL-3",
+    "author": "CodeCrafters",
+    "website": "https://www.codecrafters.in",
+    "depends": ["base", "web"],
+    "data": [
+        "views/license_guard_settings_views.xml",
+    ],
+    "installable": True,
+    "application": False,
+}

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="payment_order_now" inherit_id="website_sale.payment" name="Order Now Payment Step">
+        <xpath expr="//t[@t-set='additional_title']" position="replace">
+            <t t-if="website.cc_textile_order_without_payment" t-set="additional_title">Shop - Confirm Order</t>
+            <t t-else="" t-set="additional_title">Shop - Select Payment Method</t>
+        </xpath>
+        <xpath expr="//div[@name='website_sale_non_free_cart']" position="attributes">
+            <attribute name="t-if">not errors and website_sale_order.amount_total and not website.cc_textile_order_without_payment</attribute>
+        </xpath>
+        <xpath expr="//div[@id='address_on_payment']" position="before">
+            <div
+                t-if="not errors and website_sale_order.amount_total and website.cc_textile_order_without_payment"
+                class="alert alert-info"
+                role="alert"
+            >
+                <strong>Order Now</strong>
+                <div>Your order will be booked without online payment. Our team will review it and contact you if anything else is needed.</div>
+            </div>
+        </xpath>
+    </template>
+
+    <template id="navigation_buttons_order_now" inherit_id="website_sale.navigation_buttons" name="Order Now Navigation Button">
+        <xpath expr="//t[@t-if=&quot;current_website_checkout_step_href == '/shop/payment'&quot;]" position="replace">
+            <t t-if="current_website_checkout_step_href == '/shop/payment'">
+                <div
+                    t-if="not errors and website_sale_order.amount_total and website.cc_textile_order_without_payment"
+                    name="cc_textile_website_sale_order_now"
+                >
+                    <form
+                        name="cc_textile_wsale_order_now"
+                        class="d-flex flex-column"
+                        target="_self"
+                        action="/shop/order/confirm"
+                        method="post"
+                    >
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <t t-if="not hide_payment_button" t-call="payment.submit_button">
+                            <t t-set="submit_button_label">Order Now</t>
+                        </t>
+                    </form>
+                </div>
+                <div t-elif="not errors and not website_sale_order.amount_total"
+                     name="o_website_sale_free_cart">
+                    <form name="o_wsale_confirm_order"
+                          class="d-flex flex-column"
+                          target="_self"
+                          action="/shop/payment/validate"
+                          method="post">
+                        <input type="hidden"
+                               name="csrf_token"
+                               t-att-value="request.csrf_token()"/>
+                        <t t-if="not hide_payment_button" t-call="payment.submit_button">
+                            <t t-set="submit_button_label">Confirm Order</t>
+                        </t>
+                    </form>
+                </div>
+                <t t-elif="not hide_payment_button" t-call="payment.submit_button"/>
+            </t>
+        </xpath>
+    </template>
+
+    <template id="confirmation_order_now_print" inherit_id="website_sale.confirmation" name="Order Now Confirmation Print">
+        <xpath expr="//div[@t-if=&quot;tx_sudo.state in ['pending', 'done'] or not order.amount_total&quot;]" position="attributes">
+            <attribute name="t-if">tx_sudo.state in ['pending', 'done'] or not order.amount_total or (order.website_id.cc_textile_order_without_payment and order.state in ['sale', 'done'] and not tx_sudo)</attribute>
+        </xpath>
+    </template>
+
+    <template id="payment_confirmation_status_order_now" inherit_id="website_sale.payment_confirmation_status" name="Order Now Confirmation Status">
+        <xpath expr="//div[@name='order_confirmation']" position="inside">
+            <div
+                t-if="not tx_sudo and order.amount_total and order.website_id.cc_textile_order_without_payment and order.state in ['sale', 'done']"
+                class="alert alert-success px-3 py-3"
+                role="alert"
+            >
+                Your order has been booked. A sale order confirmation has been sent to your email.
+            </div>
+        </xpath>
+    </template>
+</odoo>
