@@ -10,6 +10,8 @@
                 <field name="product_tmpl_id"/>
                 <field name="bom_id"/>
                 <field name="line_count"/>
+                <field name="qty_available" optional="show" groups="stock.group_stock_user"/>
+                <field name="sellable_qty" optional="show" groups="stock.group_stock_user"/>
                 <field name="list_price" optional="show"/>
                 <field name="is_published" optional="show"/>
                 <field name="company_id" groups="base.group_multi_company"/>
@@ -23,6 +25,8 @@
         <field name="arch" type="xml">
             <kanban class="o_kanban_mobile" sample="1">
                 <field name="currency_id"/>
+                <field name="qty_available"/>
+                <field name="sellable_qty"/>
                 <templates>
                     <t t-name="card">
                         <div class="d-flex align-items-start gap-2">
@@ -34,6 +38,9 @@
                         <footer class="pt-1">
                             <span class="text-muted">
                                 <field name="line_count"/> products
+                            </span>
+                            <span class="text-muted ms-2" groups="stock.group_stock_user">
+                                Sellable <field name="sellable_qty"/>
                             </span>
                         </footer>
                     </t>
@@ -78,6 +85,8 @@
                             <field name="bom_id" readonly="1"/>
                             <field name="currency_id" invisible="1"/>
                             <field name="list_price" widget="monetary" options="{'currency_field': 'currency_id'}" invisible="not product_tmpl_id"/>
+                            <field name="qty_available" readonly="1" invisible="not product_tmpl_id" groups="stock.group_stock_user"/>
+                            <field name="sellable_qty" readonly="1" invisible="not product_tmpl_id" groups="stock.group_stock_user"/>
                             <field name="categ_id" invisible="not product_tmpl_id"/>
                             <field name="public_categ_ids" widget="many2many_tags" invisible="not product_tmpl_id"/>
                         </group>

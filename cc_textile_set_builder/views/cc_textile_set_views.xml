@@ -97,6 +97,8 @@
                                     <field name="media_count"/>
                                     <field name="product_tmpl_id"/>
                                     <field name="website_url"/>
+                                    <field name="qty_available"/>
+                                    <field name="sellable_qty"/>
                                     <templates>
                                         <t t-name="card">
                                             <div class="d-flex gap-3">
@@ -106,6 +108,11 @@
                                                     <field name="product_tmpl_id" class="text-muted small text-truncate d-block"/>
                                                     <div class="text-muted small">
                                                         <field name="media_count"/> media
+                                                    </div>
+                                                    <div class="text-muted small" groups="stock.group_stock_user">
+                                                        On Hand <field name="qty_available"/>
+                                                        <span class="mx-1">|</span>
+                                                        Sellable <field name="sellable_qty"/>
                                                     </div>
                                                     <div class="mt-2">
                                                         <span class="text-muted">Extra</span>
@@ -144,6 +151,8 @@
                                             <field name="currency_id" invisible="1"/>
                                             <field name="extra_price" widget="monetary" options="{'currency_field': 'currency_id', 'field_digits': True}"/>
                                             <field name="final_price" widget="monetary" options="{'currency_field': 'currency_id', 'field_digits': True}"/>
+                                            <field name="qty_available" readonly="1" groups="stock.group_stock_user"/>
+                                            <field name="sellable_qty" readonly="1" groups="stock.group_stock_user"/>
                                         </group>
                                     </sheet>
                                 </form>

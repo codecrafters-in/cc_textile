@@ -303,6 +303,17 @@ class CcTextileSetOption(models.Model):
         copy=False,
         ondelete='restrict',
     )
+    qty_available = fields.Float(
+        string='Quantity On Hand',
+        related='product_id.qty_available',
+        digits='Product Unit',
+    )
+    sellable_qty = fields.Float(
+        string='Sellable Quantity',
+        related='product_id.free_qty',
+        digits='Product Unit',
+        help='Unreserved kit quantity available to sell now.',
+    )
     component_summary = fields.Text(compute='_compute_component_summary')
 
     @api.depends('set_id.combo_id.combo_item_ids.product_id', 'product_id')

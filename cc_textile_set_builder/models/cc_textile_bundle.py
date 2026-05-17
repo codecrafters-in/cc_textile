@@ -86,6 +86,17 @@ class CcTextileBundle(models.Model):
         copy=False,
         ondelete='restrict',
     )
+    qty_available = fields.Float(
+        string='Quantity On Hand',
+        related='product_id.qty_available',
+        digits='Product Unit',
+    )
+    sellable_qty = fields.Float(
+        string='Sellable Quantity',
+        related='product_id.free_qty',
+        digits='Product Unit',
+        help='Unreserved kit quantity available to sell now.',
+    )
     line_ids = fields.One2many('cc.textile.bundle.line', 'bundle_id', string='Products')
     line_count = fields.Integer(compute='_compute_line_count')
     component_summary = fields.Text(compute='_compute_component_summary')

@@ -48,4 +48,24 @@
             </xpath>
         </field>
     </record>
+
+    <record id="product_template_form_view_textile_kit_forecast" model="ir.ui.view">
+        <field name="name">product.template.form.textile.kit.forecast</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="stock.view_template_property_form"/>
+        <field name="arch" type="xml">
+            <label for="qty_available" position="before">
+                <field name="cc_textile_show_kit_forecast" invisible="1"/>
+            </label>
+            <xpath expr="//field[@name='qty_available'][1]/ancestor::div[1]" position="after">
+                <label for="cc_textile_sellable_qty" class="oe_inline" invisible="not cc_textile_show_kit_forecast" groups="stock.group_stock_user"/>
+                <div class="o_row" invisible="not cc_textile_show_kit_forecast" groups="stock.group_stock_user">
+                    <field name="cc_textile_sellable_qty" readonly="1" style="max-width: fit-content;"/>
+                    <span groups="uom.group_uom">
+                        <field name="uom_name" class="oe_inline"/>
+                    </span>
+                </div>
+            </xpath>
+        </field>
+    </record>
 </odoo>
