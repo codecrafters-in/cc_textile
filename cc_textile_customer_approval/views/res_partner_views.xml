@@ -25,11 +25,18 @@
         <field name="inherit_id" ref="base.view_res_partner_filter"/>
         <field name="arch" type="xml">
             <xpath expr="//search" position="inside">
+                <filter string="B2B Customers" name="cc_textile_b2b_customer" domain="[('cc_textile_details_submitted','=',True)]"/>
                 <filter string="B2B Pending" name="cc_textile_pending" domain="[('cc_textile_details_submitted','=',True), ('cc_textile_approval_state','=','pending')]"/>
                 <filter string="B2B Approved" name="cc_textile_approved" domain="[('cc_textile_approval_state','=','approved')]"/>
+                <filter string="B2B Rejected" name="cc_textile_rejected" domain="[('cc_textile_details_submitted','=',True), ('cc_textile_approval_state','=','rejected')]"/>
                 <filter string="B2B Blocked" name="cc_textile_blocked" domain="[('cc_textile_approval_state','=','blocked')]"/>
-                <filter string="Customer Type" name="cc_textile_customer_type" context="{'group_by': 'cc_textile_customer_type_id'}"/>
+                <filter string="State" name="cc_textile_state" context="{'group_by': 'state_id'}"/>
+                <filter string="Role" name="cc_textile_customer_type" context="{'group_by': 'cc_textile_customer_type_id'}"/>
             </xpath>
         </field>
+    </record>
+
+    <record id="contacts.action_contacts" model="ir.actions.act_window">
+        <field name="context">{'default_is_company': True, 'search_default_cc_textile_b2b_customer': 1}</field>
     </record>
 </odoo>

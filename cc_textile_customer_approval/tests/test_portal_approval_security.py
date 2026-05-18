@@ -1,6 +1,7 @@
 import json
 
 from odoo.tests import TransactionCase, new_test_user, tagged
+from odoo.tools.safe_eval import safe_eval
 
 from odoo.addons.website_sale.tests.common import MockRequest, WebsiteSaleCommon
 from odoo.addons.cc_textile_customer_approval.controllers.main import (
@@ -51,6 +52,23 @@ class TestPortalApprovalSecurity(WebsiteSaleCommon, TransactionCase):
         self.assertNotIn("cc_textile_approval_state", writable_fields)
         self.assertNotIn("cc_textile_details_submitted", writable_fields)
         self.assertNotIn("cc_textile_customer_type_id", writable_fields)
+
+    def test_customer_approval_search_view_has_report_filters(self):
+        search_view = self.env.ref(
+            "cc_textile_customer_approval.res_partner_view_search_customer_approval"
+        )
+
+        self.assertIn('name="cc_textile_b2b_customer"', search_view.arch_db)
+        self.assertIn("cc_textile_details_submitted','=',True", search_view.arch_db)
+        self.assertIn('name="cc_textile_rejected"', search_view.arch_db)
+        self.assertIn("cc_textile_approval_state','=','rejected", search_view.arch_db)
+        self.assertIn("'group_by': 'state_id'", search_view.arch_db)
+        self.assertIn("'group_by': 'cc_textile_customer_type_id'", search_view.arch_db)
+
+    def test_contacts_action_defaults_to_b2b_customer_filter(self):
+        action = self.env.ref("contacts.action_contacts")
+
+        self.assertTrue(safe_eval(action.context).get("search_default_cc_textile_b2b_customer"))
 
     def test_malicious_portal_submit_cannot_approve_or_assign_customer_type(self):
         controller = CCTextileCustomerPortal()
