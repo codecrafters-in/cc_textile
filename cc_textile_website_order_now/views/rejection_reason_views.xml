@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="reject_reason_view_list" model="ir.ui.view">
+        <field name="name">cc.textile.website.order.reject.reason.list</field>
+        <field name="model">cc.textile.website.order.reject.reason</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="active" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="reject_reason_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.website.order.reject.reason.form</field>
+        <field name="model">cc.textile.website.order.reject.reason</field>
+        <field name="arch" type="xml">
+            <form string="Website Order Rejection Reason">
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <group>
+                        <field name="name"/>
+                        <field name="sequence"/>
+                        <field name="active" invisible="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="reject_reason_action" model="ir.actions.act_window">
+        <field name="name">Website Order Rejection Reasons</field>
+        <field name="res_model">cc.textile.website.order.reject.reason</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem
+        id="menu_website_order_reject_reason"
+        name="Website Order Rejection Reasons"
+        parent="sale.menu_sales_config"
+        action="reject_reason_action"
+        groups="sales_team.group_sale_manager"
+        sequence="30"
+    />
+</odoo>

@@ -62,18 +62,18 @@
 
     <template id="confirmation_order_now_print" inherit_id="website_sale.confirmation" name="Order Now Confirmation Print">
         <xpath expr="//div[@t-if=&quot;tx_sudo.state in ['pending', 'done'] or not order.amount_total&quot;]" position="attributes">
-            <attribute name="t-if">tx_sudo.state in ['pending', 'done'] or not order.amount_total or (order.website_id.cc_textile_order_without_payment and order.state in ['sale', 'done'] and not tx_sudo)</attribute>
+            <attribute name="t-if">tx_sudo.state in ['pending', 'done'] or not order.amount_total or (order.cc_textile_order_now_requires_approval and order.state in ['sale', 'done'] and not tx_sudo)</attribute>
         </xpath>
     </template>
 
     <template id="payment_confirmation_status_order_now" inherit_id="website_sale.payment_confirmation_status" name="Order Now Confirmation Status">
         <xpath expr="//div[@name='order_confirmation']" position="inside">
             <div
-                t-if="not tx_sudo and order.amount_total and order.website_id.cc_textile_order_without_payment and order.state in ['sale', 'done']"
-                class="alert alert-success px-3 py-3"
+                t-if="not tx_sudo and order.amount_total and order.cc_textile_order_now_requires_approval and order.cc_textile_order_now_approval_state == 'pending'"
+                class="alert alert-info px-3 py-3"
                 role="alert"
             >
-                Your order has been booked. A sale order confirmation has been sent to your email.
+                Your order request has been received and is waiting for approval. We have sent the request details to your email.
             </div>
         </xpath>
     </template>

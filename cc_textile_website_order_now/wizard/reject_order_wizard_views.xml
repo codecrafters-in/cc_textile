@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="reject_order_wizard_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.website.order.reject.wizard.form</field>
+        <field name="model">cc.textile.website.order.reject.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Reject Website Order">
+                <sheet>
+                    <group>
+                        <field name="order_id"/>
+                        <field name="reason_id" placeholder="Select a reason..."/>
+                        <field name="note" placeholder="Optional internal note. This is not sent to the customer."/>
+                    </group>
+                </sheet>
+                <footer>
+                    <button name="action_send_and_reject" string="Send and Reject" type="object" class="btn-primary"/>
+                    <button name="action_reject" string="Reject" type="object" class="btn-secondary"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

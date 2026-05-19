@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="reject_reason_stock_not_available" model="cc.textile.website.order.reject.reason">
+        <field name="name">Stock not available</field>
+        <field name="sequence">10</field>
+    </record>
+    <record id="reject_reason_customer_details_incomplete" model="cc.textile.website.order.reject.reason">
+        <field name="name">Customer details incomplete</field>
+        <field name="sequence">20</field>
+    </record>
+    <record id="reject_reason_pricing_needs_review" model="cc.textile.website.order.reject.reason">
+        <field name="name">Pricing needs review</field>
+        <field name="sequence">30</field>
+    </record>
+    <record id="reject_reason_other" model="cc.textile.website.order.reject.reason">
+        <field name="name">Other</field>
+        <field name="sequence">100</field>
+    </record>
+</odoo>

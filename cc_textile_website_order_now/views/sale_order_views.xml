@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sale_order_view_form_order_now_approval" model="ir.ui.view">
+        <field name="name">sale.order.form.cc.textile.order.now.approval</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/field[@name='state']" position="before">
+                <field name="cc_textile_order_now_requires_approval" invisible="1"/>
+                <button
+                    name="action_cc_textile_approve_order_now"
+                    string="Approve Website Order"
+                    type="object"
+                    class="btn-primary"
+                    groups="sales_team.group_sale_manager"
+                    invisible="not cc_textile_order_now_requires_approval or cc_textile_order_now_approval_state != 'pending' or state != 'sale'"
+                />
+                <button
+                    name="action_cc_textile_reject_order_now"
+                    string="Reject Website Order"
+                    type="object"
+                    groups="sales_team.group_sale_manager"
+                    invisible="not cc_textile_order_now_requires_approval or cc_textile_order_now_approval_state != 'pending' or state != 'sale'"
+                />
+            </xpath>
+            <xpath expr="//group[@name='order_details']" position="inside">
+                <field
+                    name="cc_textile_order_now_approval_state"
+                    widget="badge"
+                    invisible="not cc_textile_order_now_requires_approval"
+                />
+                <field
+                    name="cc_textile_order_now_rejection_reason_id"
+                    invisible="cc_textile_order_now_approval_state != 'rejected'"
+                />
+            </xpath>
+        </field>
+    </record>
+
+    <record id="sale_order_view_tree_order_now_approval" model="ir.ui.view">
+        <field name="name">sale.order.list.cc.textile.order.now.approval</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.sale_order_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='state']" position="after">
+                <field
+                    name="cc_textile_order_now_approval_state"
+                    string="Website Approval"
+                    widget="badge"
+                    optional="show"
+                    invisible="not cc_textile_order_now_requires_approval"
+                />
+                <field name="cc_textile_order_now_requires_approval" column_invisible="True"/>
+                <field
+                    name="cc_textile_order_now_rejection_reason_id"
+                    optional="hide"
+                    invisible="cc_textile_order_now_approval_state != 'rejected'"
+                />
+            </xpath>
+        </field>
+    </record>
+
+    <record id="sale_order_view_search_order_now_approval" model="ir.ui.view">
+        <field name="name">sale.order.search.cc.textile.order.now.approval</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.sale_order_view_search_inherit_sale"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='sales']" position="after">
+                <filter
+                    string="Website Approval Pending"
+                    name="cc_textile_website_approval_pending"
+                    domain="[('cc_textile_order_now_requires_approval', '=', True), ('cc_textile_order_now_approval_state', '=', 'pending')]"
+                />
+                <filter
+                    string="Website Approved"
+                    name="cc_textile_website_approval_approved"
+                    domain="[('cc_textile_order_now_requires_approval', '=', True), ('cc_textile_order_now_approval_state', '=', 'approved')]"
+                />
+                <filter
+                    string="Website Rejected"
+                    name="cc_textile_website_approval_rejected"
+                    domain="[('cc_textile_order_now_requires_approval', '=', True), ('cc_textile_order_now_approval_state', '=', 'rejected')]"
+                />
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_website_orders_to_approve" model="ir.actions.act_window">
+        <field name="name">Website Orders To Approve</field>
+        <field name="res_model">sale.order</field>
+        <field name="view_mode">list,kanban,form,calendar,pivot,graph,activity</field>
+        <field name="search_view_id" ref="sale.sale_order_view_search_inherit_sale"/>
+        <field name="domain">[('cc_textile_order_now_requires_approval', '=', True), ('cc_textile_order_now_approval_state', '=', 'pending')]</field>
+        <field name="context">{'search_default_cc_textile_website_approval_pending': 1}</field>
+    </record>
+
+    <menuitem
+        id="menu_website_orders_to_approve"
+        name="Website Orders To Approve"
+        parent="sale.sale_order_menu"
+        action="action_website_orders_to_approve"
+        groups="sales_team.group_sale_manager"
+        sequence="21"
+    />
+</odoo>

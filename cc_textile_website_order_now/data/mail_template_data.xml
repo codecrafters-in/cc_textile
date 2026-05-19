@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <function model="ir.model.data" name="write">
+        <value model="ir.model.data" search="[('module', '=', 'cc_textile_website_order_now'), ('name', 'in', ['mail_template_order_now_pending_approval', 'mail_template_order_now_rejected'])]"/>
+        <value eval="{'noupdate': False}"/>
+    </function>
+
+    <record id="mail_template_order_now_pending_approval" model="mail.template">
+        <field name="name">Website Order: Pending Approval</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="subject">{{ object.company_id.name }} Order Request Received (Ref {{ object.name or 'n/a' }})</field>
+        <field name="email_from">{{ (object.user_id.email_formatted or object.company_id.email_formatted or user.email_formatted) }}</field>
+        <field name="partner_to" eval="False"/>
+        <field name="use_default_to" eval="True"/>
+        <field name="description">Sent to website customers when an order is booked without payment and waits for approval</field>
+        <field name="body_html" type="html">
+            <div>
+                <p>Hello,</p>
+                <p>
+                    Your order request
+                    <strong><t t-out="object.name or ''"/></strong>
+                    amounting to
+                    <strong><t t-out="format_amount(object.amount_total, object.currency_id)"/></strong>
+                    has been received and is waiting for approval.
+                </p>
+                <p>Our team will review the order and confirm it before dispatch.</p>
+                <p>
+                    You can view the order here:
+                    <a t-att-href="object.get_portal_url()"><t t-out="object.get_portal_url()"/></a>
+                </p>
+                <p>Do not hesitate to contact us if you have any questions.</p>
+                <t t-if="not is_html_empty(object.user_id.signature)">
+                    <div>--<br/><t t-out="object.user_id.signature or ''"/></div>
+                </t>
+            </div>
+        </field>
+        <field name="auto_delete" eval="True"/>
+    </record>
+
+    <record id="mail_template_order_now_rejected" model="mail.template">
+        <field name="name">Website Order: Rejected</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="subject">{{ object.company_id.name }} Order Request Not Approved (Ref {{ object.name or 'n/a' }})</field>
+        <field name="email_from">{{ (object.user_id.email_formatted or object.company_id.email_formatted or user.email_formatted) }}</field>
+        <field name="partner_to" eval="False"/>
+        <field name="use_default_to" eval="True"/>
+        <field name="description">Sent to website customers when a pending website order is rejected with email</field>
+        <field name="body_html" type="html">
+            <div>
+                <p>Hello,</p>
+                <p>
+                    Your order request
+                    <strong><t t-out="object.name or ''"/></strong>
+                    was not approved.
+                </p>
+                <t t-if="object.cc_textile_order_now_rejection_reason_id">
+                    <p>
+                        <strong>Reason:</strong>
+                        <t t-out="object.cc_textile_order_now_rejection_reason_id.display_name"/>
+                    </p>
+                </t>
+                <p>Please contact us if you want to place a new order or need clarification.</p>
+                <t t-if="not is_html_empty(object.user_id.signature)">
+                    <div>--<br/><t t-out="object.user_id.signature or ''"/></div>
+                </t>
+            </div>
+        </field>
+        <field name="auto_delete" eval="True"/>
+    </record>
+
+    <function model="ir.model.data" name="write">
+        <value model="ir.model.data" search="[('module', '=', 'cc_textile_website_order_now'), ('name', 'in', ['mail_template_order_now_pending_approval', 'mail_template_order_now_rejected'])]"/>
+        <value eval="{'noupdate': True}"/>
+    </function>
+</odoo>
