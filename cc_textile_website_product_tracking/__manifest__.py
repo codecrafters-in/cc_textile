@@ -13,6 +13,11 @@
     "data": [
         "views/website_track_views.xml",
     ],
+    "assets": {
+        "web.assets_frontend": [
+            "cc_textile_website_product_tracking/static/src/interactions/product_time_spent.js",
+        ],
+    },
     "installable": True,
     "application": False,
 }

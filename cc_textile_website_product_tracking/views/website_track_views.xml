@@ -10,6 +10,8 @@
                 <field name="partner_id"/>
                 <field name="product_tmpl_id"/>
                 <field name="visit_datetime"/>
+                <field name="cc_textile_open_count"/>
+                <field name="cc_textile_time_spent_hours" widget="float_time" options="{'displaySeconds': True}"/>
             </list>
         </field>
     </record>

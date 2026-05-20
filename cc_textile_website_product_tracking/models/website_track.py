@@ -20,3 +20,13 @@ class WebsiteTrack(models.Model):
         readonly=True,
         index=True,
     )
+    cc_textile_time_spent_hours = fields.Float(
+        string="Time Spent",
+        readonly=True,
+        aggregator="sum",
+    )
+    cc_textile_open_count = fields.Integer(
+        string="Opens",
+        readonly=True,
+        aggregator="sum",
+    )
