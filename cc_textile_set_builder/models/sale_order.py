@@ -28,10 +28,8 @@ class SaleOrder(models.Model):
         if requested_quantity > actual_quantity:
             available_quantity = updated_line._get_displayed_quantity()
             warning = self.env._(
-                "Only %(available_qty)s %(set_word)s available for %(product_name)s.",
+                "Maximum saleable quantity is %(available_qty)s right now.",
                 available_qty=available_quantity,
-                set_word=self.env._("set") if available_quantity == 1 else self.env._("sets"),
-                product_name=updated_line.product_id.display_name,
             )
             updated_line.shop_warning = warning
             values['warning'] = warning

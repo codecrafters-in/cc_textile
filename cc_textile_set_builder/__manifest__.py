@@ -27,6 +27,7 @@
     'assets': {
         'web.assets_frontend': [
             'cc_textile_set_builder/static/src/js/textile_set_selector.js',
+            'cc_textile_set_builder/static/src/js/max_saleable_quantity_warning.js',
             'cc_textile_set_builder/static/src/scss/textile_set_selector.scss',
         ],
     },
