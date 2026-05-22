@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="small_bill_cancel_wizard_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.small.bill.cancel.wizard.form</field>
+        <field name="model">cc.textile.small.bill.cancel.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Cancel Small Bill">
+                <sheet>
+                    <div class="alert alert-warning" role="alert">
+                        Cancelling this small bill will void its small-bill payments and restore the sale order amount.
+                    </div>
+                    <group>
+                        <field name="small_bill_id"/>
+                        <field name="sale_order_id"/>
+                        <field name="currency_id" invisible="1"/>
+                        <field name="total_amount" widget="monetary"/>
+                        <field name="paid_amount" widget="monetary"/>
+                        <field name="reason"/>
+                    </group>
+                </sheet>
+                <footer>
+                    <button name="action_confirm" string="Cancel Small Bill" type="object" class="btn-primary"/>
+                    <button string="Keep Small Bill" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="small_bill_payment_cancel_wizard_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.small.bill.payment.cancel.wizard.form</field>
+        <field name="model">cc.textile.small.bill.payment.cancel.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Cancel Small-Bill Payment">
+                <sheet>
+                    <div class="alert alert-warning" role="alert">
+                        Cancelling this payment will void it and recalculate the small bill payment state.
+                    </div>
+                    <group>
+                        <field name="payment_id"/>
+                        <field name="small_bill_id"/>
+                        <field name="currency_id" invisible="1"/>
+                        <field name="amount" widget="monetary"/>
+                        <field name="reason"/>
+                    </group>
+                </sheet>
+                <footer>
+                    <button name="action_confirm" string="Cancel Payment" type="object" class="btn-primary"/>
+                    <button string="Keep Payment" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

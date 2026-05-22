@@ -1,0 +1,11 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_small_bill_user,cc.textile.small.bill user,model_cc_textile_small_bill,sales_team.group_sale_salesman,1,1,1,0
+access_small_bill_manager,cc.textile.small.bill manager,model_cc_textile_small_bill,sales_team.group_sale_manager,1,1,1,1
+access_small_bill_line_user,cc.textile.small.bill.line user,model_cc_textile_small_bill_line,sales_team.group_sale_salesman,1,1,1,0
+access_small_bill_line_manager,cc.textile.small.bill.line manager,model_cc_textile_small_bill_line,sales_team.group_sale_manager,1,1,1,1
+access_small_bill_payment_user,cc.textile.small.bill.payment user,model_cc_textile_small_bill_payment,sales_team.group_sale_salesman,1,1,1,0
+access_small_bill_payment_manager,cc.textile.small.bill.payment manager,model_cc_textile_small_bill_payment,sales_team.group_sale_manager,1,1,1,1
+access_small_bill_split_wizard_user,cc.textile.small.bill.split.wizard user,model_cc_textile_small_bill_split_wizard,sales_team.group_sale_salesman,1,1,1,1
+access_small_bill_split_wizard_line_user,cc.textile.small.bill.split.wizard.line user,model_cc_textile_small_bill_split_wizard_line,sales_team.group_sale_salesman,1,1,1,1
+access_small_bill_cancel_wizard_manager,cc.textile.small.bill.cancel.wizard manager,model_cc_textile_small_bill_cancel_wizard,sales_team.group_sale_manager,1,1,1,1
+access_small_bill_payment_cancel_wizard_manager,cc.textile.small.bill.payment.cancel.wizard manager,model_cc_textile_small_bill_payment_cancel_wizard,sales_team.group_sale_manager,1,1,1,1

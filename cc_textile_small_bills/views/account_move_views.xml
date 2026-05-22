@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="account_move_view_form_small_bills" model="ir.ui.view">
+        <field name="name">account.move.form.cc.textile.small.bills</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button
+                    name="action_cc_textile_view_small_bills"
+                    type="object"
+                    class="oe_stat_button"
+                    icon="fa-money"
+                    invisible="cc_textile_small_bill_count == 0 or move_type not in ('out_invoice', 'out_refund')"
+                    groups="sales_team.group_sale_salesman"
+                >
+                    <field name="cc_textile_small_bill_count" widget="statinfo" string="Small Bills"/>
+                </button>
+            </xpath>
+            <xpath expr="//field[@name='payment_state']" position="after">
+                <field name="cc_textile_small_bill_count" invisible="1"/>
+            </xpath>
+            <xpath expr="//group[@id='header_right_group']" position="inside">
+                <field name="cc_textile_small_bill_payment_state" widget="badge" invisible="cc_textile_small_bill_count == 0 or move_type not in ('out_invoice', 'out_refund')"/>
+                <field name="cc_textile_small_bill_total" widget="monetary" invisible="cc_textile_small_bill_count == 0 or move_type not in ('out_invoice', 'out_refund')"/>
+                <field name="cc_textile_small_bill_paid_amount" widget="monetary" invisible="cc_textile_small_bill_count == 0 or move_type not in ('out_invoice', 'out_refund')"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="account_move_view_invoice_list_small_bills" model="ir.ui.view">
+        <field name="name">account.invoice.list.cc.textile.small.bills</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_invoice_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='invoice_origin']" position="after">
+                <field name="cc_textile_small_bill_count" column_invisible="True"/>
+                <field
+                    name="cc_textile_small_bill_payment_state"
+                    string="Small Bill Payment"
+                    widget="badge"
+                    optional="show"
+                    invisible="cc_textile_small_bill_count == 0"
+                    column_invisible="context.get('default_move_type') not in ('out_invoice', 'out_refund', 'out_receipt')"
+                />
+                <field
+                    name="cc_textile_small_bill_total"
+                    widget="monetary"
+                    optional="hide"
+                    column_invisible="context.get('default_move_type') not in ('out_invoice', 'out_refund', 'out_receipt')"
+                />
+                <field
+                    name="cc_textile_small_bill_paid_amount"
+                    widget="monetary"
+                    optional="hide"
+                    column_invisible="context.get('default_move_type') not in ('out_invoice', 'out_refund', 'out_receipt')"
+                />
+            </xpath>
+        </field>
+    </record>
+
+    <record id="account_move_view_search_small_bills" model="ir.ui.view">
+        <field name="name">account.invoice.search.cc.textile.small.bills</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_account_invoice_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='open']" position="after">
+                <filter
+                    string="Small Bills Unpaid"
+                    name="cc_textile_small_bills_unpaid"
+                    domain="[('cc_textile_small_bill_payment_state', 'in', ('not_paid', 'partial'))]"
+                />
+                <filter
+                    string="Small Bills Paid"
+                    name="cc_textile_small_bills_paid"
+                    domain="[('cc_textile_small_bill_payment_state', '=', 'paid')]"
+                />
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_small_bills" model="ir.ui.view">
+        <field name="name">res.config.settings.form.cc.textile.small.bills</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="sale.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//setting[@id='setting_commission']" position="after">
+                <setting id="setting_cc_textile_small_bills" help="Track small-bill portions of sale orders separately from the customer invoice.">
+                    <field name="cc_textile_small_bills_enabled"/>
+                </setting>
+            </xpath>
+        </field>
+    </record>
+</odoo>
