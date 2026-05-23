@@ -15,5 +15,5 @@ class Website(models.Model):
         "user_id",
         string="Order Now Notification Users",
         domain=[("share", "=", False)],
-        help="Internal users notified when a website order is confirmed without online payment.",
+        help="Internal users notified when a website order is submitted without online payment.",
     )

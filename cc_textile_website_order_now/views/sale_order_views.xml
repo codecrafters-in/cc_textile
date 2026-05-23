@@ -13,26 +13,53 @@
                     type="object"
                     class="btn-primary"
                     groups="sales_team.group_sale_manager"
-                    invisible="not cc_textile_order_now_requires_approval or cc_textile_order_now_approval_state != 'pending' or state != 'sale'"
+                    invisible="not cc_textile_order_now_requires_approval or cc_textile_order_now_approval_state != 'pending' or state not in ['draft', 'sent', 'sale']"
                 />
                 <button
                     name="action_cc_textile_reject_order_now"
                     string="Reject Website Order"
                     type="object"
                     groups="sales_team.group_sale_manager"
-                    invisible="not cc_textile_order_now_requires_approval or cc_textile_order_now_approval_state != 'pending' or state != 'sale'"
+                    invisible="not cc_textile_order_now_requires_approval or cc_textile_order_now_approval_state != 'pending' or state not in ['draft', 'sent', 'sale']"
                 />
             </xpath>
-            <xpath expr="//group[@name='order_details']" position="inside">
-                <field
-                    name="cc_textile_order_now_approval_state"
-                    widget="badge"
+            <xpath expr="//sheet" position="inside">
+                <widget
+                    name="web_ribbon"
+                    title="Website Pending"
+                    bg_color="text-bg-warning"
+                    invisible="not cc_textile_order_now_requires_approval or cc_textile_order_now_approval_state != 'pending'"
+                />
+                <widget
+                    name="web_ribbon"
+                    title="Website Approved"
+                    bg_color="text-bg-success"
+                    invisible="not cc_textile_order_now_requires_approval or cc_textile_order_now_approval_state != 'approved'"
+                />
+                <widget
+                    name="web_ribbon"
+                    title="Website Rejected"
+                    bg_color="text-bg-danger"
+                    invisible="not cc_textile_order_now_requires_approval or cc_textile_order_now_approval_state != 'rejected'"
+                />
+            </xpath>
+            <xpath expr="//page[@name='other_information']/group" position="inside">
+                <group
+                    name="cc_textile_order_now_info"
+                    string="Website Order"
                     invisible="not cc_textile_order_now_requires_approval"
-                />
-                <field
-                    name="cc_textile_order_now_rejection_reason_id"
-                    invisible="cc_textile_order_now_approval_state != 'rejected'"
-                />
+                >
+                    <field name="cc_textile_order_now_approval_state" widget="badge"/>
+                    <field
+                        name="cc_textile_order_now_rejection_reason_id"
+                        invisible="cc_textile_order_now_approval_state != 'rejected'"
+                    />
+                    <field name="cc_textile_order_now_stock_company_id"/>
+                    <field name="cc_textile_order_now_stock_warehouse_id"/>
+                </group>
+            </xpath>
+            <xpath expr="//field[@name='partner_shipping_id']" position="after">
+                <field name="company_id" />
             </xpath>
         </field>
     </record>

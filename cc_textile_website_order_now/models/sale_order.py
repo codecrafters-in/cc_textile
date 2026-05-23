@@ -31,6 +31,43 @@ class SaleOrder(models.Model):
         readonly=True,
         tracking=True,
     )
+    cc_textile_order_now_stock_company_id = fields.Many2one(
+        "res.company",
+        string="Website Stock Company",
+        copy=False,
+        readonly=True,
+    )
+    cc_textile_order_now_stock_warehouse_id = fields.Many2one(
+        "stock.warehouse",
+        string="Website Stock Warehouse",
+        copy=False,
+        readonly=True,
+    )
+
+    def _cc_textile_default_warehouse_for_company(self, company):
+        self.ensure_one()
+        default_warehouse_id = self.env["ir.default"].with_company(
+            company.id
+        )._get_model_defaults("sale.order").get("warehouse_id")
+        if default_warehouse_id:
+            return self.env["stock.warehouse"].browse(default_warehouse_id)
+        return self.user_id.with_company(company)._get_default_warehouse_id()
+
+    def write(self, vals):
+        values = dict(vals)
+        if "company_id" in values and "warehouse_id" not in values:
+            for order in self:
+                if (
+                    order.cc_textile_order_now_requires_approval
+                    and order.cc_textile_order_now_approval_state == "pending"
+                    and order.state in ("draft", "sent")
+                ):
+                    company = self.env["res.company"].browse(values["company_id"])
+                    warehouse = order._cc_textile_default_warehouse_for_company(company)
+                    if warehouse:
+                        values["warehouse_id"] = warehouse.id
+                    break
+        return super().write(values)
 
     def _cc_textile_order_now_notification_users(self):
         self.ensure_one()
@@ -40,10 +77,72 @@ class SaleOrder(models.Model):
         return users or fallback_users
 
     def _cc_textile_mark_order_now_pending(self):
-        self.write({
-            "cc_textile_order_now_requires_approval": True,
-            "cc_textile_order_now_approval_state": "pending",
-        })
+        for order in self:
+            warehouse = order.website_id.warehouse_id or order.warehouse_id
+            if not warehouse:
+                raise UserError(_("Configure a warehouse on the website before using Order Now."))
+            order.write({
+                "cc_textile_order_now_requires_approval": True,
+                "cc_textile_order_now_approval_state": "pending",
+                "cc_textile_order_now_stock_company_id": warehouse.company_id.id,
+                "cc_textile_order_now_stock_warehouse_id": warehouse.id,
+            })
+            order._cc_textile_create_order_now_stock_reservation()
+
+    def _cc_textile_order_now_stock_lines(self):
+        self.ensure_one()
+        return self.order_line.filtered(
+            lambda line: not line.display_type
+            and not line.is_delivery
+            and line.product_id.type == "consu"
+            and line.product_uom_qty > 0
+        )
+
+    def _cc_textile_create_order_now_stock_reservation(self):
+        for order in self:
+            if order.picking_ids.filtered(lambda picking: picking.state != "cancel"):
+                continue
+            warehouse = order.cc_textile_order_now_stock_warehouse_id
+            if not warehouse:
+                raise UserError(_("Configure a website stock warehouse before reserving this order."))
+            picking_type = warehouse.out_type_id
+            customer_location = order.partner_shipping_id.property_stock_customer
+            stock_location = warehouse.lot_stock_id
+            move_values = []
+            for line in order._cc_textile_order_now_stock_lines():
+                move_values.append((0, 0, {
+                    "description_picking": line.name,
+                    "product_id": line.product_id.id,
+                    "product_uom_qty": line.product_uom_qty,
+                    "product_uom": line.product_uom_id.id,
+                    "location_id": stock_location.id,
+                    "location_dest_id": customer_location.id,
+                    "company_id": warehouse.company_id.id,
+                    "picking_type_id": picking_type.id,
+                    "warehouse_id": warehouse.id,
+                    "sale_line_id": line.id,
+                    "origin": order.name,
+                    "partner_id": order.partner_shipping_id.id,
+                }))
+            if not move_values:
+                continue
+            picking = self.env["stock.picking"].with_company(warehouse.company_id).sudo().create({
+                "partner_id": order.partner_shipping_id.id,
+                "picking_type_id": picking_type.id,
+                "location_id": stock_location.id,
+                "location_dest_id": customer_location.id,
+                "origin": order.name,
+                "move_ids": move_values,
+            })
+            picking.action_confirm()
+            picking.action_assign()
+            order.message_post(
+                body=_(
+                    "Reserved website order stock from %(warehouse)s.",
+                    warehouse=warehouse.display_name,
+                ),
+                subtype_xmlid="mail.mt_note",
+            )
 
     def _cc_textile_send_order_now_pending_email(self):
         template = self.env.ref(
@@ -79,7 +178,7 @@ class SaleOrder(models.Model):
             order.message_subscribe(partner_ids=partner_ids)
             body = Markup("<p>%s</p><p>%s %s</p>") % (
                 _(
-                    "Website order %(order_name)s was confirmed without online payment.",
+                    "Website order %(order_name)s was submitted without online payment.",
                     order_name=order.name,
                 ),
                 user_mentions,
@@ -92,7 +191,7 @@ class SaleOrder(models.Model):
                         activity_xmlid,
                         date_deadline=today,
                         user_id=user.id,
-                        note=_("This website order was confirmed through Order Now without online payment."),
+                        note=_("This website order was submitted through Order Now without online payment."),
                     )
 
     def _cc_textile_check_order_now_approval_manager(self):
@@ -145,6 +244,9 @@ class SaleOrder(models.Model):
         self.write({
             "cc_textile_order_now_approval_state": "approved",
         })
+        orders_to_confirm = self.filtered(lambda order: order.state in ("draft", "sent"))
+        if orders_to_confirm:
+            orders_to_confirm.with_context(skip_procurement=True).action_confirm()
         self._cc_textile_clear_order_now_approval_activities()
         self._send_order_confirmation_mail()
         body = Markup("<p>%s</p>") % _(

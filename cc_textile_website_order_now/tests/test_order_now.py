@@ -28,6 +28,22 @@ class TestWebsiteOrderNow(WebsiteSaleCommon, TransactionCase):
         )
         cls.website.cc_textile_order_notification_user_ids = cls.notification_user
         cls.free_delivery.write({"website_published": True})
+        cls.main_warehouse = cls.env.user._get_default_warehouse_id()
+        cls.branch_company = cls.env["res.company"].create({
+            "name": "Order Now Branch",
+        })
+        cls.branch_warehouse = cls.env["stock.warehouse"].search([
+            ("company_id", "=", cls.branch_company.id),
+        ], limit=1)
+        if not cls.branch_warehouse:
+            cls.branch_warehouse = cls.env["stock.warehouse"].with_company(cls.branch_company).create({
+                "name": "Order Now Branch",
+                "code": "ONB",
+                "company_id": cls.branch_company.id,
+            })
+        (cls.env.user | cls.approval_manager | cls.notification_user).write({
+            "company_ids": [Command.link(cls.branch_company.id)],
+        })
         cls.order_partner = cls.env["res.partner"].create({
             "name": "Order Now Customer",
             "email": "order-now-customer@example.com",
@@ -52,7 +68,7 @@ class TestWebsiteOrderNow(WebsiteSaleCommon, TransactionCase):
         cls.env["stock.quant"].with_context(inventory_mode=True).create({
             "product_id": product.id,
             "inventory_quantity": qty,
-            "location_id": cls.env.user._get_default_warehouse_id().lot_stock_id.id,
+            "location_id": cls.main_warehouse.lot_stock_id.id,
         }).action_apply_inventory()
         return product
 
@@ -115,18 +131,22 @@ class TestWebsiteOrderNow(WebsiteSaleCommon, TransactionCase):
             return wizard.action_send_and_reject()
         return wizard.action_reject()
 
-    def test_order_now_confirms_order_reserves_stock_and_notifies_user(self):
+    def test_order_now_creates_pending_draft_and_notifies_user(self):
         product = self._create_order_now_product(qty=3.0)
         order = self._create_order(product, qty=2.0)
 
         response, req = self._confirm_order_now(order)
 
         self.assertEqual(response.location, "/shop/confirmation")
-        self.assertEqual(order.state, "sale")
+        self.assertEqual(order.state, "draft")
         self.assertTrue(order.cc_textile_order_now_requires_approval)
         self.assertEqual(order.cc_textile_order_now_approval_state, "pending")
-        self.assertTrue(order.picking_ids)
-        self.assertTrue(order.picking_ids.move_ids.quantity)
+        self.assertEqual(order.cc_textile_order_now_stock_company_id, self.main_warehouse.company_id)
+        self.assertEqual(order.cc_textile_order_now_stock_warehouse_id, self.main_warehouse)
+        self.assertEqual(len(order.picking_ids), 1)
+        self.assertEqual(order.picking_ids.company_id, self.main_warehouse.company_id)
+        self.assertEqual(order.picking_ids.location_id, self.main_warehouse.lot_stock_id)
+        self.assertEqual(order.picking_ids.state, "assigned")
         activity = self.env["mail.activity"].search([
             ("res_model", "=", "sale.order"),
             ("res_id", "=", order.id),
@@ -150,13 +170,25 @@ class TestWebsiteOrderNow(WebsiteSaleCommon, TransactionCase):
         product = self._create_order_now_product("Approval Product", qty=2.0)
         order = self._create_order(product)
         self._confirm_order_now(order)
-        picking = order.picking_ids
 
+        self.assertEqual(order.state, "draft")
+        picking = order.picking_ids
+        self.assertEqual(picking.state, "assigned")
         with self.assertRaises(UserError):
             picking.button_validate()
 
+        order.with_user(self.approval_manager).write({"company_id": self.branch_company.id})
+        self.assertEqual(order.company_id, self.branch_company)
+        self.assertEqual(order.warehouse_id.company_id, self.branch_company)
+        self.assertEqual(order.picking_ids, picking)
+
         order.with_user(self.approval_manager).action_cc_textile_approve_order_now()
+        self.assertEqual(order.state, "sale")
+        self.assertEqual(len(order.picking_ids), 1)
+        self.assertEqual(picking.company_id, self.main_warehouse.company_id)
+        self.assertEqual(picking.location_id, self.main_warehouse.lot_stock_id)
         self.assertEqual(order.cc_textile_order_now_approval_state, "approved")
+        self.assertTrue(picking)
         self.assertTrue(self._approval_note(order, self.approval_manager, "Website order approved"))
         self.assertTrue(self._order_message(order, "has been confirmed"))
         self.assertFalse(self.env["mail.activity"].search([
@@ -173,7 +205,6 @@ class TestWebsiteOrderNow(WebsiteSaleCommon, TransactionCase):
         product = self._create_order_now_product("Rejected Product", qty=2.0)
         order = self._create_order(product)
         self._confirm_order_now(order)
-        picking = order.picking_ids
 
         reason = self.env.ref("cc_textile_website_order_now.reject_reason_stock_not_available")
         self._reject_order(order, reason=reason, note="Need to check stock manually.")
@@ -183,7 +214,7 @@ class TestWebsiteOrderNow(WebsiteSaleCommon, TransactionCase):
         self.assertEqual(order.cc_textile_order_now_rejection_reason_id, reason)
         self.assertTrue(self._order_message_by_subtype(order, "Need to check stock manually.", "mail.mt_note"))
         self.assertEqual(order.state, "cancel")
-        self.assertEqual(picking.state, "cancel")
+        self.assertEqual(order.picking_ids.state, "cancel")
 
     def test_order_now_send_and_reject_sends_customer_reason_without_internal_note(self):
         product = self._create_order_now_product("Send Rejected Product", qty=2.0)
@@ -232,7 +263,8 @@ class TestWebsiteOrderNow(WebsiteSaleCommon, TransactionCase):
         self.assertEqual(result, {"type": "ir.actions.act_window_close"})
         self.assertTrue(wizard)
         self.assertEqual(order.cc_textile_order_now_approval_state, "pending")
-        self.assertEqual(order.state, "sale")
+        self.assertEqual(order.state, "draft")
+        self.assertEqual(order.picking_ids.state, "assigned")
 
     def test_order_now_rejection_is_blocked_after_delivery(self):
         product = self._create_order_now_product("Delivered Product", qty=2.0)

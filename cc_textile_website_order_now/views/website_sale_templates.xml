@@ -62,7 +62,7 @@
 
     <template id="confirmation_order_now_print" inherit_id="website_sale.confirmation" name="Order Now Confirmation Print">
         <xpath expr="//div[@t-if=&quot;tx_sudo.state in ['pending', 'done'] or not order.amount_total&quot;]" position="attributes">
-            <attribute name="t-if">tx_sudo.state in ['pending', 'done'] or not order.amount_total or (order.cc_textile_order_now_requires_approval and order.state in ['sale', 'done'] and not tx_sudo)</attribute>
+            <attribute name="t-if">tx_sudo.state in ['pending', 'done'] or not order.amount_total or (order.cc_textile_order_now_requires_approval and not tx_sudo)</attribute>
         </xpath>
     </template>
 
