@@ -73,7 +73,7 @@ class AccountMove(models.Model):
                     for order in sale_orders
                 )
                 if has_small_bill_values:
-                    raise UserError(_("Enable Small Bills Register from Sales settings before creating small bill invoices."))
+                    raise UserError(_("Enable the Small Bills Register access right on your user before creating small bill invoices."))
                 continue
             for order in sale_orders:
                 if SmallInvoice.search_count([("account_move_id", "=", move.id), ("sale_order_id", "=", order.id)]):

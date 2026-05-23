@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<odoo>
-    <delete model="ir.ui.menu" id="menu_small_bills"/>
-    <delete model="ir.ui.menu" id="menu_small_invoices"/>
-    <function model="res.config.settings" name="_cc_textile_init_small_bills_disabled_default"/>
-    <function model="res.config.settings" name="_cc_textile_sync_small_bill_ui_group"/>
-</odoo>

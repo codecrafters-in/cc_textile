@@ -116,7 +116,7 @@ class SaleOrder(models.Model):
         for order in self:
             percentage = order.cc_textile_small_bill_discount or 0.0
             if percentage and not order._cc_textile_small_bills_enabled():
-                raise UserError(_("Enable Small Bills Register from Sales settings before applying a small bill discount."))
+                raise UserError(_("Enable the Small Bills Register access right on your user before applying a small bill discount."))
             if order._cc_textile_has_invoice():
                 raise UserError(_("You cannot apply or change a small bill discount after an invoice exists."))
             if percentage and not order._cc_textile_get_small_bill_sale_lines():

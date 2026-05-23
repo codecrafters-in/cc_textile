@@ -9,8 +9,6 @@ class TestSmallBills(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.env["ir.config_parameter"].sudo().set_param("cc_textile_small_bills.enabled", "1")
-        cls.env["res.config.settings"]._cc_textile_sync_small_bill_ui_group()
         cls.partner = cls.env["res.partner"].create({"name": "Small Bills Customer"})
         cls.sales_user = new_test_user(
             cls.env,
@@ -24,6 +22,15 @@ class TestSmallBills(TransactionCase):
             groups="sales_team.group_sale_manager",
             name="Small Bill Manager",
         )
+        small_bill_group = cls.env.ref("cc_textile_small_bills.group_small_bills_enabled")
+        small_bill_group.write({
+            "user_ids": [
+                Command.link(cls.env.user.id),
+                Command.link(cls.sales_user.id),
+                Command.link(cls.manager.id),
+            ],
+        })
+        cls.env.registry.clear_cache("groups")
         cls.product = cls.env["product.product"].create({
             "name": "Small Bill Product",
             "sale_ok": True,
@@ -129,8 +136,11 @@ class TestSmallBills(TransactionCase):
         return self.env[action["res_model"]].with_context(action.get("context", {})).create({})
 
     def _set_small_bills_enabled(self, enabled):
-        self.env["ir.config_parameter"].sudo().set_param("cc_textile_small_bills.enabled", "1" if enabled else "0")
-        self.env["res.config.settings"]._cc_textile_sync_small_bill_ui_group()
+        group = self.env.ref("cc_textile_small_bills.group_small_bills_enabled")
+        users = self.env.user | self.sales_user | self.manager
+        command = Command.link if enabled else Command.unlink
+        group.write({"user_ids": [command(user.id) for user in users]})
+        self.env.registry.clear_cache("groups")
         self.env.invalidate_all()
 
     def test_split_creates_register_and_invoice_uses_billed_amount(self):
@@ -662,29 +672,29 @@ class TestSmallBills(TransactionCase):
         self.assertNotIn("closed", view.arch_db)
         self.assertNotIn("done", view.arch_db)
 
-    def test_settings_toggle_controls_small_bill_ui_group_and_menus(self):
+    def test_small_bill_access_group_is_manual_not_implied(self):
         group = self.env.ref("cc_textile_small_bills.group_small_bills_enabled")
         sales_group = self.env.ref("sales_team.group_sale_salesman")
+        sales_manager_group = self.env.ref("sales_team.group_sale_manager")
 
         self._set_small_bills_enabled(False)
-        self.assertNotIn(group, sales_group.implied_ids)
+        self.assertFalse(self.env["res.config.settings"]._cc_textile_small_bills_enabled())
+        self.assertNotIn(group, sales_group.all_implied_ids)
+        self.assertNotIn(group, sales_manager_group.all_implied_ids)
 
         self._set_small_bills_enabled(True)
-        self.assertIn(group, sales_group.implied_ids)
+        self.assertTrue(self.env["res.config.settings"]._cc_textile_small_bills_enabled())
+        self.assertNotIn(group, sales_group.implied_ids)
+        self.assertNotIn(group, sales_manager_group.implied_ids)
+
+    def test_small_bill_group_is_visible_as_manual_user_access_right(self):
+        group = self.env.ref("cc_textile_small_bills.group_small_bills_enabled")
+        hierarchy = self.env["res.groups"]._get_view_group_hierarchy()
+
+        self.assertIn(group.id, hierarchy["groups"])
+        self.assertIn(group.id, hierarchy["privileges"][group.privilege_id.id]["group_ids"])
 
     def test_small_bill_menus_are_not_installed(self):
-        self.assertFalse(self.env.ref("cc_textile_small_bills.menu_small_bills", raise_if_not_found=False))
-        self.assertFalse(self.env.ref("cc_textile_small_bills.menu_small_invoices", raise_if_not_found=False))
-
-    def test_missing_config_parameter_defaults_to_disabled(self):
-        self.env["ir.config_parameter"].sudo().search([
-            ("key", "=", "cc_textile_small_bills.enabled"),
-        ]).unlink()
-
-        self.env["res.config.settings"]._cc_textile_init_small_bills_disabled_default()
-        self.env["res.config.settings"]._cc_textile_sync_small_bill_ui_group()
-
-        self.assertFalse(self.env["res.config.settings"]._cc_textile_small_bills_enabled())
         self.assertFalse(self.env.ref("cc_textile_small_bills.menu_small_bills", raise_if_not_found=False))
         self.assertFalse(self.env.ref("cc_textile_small_bills.menu_small_invoices", raise_if_not_found=False))
 
