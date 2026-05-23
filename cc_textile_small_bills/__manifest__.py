@@ -10,6 +10,7 @@
         "account",
     ],
     "data": [
+        "security/small_bill_groups.xml",
         "security/ir.model.access.csv",
         "views/small_bill_sequence.xml",
         "views/res_config_settings_views.xml",
@@ -19,7 +20,9 @@
         "views/account_move_views.xml",
         "wizard/account_payment_register_views.xml",
         "wizard/small_bill_cancel_wizard_views.xml",
+        "views/small_bill_menu_sync.xml",
     ],
+    "post_init_hook": "_post_init_hook",
     "application": False,
     "installable": True,
 }

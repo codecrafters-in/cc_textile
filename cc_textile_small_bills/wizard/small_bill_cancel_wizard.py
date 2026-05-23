@@ -13,6 +13,7 @@ class CcTextileSmallBillCancelWizard(models.TransientModel):
 
     def action_confirm(self):
         self.ensure_one()
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         if self.reason:
             self.small_bill_id.message_post(body=_("Small bill cancelled: %(reason)s", reason=self.reason))
         self.small_bill_id._action_cancel_confirmed()
@@ -31,6 +32,7 @@ class CcTextileSmallBillPaymentCancelWizard(models.TransientModel):
 
     def action_confirm(self):
         self.ensure_one()
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         if self.reason:
             self.small_bill_id.message_post(body=_("Small-bill payment cancelled: %(reason)s", reason=self.reason))
         self.payment_id._action_cancel_confirmed()
@@ -49,6 +51,7 @@ class CcTextileSmallInvoicePaymentCancelWizard(models.TransientModel):
 
     def action_confirm(self):
         self.ensure_one()
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         if self.reason:
             self.small_invoice_id.message_post(body=_("Small invoice payment cancelled: %(reason)s", reason=self.reason))
         self.payment_id._action_cancel_confirmed()

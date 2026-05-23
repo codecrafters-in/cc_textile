@@ -50,11 +50,25 @@ class CcTextileSmallBill(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         sequence = self.env["ir.sequence"].sudo()
         for vals in vals_list:
             if vals.get("name", "New") == "New":
                 vals["name"] = sequence.next_by_code("cc.textile.small.bill") or "New"
         return super().create(vals_list)
+
+    def write(self, vals):
+        protected_fields = {
+            "sale_order_id",
+            "date",
+            "state",
+            "line_ids",
+            "payment_ids",
+            "note",
+        }
+        if protected_fields.intersection(vals):
+            self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
+        return super().write(vals)
 
     @api.depends("line_ids.small_bill_amount", "state")
     def _compute_amounts(self):
@@ -73,6 +87,7 @@ class CcTextileSmallBill(models.Model):
                 raise ValidationError(_("Add at least one small-bill line."))
 
     def action_confirm(self):
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         for bill in self:
             if bill.sale_order_id._cc_textile_has_invoice():
                 raise UserError(_("You cannot confirm a small bill after an invoice exists."))
@@ -82,6 +97,7 @@ class CcTextileSmallBill(models.Model):
         return True
 
     def action_cancel(self):
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         if not self.env.user.has_group("sales_team.group_sale_manager"):
             raise UserError(_("Only Sales Managers can cancel small bills."))
         self.ensure_one()
@@ -95,6 +111,7 @@ class CcTextileSmallBill(models.Model):
         }
 
     def _action_cancel_confirmed(self):
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         if not self.env.user.has_group("sales_team.group_sale_manager"):
             raise UserError(_("Only Sales Managers can cancel small bills."))
         if any(bill.sale_order_id._cc_textile_has_invoice() for bill in self):
@@ -106,15 +123,18 @@ class CcTextileSmallBill(models.Model):
         return True
 
     def action_register_payment(self):
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         raise UserError(_("Small bill payments are registered from the Small Bill Invoice."))
 
     def action_view_invoices(self):
         self.ensure_one()
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         invoices = self.sale_order_id.invoice_ids.filtered(lambda move: move.state != "cancel")
         return self.sale_order_id.action_view_invoice(invoices=invoices)
 
     def action_view_sale_order(self):
         self.ensure_one()
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         return {
             "type": "ir.actions.act_window",
             "name": _("Sale Order"),
@@ -195,7 +215,13 @@ class CcTextileSmallBillLine(models.Model):
     billed_amount = fields.Monetary(required=True, currency_field="currency_id")
     small_bill_amount = fields.Monetary(required=True, currency_field="currency_id")
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
+        return super().create(vals_list)
+
     def _check_can_change_lines(self):
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         locked_lines = self.filtered(lambda line: line.small_bill_id.state != "draft")
         if locked_lines:
             raise UserError(_("Small-bill lines can only be changed while the small bill is in draft."))
@@ -263,12 +289,16 @@ class CcTextileSmallBillPayment(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         if not self.env.context.get("cc_textile_allow_legacy_small_bill_payment"):
             raise UserError(_("Small bill payments are registered from the Small Bill Invoice."))
         payments = super().create(vals_list)
         return payments
 
     def write(self, vals):
+        guarded_fields = {"date", "method", "amount", "reference", "state", "small_bill_id"}
+        if guarded_fields.intersection(vals):
+            self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         if "state" in vals and not self.env.user.has_group("sales_team.group_sale_manager"):
             raise UserError(_("Only Sales Managers can cancel small-bill payments."))
         if "small_bill_id" in vals:
@@ -287,6 +317,7 @@ class CcTextileSmallBillPayment(models.Model):
         raise UserError(_("Cancel small-bill payments instead of deleting them."))
 
     def action_cancel(self):
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         if not self.env.user.has_group("sales_team.group_sale_manager"):
             raise UserError(_("Only Sales Managers can cancel small-bill payments."))
         self.ensure_one()
@@ -300,6 +331,7 @@ class CcTextileSmallBillPayment(models.Model):
         }
 
     def _action_cancel_confirmed(self):
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         if not self.env.user.has_group("sales_team.group_sale_manager"):
             raise UserError(_("Only Sales Managers can cancel small-bill payments."))
         active_payments = self.filtered(lambda payment: payment.state == "active")

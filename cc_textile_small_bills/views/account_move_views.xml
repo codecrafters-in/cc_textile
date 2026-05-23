@@ -13,7 +13,7 @@
                     icon="fa-file-text-o"
                     data-hotkey="q"
                     invisible="cc_textile_small_invoice_count == 0 or move_type not in ('out_invoice', 'out_refund')"
-                    groups="sales_team.group_sale_salesman"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
                 >
                     <field name="cc_textile_small_invoice_count" widget="statinfo" string="Small Bill Invoices"/>
                 </button>
@@ -27,6 +27,7 @@
                     decoration-success="cc_textile_small_invoice_payment_state == 'paid'"
                     decoration-warning="cc_textile_small_invoice_payment_state == 'partial'"
                     decoration-danger="cc_textile_small_invoice_payment_state == 'not_paid'"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
                     invisible="cc_textile_small_invoice_count == 0"
                 />
             </xpath>
@@ -36,6 +37,7 @@
                     widget="monetary"
                     readonly="1"
                     optional="show"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
                     column_invisible="parent.cc_textile_small_invoice_count == 0 or parent.move_type not in ('out_invoice', 'out_refund')"
                 />
             </xpath>
@@ -53,6 +55,7 @@
                     name="cc_textile_small_invoice_payment_state"
                     string="Small Bill Paid"
                     widget="badge"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
                     decoration-success="cc_textile_small_invoice_payment_state == 'paid'"
                     decoration-warning="cc_textile_small_invoice_payment_state == 'partial'"
                     decoration-danger="cc_textile_small_invoice_payment_state == 'not_paid'"

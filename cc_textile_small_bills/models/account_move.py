@@ -1,4 +1,5 @@
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 from odoo.fields import Command
 from odoo.tools import float_is_zero
 
@@ -42,6 +43,7 @@ class AccountMove(models.Model):
 
     def action_cc_textile_view_small_invoices(self):
         self.ensure_one()
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         action = self.env["ir.actions.actions"]._for_xml_id("cc_textile_small_bills.action_small_invoices")
         small_invoices = self.cc_textile_small_invoice_ids.filtered(lambda invoice: invoice.state in ("confirmed", "done"))
         if len(small_invoices) == 1:
@@ -64,6 +66,15 @@ class AccountMove(models.Model):
                 lambda line: line.sale_line_ids and line.display_type in (False, "product")
             )
             sale_orders = move_invoice_lines.sale_line_ids.order_id
+            if not self.env["res.config.settings"]._cc_textile_small_bills_enabled():
+                has_small_bill_values = any(
+                    order.cc_textile_small_bill_ids.filtered(lambda bill: bill.state == "confirmed")
+                    or any(order.order_line.mapped("cc_textile_small_bill_amount"))
+                    for order in sale_orders
+                )
+                if has_small_bill_values:
+                    raise UserError(_("Enable Small Bills Register from Sales settings before creating small bill invoices."))
+                continue
             for order in sale_orders:
                 if SmallInvoice.search_count([("account_move_id", "=", move.id), ("sale_order_id", "=", order.id)]):
                     continue

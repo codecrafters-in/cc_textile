@@ -26,6 +26,7 @@
                 <field name="cc_textile_small_invoice_ids" invisible="1"/>
                 <field
                     name="cc_textile_is_small_bill_payment"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
                     invisible="not cc_textile_show_small_bill_payment or cc_textile_small_invoice_remaining_amount == 0"
                 />
                 <field
@@ -33,6 +34,7 @@
                     string="Small Invoice Amount"
                     widget="monetary"
                     readonly="1"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
                     invisible="not cc_textile_is_small_bill_payment"
                 />
             </xpath>

@@ -49,9 +49,12 @@ class AccountPaymentRegister(models.TransientModel):
         "line_ids.move_id.cc_textile_small_invoice_ids.payment_state",
     )
     def _compute_cc_textile_small_bill_payment_fields(self):
+        feature_enabled = self.env["res.config.settings"]._cc_textile_small_bills_enabled()
         for wizard in self:
             moves = wizard.line_ids.move_id.filtered(lambda move: move.move_type in ("out_invoice", "out_refund"))
-            small_invoices = moves.cc_textile_small_invoice_ids.filtered(lambda invoice: invoice.state in ("confirmed", "done"))
+            small_invoices = self.env["cc.textile.small.invoice"]
+            if feature_enabled:
+                small_invoices = moves.cc_textile_small_invoice_ids.filtered(lambda invoice: invoice.state in ("confirmed", "done"))
             total = sum(small_invoices.mapped("total_amount"))
             paid = sum(small_invoices.mapped("paid_amount"))
             remaining = sum(small_invoices.mapped("remaining_amount"))
@@ -75,6 +78,7 @@ class AccountPaymentRegister(models.TransientModel):
     def _onchange_cc_textile_is_small_bill_payment(self):
         for wizard in self:
             if wizard.cc_textile_is_small_bill_payment:
+                self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
                 wizard.cc_textile_standard_payment_amount = wizard.amount
                 wizard.amount = wizard.cc_textile_small_invoice_remaining_amount
             else:
@@ -91,6 +95,7 @@ class AccountPaymentRegister(models.TransientModel):
 
     def _cc_textile_create_small_invoice_payments(self):
         self.ensure_one()
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         small_invoices = self.cc_textile_small_invoice_ids.filtered(lambda invoice: invoice.state == "confirmed")
         if not small_invoices:
             raise UserError(_("There is no unpaid small bill invoice to pay."))
@@ -127,6 +132,7 @@ class AccountPaymentRegister(models.TransientModel):
         if not self.cc_textile_is_small_bill_payment:
             return super().action_create_payments()
 
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         payments = self._cc_textile_create_small_invoice_payments()
         small_invoices = payments.small_invoice_id
         if len(small_invoices) == 1:

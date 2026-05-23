@@ -10,6 +10,7 @@ class TestSmallBills(TransactionCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.env["ir.config_parameter"].sudo().set_param("cc_textile_small_bills.enabled", "1")
+        cls.env["res.config.settings"]._cc_textile_sync_small_bill_ui_group()
         cls.partner = cls.env["res.partner"].create({"name": "Small Bills Customer"})
         cls.sales_user = new_test_user(
             cls.env,
@@ -126,6 +127,11 @@ class TestSmallBills(TransactionCase):
             invoice.action_post()
         action = invoice.action_register_payment()
         return self.env[action["res_model"]].with_context(action.get("context", {})).create({})
+
+    def _set_small_bills_enabled(self, enabled):
+        self.env["ir.config_parameter"].sudo().set_param("cc_textile_small_bills.enabled", "1" if enabled else "0")
+        self.env["res.config.settings"]._cc_textile_sync_small_bill_ui_group()
+        self.env.invalidate_all()
 
     def test_split_creates_register_and_invoice_uses_billed_amount(self):
         order = self._create_order()
@@ -382,6 +388,7 @@ class TestSmallBills(TransactionCase):
         self.assertIn("cc_textile_small_bill_amount", view.arch_db)
         self.assertIn('name="action_cc_textile_view_small_bills"', view.arch_db)
         self.assertIn('data-hotkey="q"', view.arch_db)
+        self.assertIn('groups="cc_textile_small_bills.group_small_bills_enabled"', view.arch_db)
         self.assertNotIn("cc_textile_billed_amount", view.arch_db)
         self.assertNotIn("action_cc_textile_open_small_bill_wizard", view.arch_db)
 
@@ -392,6 +399,7 @@ class TestSmallBills(TransactionCase):
         self.assertIn("parent.cc_textile_small_invoice_count == 0", view.arch_db)
         self.assertIn("action_cc_textile_view_small_invoices", view.arch_db)
         self.assertIn("cc_textile_small_invoice_payment_state", view.arch_db)
+        self.assertIn('groups="cc_textile_small_bills.group_small_bills_enabled"', view.arch_db)
         self.assertIn("decoration-success=\"cc_textile_small_invoice_payment_state == 'paid'\"", view.arch_db)
         self.assertIn("decoration-danger=\"cc_textile_small_invoice_payment_state == 'not_paid'\"", view.arch_db)
         self.assertIn('data-hotkey="q"', view.arch_db)
@@ -403,6 +411,7 @@ class TestSmallBills(TransactionCase):
         self.assertIn("cc_textile_small_invoice_count", view.arch_db)
         self.assertIn("cc_textile_small_invoice_payment_state", view.arch_db)
         self.assertIn('string="Small Bill Paid"', view.arch_db)
+        self.assertIn('groups="cc_textile_small_bills.group_small_bills_enabled"', view.arch_db)
         self.assertIn('widget="badge"', view.arch_db)
         self.assertIn("decoration-success=\"cc_textile_small_invoice_payment_state == 'paid'\"", view.arch_db)
         self.assertIn("decoration-danger=\"cc_textile_small_invoice_payment_state == 'not_paid'\"", view.arch_db)
@@ -420,6 +429,7 @@ class TestSmallBills(TransactionCase):
         view = self.env.ref("cc_textile_small_bills.account_payment_register_view_form_small_bill")
 
         self.assertIn("cc_textile_is_small_bill_payment", view.arch_db)
+        self.assertIn('groups="cc_textile_small_bills.group_small_bills_enabled"', view.arch_db)
         self.assertIn("cc_textile_is_small_bill_payment</attribute>", view.arch_db)
         self.assertIn("cc_textile_is_small_bill_payment or not installments_switch_html", view.arch_db)
         self.assertIn("cc_textile_is_small_bill_payment or not can_edit_wizard", view.arch_db)
@@ -651,3 +661,53 @@ class TestSmallBills(TransactionCase):
         self.assertNotIn("action_close", view.arch_db)
         self.assertNotIn("closed", view.arch_db)
         self.assertNotIn("done", view.arch_db)
+
+    def test_settings_toggle_controls_small_bill_ui_group_and_menus(self):
+        group = self.env.ref("cc_textile_small_bills.group_small_bills_enabled")
+        sales_group = self.env.ref("sales_team.group_sale_salesman")
+
+        self._set_small_bills_enabled(False)
+        self.assertNotIn(group, sales_group.implied_ids)
+
+        self._set_small_bills_enabled(True)
+        self.assertIn(group, sales_group.implied_ids)
+
+    def test_small_bill_menus_are_not_installed(self):
+        self.assertFalse(self.env.ref("cc_textile_small_bills.menu_small_bills", raise_if_not_found=False))
+        self.assertFalse(self.env.ref("cc_textile_small_bills.menu_small_invoices", raise_if_not_found=False))
+
+    def test_missing_config_parameter_defaults_to_disabled(self):
+        self.env["ir.config_parameter"].sudo().search([
+            ("key", "=", "cc_textile_small_bills.enabled"),
+        ]).unlink()
+
+        self.env["res.config.settings"]._cc_textile_init_small_bills_disabled_default()
+        self.env["res.config.settings"]._cc_textile_sync_small_bill_ui_group()
+
+        self.assertFalse(self.env["res.config.settings"]._cc_textile_small_bills_enabled())
+        self.assertFalse(self.env.ref("cc_textile_small_bills.menu_small_bills", raise_if_not_found=False))
+        self.assertFalse(self.env.ref("cc_textile_small_bills.menu_small_invoices", raise_if_not_found=False))
+
+    def test_disabled_feature_blocks_small_bill_flow_but_keeps_standard_payment_flow(self):
+        order = self._create_order()
+        self._set_small_bills_enabled(False)
+
+        with self.assertRaises(UserError):
+            order.with_user(self.sales_user).write({"cc_textile_small_bill_discount": 30.0})
+        with self.assertRaises(UserError):
+            self.env["cc.textile.small.bill"].create({
+                "sale_order_id": order.id,
+                "line_ids": [Command.create({
+                    "sale_order_line_id": order.order_line.id,
+                    "original_amount": 600.0,
+                    "billed_amount": 420.0,
+                    "small_bill_amount": 180.0,
+                })],
+            })
+
+        invoice = order._create_invoices()
+        wizard = self._create_payment_register_wizard(invoice)
+        action = wizard.action_create_payments()
+
+        self.assertEqual(action["res_model"], "account.payment")
+        self.assertFalse(wizard.cc_textile_show_small_bill_payment)

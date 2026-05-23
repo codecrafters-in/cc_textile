@@ -16,7 +16,7 @@
                     icon="fa-money"
                     data-hotkey="q"
                     invisible="cc_textile_small_bill_count == 0"
-                    groups="sales_team.group_sale_salesman"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
                 >
                     <field name="cc_textile_small_bill_count" widget="statinfo" string="Small Bills"/>
                 </button>
@@ -24,7 +24,7 @@
             <xpath expr="//group[@name='order_details']/field[@name='payment_term_id']" position="after">
                 <field
                     name="cc_textile_small_bill_discount"
-                    groups="sales_team.group_sale_salesman"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
                     readonly="cc_textile_has_active_invoice"
                 />
                 <field name="cc_textile_has_small_bill" invisible="1"/>
@@ -34,6 +34,7 @@
                     name="cc_textile_small_bill_amount"
                     optional="show"
                     widget="monetary"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
                     column_invisible="not parent.cc_textile_small_bill_discount and not parent.cc_textile_has_small_bill"
                 />
             </xpath>
@@ -50,6 +51,7 @@
                     string="Has Small Bills"
                     name="cc_textile_has_small_bills"
                     domain="[('cc_textile_has_small_bill', '=', True)]"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
                 />
             </xpath>
         </field>

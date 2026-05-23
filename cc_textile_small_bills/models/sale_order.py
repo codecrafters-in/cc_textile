@@ -56,8 +56,10 @@ class SaleOrder(models.Model):
             order.cc_textile_has_active_invoice = bool(order.invoice_ids.filtered(lambda move: move.state != "cancel"))
 
     def _cc_textile_small_bills_enabled(self):
-        value = self.env["ir.config_parameter"].sudo().get_param("cc_textile_small_bills.enabled")
-        return value in (True, "True", "true", "1", "yes")
+        return self.env["res.config.settings"]._cc_textile_small_bills_enabled()
+
+    def _cc_textile_ensure_small_bills_enabled(self):
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
 
     def _cc_textile_has_invoice(self):
         self.ensure_one()
@@ -76,12 +78,16 @@ class SaleOrder(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        if any(vals.get("cc_textile_small_bill_discount") for vals in vals_list):
+            self._cc_textile_ensure_small_bills_enabled()
         orders = super().create(vals_list)
         orders.filtered("cc_textile_small_bill_discount")._cc_textile_apply_small_bill_discount()
         return orders
 
     def write(self, vals):
         changing_discount = "cc_textile_small_bill_discount" in vals
+        if changing_discount and vals.get("cc_textile_small_bill_discount"):
+            self._cc_textile_ensure_small_bills_enabled()
         if changing_discount and not self.env.context.get("cc_textile_allow_small_bill_discount_sync"):
             for order in self:
                 if order._cc_textile_has_invoice():
@@ -101,6 +107,8 @@ class SaleOrder(models.Model):
 
     def _cc_textile_apply_small_bill_line_discount(self):
         for order in self:
+            if order.cc_textile_small_bill_discount:
+                order._cc_textile_ensure_small_bills_enabled()
             lines = order._cc_textile_get_small_bill_sale_lines()
             lines.update({"discount": order.cc_textile_small_bill_discount or 0.0})
 
@@ -124,8 +132,10 @@ class SaleOrder(models.Model):
     def _cc_textile_create_small_bill_from_discount(self):
         for order in self:
             percentage = order.cc_textile_small_bill_discount or 0.0
-            if percentage and not order._cc_textile_small_bills_enabled():
-                raise UserError(_("Enable Small Bills Register from Sales settings before applying a small bill discount."))
+            if not order._cc_textile_small_bills_enabled():
+                if percentage or order._cc_textile_get_active_small_bills():
+                    order._cc_textile_ensure_small_bills_enabled()
+                continue
             if order._cc_textile_has_invoice():
                 continue
             lines = order._cc_textile_get_small_bill_sale_lines()
@@ -155,6 +165,7 @@ class SaleOrder(models.Model):
 
     def action_cc_textile_view_small_bills(self):
         self.ensure_one()
+        self._cc_textile_ensure_small_bills_enabled()
         action = self.env["ir.actions.actions"]._for_xml_id("cc_textile_small_bills.action_small_bills")
         small_bills = self.cc_textile_small_bill_ids.filtered(lambda bill: bill.state == "confirmed")
         if len(small_bills) == 1:
