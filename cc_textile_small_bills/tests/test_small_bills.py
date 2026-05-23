@@ -1,7 +1,6 @@
 from odoo import Command
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import TransactionCase, new_test_user, tagged
-from lxml import etree
 
 
 @tagged("post_install", "-at_install", "cc_textile_small_bills")
@@ -79,12 +78,35 @@ class TestSmallBills(TransactionCase):
         order.action_confirm()
         return order, product
 
+    def _apply_small_bill_discount(self, order, billed_amount=360.0):
+        original_amount = sum(order.order_line.filtered(lambda line: not line.display_type).mapped("price_subtotal"))
+        discount = (original_amount - billed_amount) / original_amount * 100.0
+        order.with_user(self.sales_user).write({"cc_textile_small_bill_discount": discount})
+        return discount
+
+    def _create_invoice_with_small_bill(self, order, billed_amount=360.0):
+        self._apply_small_bill_discount(order, billed_amount=billed_amount)
+        invoice = order._create_invoices()
+        bill = order.cc_textile_small_bill_ids.filtered(lambda row: row.state == "confirmed")[:1]
+        return bill, invoice
+
     def _create_small_bill(self, order, billed_amount=360.0):
-        action = order.with_user(self.sales_user).action_cc_textile_open_small_bill_wizard()
-        wizard = self.env[action["res_model"]].with_user(self.sales_user).with_context(action["context"]).create({})
-        wizard.line_ids.billed_amount = billed_amount
-        result = wizard.action_confirm()
-        return self.env["cc.textile.small.bill"].browse(result["res_id"])
+        bill, _invoice = self._create_invoice_with_small_bill(order, billed_amount=billed_amount)
+        return order.cc_textile_small_bill_ids.filtered(lambda bill: bill.state == "confirmed")[:1]
+
+    def _create_manual_small_bill(self, order, billed_amount=360.0):
+        original_amount = sum(order.order_line.filtered(lambda line: not line.display_type).mapped("price_subtotal"))
+        bill = self.env["cc.textile.small.bill"].create({
+            "sale_order_id": order.id,
+            "line_ids": [Command.create({
+                "sale_order_line_id": order.order_line.id,
+                "original_amount": original_amount,
+                "billed_amount": billed_amount,
+                "small_bill_amount": original_amount - billed_amount,
+            })],
+        })
+        bill.action_confirm()
+        return bill
 
     def _confirm_action_wizard(self, action, user=None):
         wizard = self.env[action["res_model"]].with_user(user or self.manager).with_context(action.get("context", {})).create({})
@@ -99,32 +121,70 @@ class TestSmallBills(TransactionCase):
         action = payment.with_user(user or self.manager).action_cancel()
         return self._confirm_action_wizard(action, user=user or self.manager)
 
+    def _create_payment_register_wizard(self, invoice):
+        if invoice.state == "draft":
+            invoice.action_post()
+        action = invoice.action_register_payment()
+        return self.env[action["res_model"]].with_context(action.get("context", {})).create({})
+
     def test_split_creates_register_and_invoice_uses_billed_amount(self):
         order = self._create_order()
 
-        bill = self._create_small_bill(order, billed_amount=360.0)
+        self._apply_small_bill_discount(order, billed_amount=360.0)
 
-        self.assertEqual(bill.total_amount, 240.0)
-        self.assertEqual(order.cc_textile_small_bill_total, 240.0)
+        self.assertFalse(order.cc_textile_small_bill_ids.filtered(lambda bill: bill.state == "confirmed"))
+        self.assertEqual(order.cc_textile_small_bill_total, 0.0)
         self.assertEqual(order.amount_untaxed, 360.0)
         self.assertEqual(order.order_line.price_subtotal, 360.0)
-        self.assertEqual(order.order_line.price_unit, 180.0)
-        self.assertEqual(order.order_line.cc_textile_billed_amount, 360.0)
+        self.assertEqual(order.order_line.price_unit, 300.0)
+        self.assertEqual(order.order_line.discount, 40.0)
         self.assertEqual(order.order_line.cc_textile_small_bill_amount, 240.0)
         invoice = order._create_invoices()
+        bill = order.cc_textile_small_bill_ids.filtered(lambda row: row.state == "confirmed")[:1]
+        self.assertEqual(bill.total_amount, 240.0)
+        self.assertEqual(order.cc_textile_small_bill_total, 240.0)
         invoice_line = invoice.invoice_line_ids.filtered(lambda line: line.product_id == self.product)
         self.assertEqual(invoice_line.quantity, 2.0)
         self.assertEqual(invoice_line.price_subtotal, 360.0)
-        self.assertEqual(invoice.cc_textile_sale_order_ids, order)
-        self.assertEqual(invoice.cc_textile_small_bill_ids, bill)
-        self.assertEqual(invoice.cc_textile_small_bill_count, 1)
-        self.assertEqual(invoice.cc_textile_small_bill_total, 240.0)
-        self.assertEqual(invoice.cc_textile_small_bill_paid_amount, 0.0)
-        self.assertEqual(invoice.cc_textile_small_bill_payment_state, "not_paid")
+        self.assertEqual(invoice_line.discount, 40.0)
+        self.assertEqual(invoice_line.cc_textile_small_bill_amount, 240.0)
+        small_invoice = invoice.cc_textile_small_invoice_ids
+        self.assertEqual(len(small_invoice), 1)
+        self.assertEqual(small_invoice.sale_order_id, order)
+        self.assertEqual(small_invoice.account_move_id, invoice)
+        self.assertEqual(small_invoice.total_amount, 240.0)
+        self.assertEqual(small_invoice.line_ids.small_bill_amount, 240.0)
+
+    def test_discount_can_change_before_invoice_without_creating_small_bill(self):
+        order = self._create_order()
+
+        self._apply_small_bill_discount(order, billed_amount=360.0)
+        self.assertEqual(order.order_line.discount, 40.0)
+        self.assertEqual(order.order_line.cc_textile_small_bill_amount, 240.0)
+        self.assertFalse(order.cc_textile_small_bill_ids.filtered(lambda bill: bill.state == "confirmed"))
+
+        order.with_user(self.sales_user).write({"cc_textile_small_bill_discount": 30.0})
+
+        self.assertEqual(order.order_line.discount, 30.0)
+        self.assertEqual(order.order_line.cc_textile_small_bill_amount, 180.0)
+        self.assertFalse(order.cc_textile_small_bill_ids.filtered(lambda bill: bill.state == "confirmed"))
+
+    def test_invoice_creation_uses_latest_discount_value(self):
+        order = self._create_order()
+        self._apply_small_bill_discount(order, billed_amount=360.0)
+        order.with_user(self.sales_user).write({"cc_textile_small_bill_discount": 30.0})
+
+        invoice = order._create_invoices()
+        invoice_line = invoice.invoice_line_ids.filtered(lambda line: line.product_id == self.product)
+        bill = order.cc_textile_small_bill_ids.filtered(lambda row: row.state == "confirmed")[:1]
+
+        self.assertEqual(bill.total_amount, 180.0)
+        self.assertEqual(invoice_line.cc_textile_small_bill_amount, 180.0)
+        self.assertEqual(invoice.cc_textile_small_invoice_ids.total_amount, 180.0)
 
     def test_partial_delivery_invoice_uses_proportional_billed_amount(self):
         order, product = self._create_service_delivery_order()
-        self._create_small_bill(order, billed_amount=360.0)
+        self._apply_small_bill_discount(order, billed_amount=360.0)
         order.order_line.qty_delivered = 1.0
 
         invoice = order._create_invoices()
@@ -135,7 +195,7 @@ class TestSmallBills(TransactionCase):
 
     def test_cancel_small_bill_restores_sale_order_amount(self):
         order = self._create_order()
-        bill = self._create_small_bill(order, billed_amount=360.0)
+        bill = self._create_manual_small_bill(order, billed_amount=360.0)
 
         self.assertEqual(order.amount_untaxed, 360.0)
 
@@ -144,38 +204,46 @@ class TestSmallBills(TransactionCase):
         self.assertEqual(order.amount_untaxed, 600.0)
         self.assertEqual(order.order_line.price_subtotal, 600.0)
         self.assertEqual(order.order_line.price_unit, 300.0)
+        self.assertEqual(order.order_line.discount, 0.0)
+        self.assertEqual(order.cc_textile_small_bill_discount, 0.0)
         self.assertEqual(order.cc_textile_small_bill_total, 0.0)
         self.assertEqual(bill.state, "cancelled")
 
-    def test_small_bill_button_action_is_blocked_after_any_invoice_exists(self):
+    def test_small_bill_discount_is_blocked_after_any_invoice_exists(self):
         order = self._create_order()
         invoice = order._create_invoices()
 
         self.assertEqual(invoice.state, "draft")
         with self.assertRaises(UserError):
-            order.with_user(self.sales_user).action_cc_textile_open_small_bill_wizard()
+            order.with_user(self.sales_user).write({"cc_textile_small_bill_discount": 30.0})
 
     def test_cancelled_invoice_does_not_block_small_bill_creation(self):
         order = self._create_order()
         invoice = order._create_invoices()
         invoice.button_cancel()
 
-        action = order.with_user(self.sales_user).action_cc_textile_open_small_bill_wizard()
+        order.with_user(self.sales_user).write({"cc_textile_small_bill_discount": 30.0})
 
-        self.assertEqual(action["res_model"], "cc.textile.small.bill.split.wizard")
+        self.assertEqual(order.cc_textile_small_bill_total, 0.0)
+        self.assertEqual(order.order_line.cc_textile_small_bill_amount, 180.0)
 
-    def test_stale_wizard_cannot_create_small_bill_after_invoice_exists(self):
+    def test_existing_invoice_blocks_later_small_bill_discount_change(self):
         order = self._create_order()
-        action = order.with_user(self.sales_user).action_cc_textile_open_small_bill_wizard()
-        wizard = self.env[action["res_model"]].with_user(self.sales_user).with_context(action["context"]).create({})
-        wizard.line_ids.billed_amount = 360.0
         order._create_invoices()
 
         with self.assertRaises(UserError):
-            wizard.action_confirm()
+            order.with_user(self.sales_user).write({"cc_textile_small_bill_discount": 40.0})
 
-    def test_draft_small_bill_does_not_reduce_invoice_and_cannot_confirm_after_invoice(self):
+    def test_existing_invoice_blocks_line_discount_change_for_small_bill_order(self):
         order = self._create_order()
+        self._create_invoice_with_small_bill(order, billed_amount=360.0)
+
+        with self.assertRaises(UserError):
+            order.order_line.with_user(self.sales_user).write({"discount": 30.0})
+
+    def test_draft_small_bill_blocks_invoice_creation(self):
+        order = self._create_order()
+        order.with_user(self.sales_user).write({"cc_textile_small_bill_discount": 40.0})
         bill = self.env["cc.textile.small.bill"].create({
             "sale_order_id": order.id,
             "line_ids": [Command.create({
@@ -186,12 +254,9 @@ class TestSmallBills(TransactionCase):
             })],
         })
 
-        self.assertEqual(order.order_line.cc_textile_small_bill_amount, 0.0)
-        invoice = order._create_invoices()
-        invoice_line = invoice.invoice_line_ids.filtered(lambda line: line.product_id == self.product)
-        self.assertEqual(invoice_line.price_subtotal, 600.0)
         with self.assertRaises(UserError):
-            bill.action_confirm()
+            order._create_invoices()
+        self.assertEqual(bill.state, "draft")
 
     def test_small_bill_line_must_belong_to_same_sale_order(self):
         order = self._create_order()
@@ -210,7 +275,7 @@ class TestSmallBills(TransactionCase):
 
     def test_multiple_confirmed_small_bills_cannot_over_reduce_sale_line(self):
         order = self._create_order()
-        self._create_small_bill(order, billed_amount=360.0)
+        self._create_manual_small_bill(order, billed_amount=360.0)
         bill = self.env["cc.textile.small.bill"].create({
             "sale_order_id": order.id,
             "line_ids": [Command.create({
@@ -224,7 +289,7 @@ class TestSmallBills(TransactionCase):
         with self.assertRaises(ValidationError):
             bill.action_confirm()
 
-    def test_payment_is_blocked_until_small_bill_is_confirmed(self):
+    def test_sale_level_small_bill_payment_is_disabled(self):
         order = self._create_order()
         bill = self.env["cc.textile.small.bill"].create({
             "sale_order_id": order.id,
@@ -236,7 +301,7 @@ class TestSmallBills(TransactionCase):
             })],
         })
 
-        with self.assertRaises(ValidationError):
+        with self.assertRaises(UserError):
             self.env["cc.textile.small.bill.payment"].create({
                 "small_bill_id": bill.id,
                 "amount": 100.0,
@@ -245,36 +310,21 @@ class TestSmallBills(TransactionCase):
 
     def test_confirmed_small_bill_lines_cannot_be_changed(self):
         order = self._create_order()
-        bill = self._create_small_bill(order, billed_amount=360.0)
+        bill = self._create_manual_small_bill(order, billed_amount=360.0)
 
         with self.assertRaises(UserError):
             bill.line_ids.write({"billed_amount": 300.0})
         with self.assertRaises(UserError):
             bill.line_ids.unlink()
 
-    def test_payment_cannot_be_reassigned(self):
+    def test_active_small_bill_blocks_header_discount_changes(self):
         order = self._create_order()
-        bill = self._create_small_bill(order, billed_amount=360.0)
-        payment = self.env["cc.textile.small.bill.payment"].create({
-            "small_bill_id": bill.id,
-            "amount": 100.0,
-            "method": "cash",
-        })
-        other_bill = self.env["cc.textile.small.bill"].create({
-            "sale_order_id": order.id,
-            "line_ids": [Command.create({
-                "sale_order_line_id": order.order_line.id,
-                "original_amount": 600.0,
-                "billed_amount": 500.0,
-                "small_bill_amount": 100.0,
-            })],
-        })
-        other_bill.action_confirm()
+        self._create_manual_small_bill(order, billed_amount=360.0)
 
         with self.assertRaises(UserError):
-            payment.write({"small_bill_id": other_bill.id})
+            order.with_user(self.sales_user).write({"cc_textile_small_bill_discount": 30.0})
 
-    def test_small_bill_split_keeps_delivery_quantity(self):
+    def test_small_bill_discount_keeps_delivery_quantity(self):
         order = self._create_order()
 
         self._create_small_bill(order, billed_amount=360.0)
@@ -282,49 +332,40 @@ class TestSmallBills(TransactionCase):
         move = order.picking_ids.move_ids.filtered(lambda stock_move: stock_move.product_id == self.product)
         self.assertEqual(move.product_uom_qty, 2.0)
 
-    def test_payment_state_updates_from_unpaid_to_partial_to_paid(self):
+    def test_small_invoice_payment_state_updates_from_unpaid_to_partial_to_paid(self):
         order = self._create_order()
-        bill = self._create_small_bill(order, billed_amount=360.0)
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        small_invoice = invoice.cc_textile_small_invoice_ids
 
-        self.assertEqual(bill.payment_state, "not_paid")
-        self.assertEqual(order.cc_textile_small_bill_payment_state, "not_paid")
+        self.assertEqual(small_invoice.payment_state, "not_paid")
 
-        self.env["cc.textile.small.bill.payment"].create({
-            "small_bill_id": bill.id,
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": small_invoice.id,
             "amount": 100.0,
             "method": "cash",
         })
-        self.assertEqual(bill.payment_state, "partial")
-        self.assertEqual(order.cc_textile_small_bill_payment_state, "partial")
+        self.assertEqual(small_invoice.payment_state, "partial")
 
-        self.env["cc.textile.small.bill.payment"].create({
-            "small_bill_id": bill.id,
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": small_invoice.id,
             "amount": 140.0,
             "method": "upi",
         })
-        self.assertEqual(bill.payment_state, "paid")
-        self.assertEqual(bill.state, "done")
-        self.assertEqual(order.cc_textile_small_bill_payment_state, "paid")
+        self.assertEqual(small_invoice.payment_state, "paid")
+        self.assertEqual(small_invoice.state, "done")
 
-    def test_split_validation_blocks_invalid_amounts(self):
+    def test_discount_validation_blocks_invalid_percentages(self):
         order = self._create_order()
-        action = order.with_user(self.sales_user).action_cc_textile_open_small_bill_wizard()
-        wizard = self.env[action["res_model"]].with_user(self.sales_user).with_context(action["context"]).create({})
 
         with self.assertRaises(ValidationError):
-            wizard.line_ids.billed_amount = -1.0
+            order.with_user(self.sales_user).write({"cc_textile_small_bill_discount": -1.0})
         with self.assertRaises(ValidationError):
-            wizard.line_ids.billed_amount = 601.0
+            order.with_user(self.sales_user).write({"cc_textile_small_bill_discount": 101.0})
 
     def test_manager_only_cancel_small_bill_with_confirmation(self):
         order = self._create_order()
-        bill = self._create_small_bill(order, billed_amount=360.0)
-        payment = self.env["cc.textile.small.bill.payment"].create({
-            "small_bill_id": bill.id,
-            "amount": 240.0,
-            "method": "cash",
-        })
-        self.assertEqual(bill.state, "done")
+        bill = self._create_manual_small_bill(order, billed_amount=360.0)
+        self.assertEqual(bill.state, "confirmed")
 
         with self.assertRaises(UserError):
             bill.with_user(self.sales_user).action_cancel()
@@ -333,83 +374,272 @@ class TestSmallBills(TransactionCase):
         self.assertEqual(action["res_model"], "cc.textile.small.bill.cancel.wizard")
         self._confirm_action_wizard(action)
         self.assertEqual(bill.state, "cancelled")
-        self.assertEqual(payment.state, "cancelled")
-        self.assertEqual(bill.paid_amount, 0.0)
 
-    def test_split_wizard_keeps_required_readonly_fields_on_save(self):
-        view = self.env.ref("cc_textile_small_bills.small_bill_split_wizard_view_form")
-        arch = etree.fromstring(view.arch_db.encode())
+    def test_sale_order_view_exposes_header_discount_not_split_button(self):
+        view = self.env.ref("cc_textile_small_bills.sale_order_view_form_small_bills")
 
-        required_fields = {
-            "sale_order_id",
-            "currency_id",
-            "sale_order_line_id",
-            "original_amount",
-        }
-        for field_name in required_fields:
-            field_nodes = arch.xpath(f".//field[@name='{field_name}']")
-            self.assertTrue(field_nodes, f"{field_name} is missing from the wizard view")
-            self.assertTrue(
-                any(node.get("force_save") == "1" for node in field_nodes),
-                f"{field_name} must be force-saved so the web client submits wizard defaults",
-            )
+        self.assertIn("cc_textile_small_bill_discount", view.arch_db)
+        self.assertIn("cc_textile_small_bill_amount", view.arch_db)
+        self.assertIn('name="action_cc_textile_view_small_bills"', view.arch_db)
+        self.assertIn('data-hotkey="q"', view.arch_db)
+        self.assertNotIn("cc_textile_billed_amount", view.arch_db)
+        self.assertNotIn("action_cc_textile_open_small_bill_wizard", view.arch_db)
 
-    def test_invoice_tracks_small_bill_payment_state_and_navigation(self):
+    def test_invoice_line_view_exposes_readonly_small_bill_amount(self):
+        view = self.env.ref("cc_textile_small_bills.account_move_view_form_small_bills")
+
+        self.assertIn("cc_textile_small_bill_amount", view.arch_db)
+        self.assertIn("parent.cc_textile_small_invoice_count == 0", view.arch_db)
+        self.assertIn("action_cc_textile_view_small_invoices", view.arch_db)
+        self.assertIn("cc_textile_small_invoice_payment_state", view.arch_db)
+        self.assertIn("decoration-success=\"cc_textile_small_invoice_payment_state == 'paid'\"", view.arch_db)
+        self.assertIn("decoration-danger=\"cc_textile_small_invoice_payment_state == 'not_paid'\"", view.arch_db)
+        self.assertIn('data-hotkey="q"', view.arch_db)
+        self.assertNotIn("action_cc_textile_view_small_bills", view.arch_db)
+
+    def test_invoice_list_view_shows_small_bill_payment_status(self):
+        view = self.env.ref("cc_textile_small_bills.account_move_view_invoice_list_small_bill_status")
+
+        self.assertIn("cc_textile_small_invoice_count", view.arch_db)
+        self.assertIn("cc_textile_small_invoice_payment_state", view.arch_db)
+        self.assertIn('string="Small Bill Paid"', view.arch_db)
+        self.assertIn('widget="badge"', view.arch_db)
+        self.assertIn("decoration-success=\"cc_textile_small_invoice_payment_state == 'paid'\"", view.arch_db)
+        self.assertIn("decoration-danger=\"cc_textile_small_invoice_payment_state == 'not_paid'\"", view.arch_db)
+
+    def test_small_bill_form_links_back_to_sale_order_with_shortcut(self):
+        view = self.env.ref("cc_textile_small_bills.small_bill_view_form")
+
+        self.assertIn('name="action_view_sale_order"', view.arch_db)
+        self.assertIn('data-hotkey="q"', view.arch_db)
+        self.assertIn('<span class="o_stat_text">Sale Order</span>', view.arch_db)
+        self.assertIn('name="sale_order_line_id"', view.arch_db)
+        self.assertIn('column_invisible="True"', view.arch_db)
+
+    def test_payment_wizard_small_bill_mode_keeps_only_amount_context(self):
+        view = self.env.ref("cc_textile_small_bills.account_payment_register_view_form_small_bill")
+
+        self.assertIn("cc_textile_is_small_bill_payment", view.arch_db)
+        self.assertIn("cc_textile_is_small_bill_payment</attribute>", view.arch_db)
+        self.assertIn("cc_textile_is_small_bill_payment or not installments_switch_html", view.arch_db)
+        self.assertIn("cc_textile_is_small_bill_payment or not can_edit_wizard", view.arch_db)
+        self.assertIn('string="Small Invoice Amount"', view.arch_db)
+        self.assertNotIn("cc_textile_small_invoice_total", view.arch_db)
+        self.assertNotIn("cc_textile_small_invoice_paid_amount", view.arch_db)
+        self.assertNotIn("cc_textile_small_invoice_payment_state", view.arch_db)
+
+    def test_small_invoice_form_shows_payment_state_ribbons(self):
+        view = self.env.ref("cc_textile_small_bills.small_invoice_view_form")
+
+        self.assertIn('name="action_view_invoice"', view.arch_db)
+        self.assertIn('data-hotkey="q"', view.arch_db)
+        self.assertIn('<span class="o_stat_text">Invoice</span>', view.arch_db)
+        self.assertIn('title="Paid"', view.arch_db)
+        self.assertIn('title="Partially Paid"', view.arch_db)
+        self.assertIn('title="Not Paid"', view.arch_db)
+        self.assertIn("payment_state != 'paid'", view.arch_db)
+        self.assertIn("payment_state != 'partial'", view.arch_db)
+        self.assertIn("payment_state != 'not_paid'", view.arch_db)
+
+    def test_invoice_links_to_small_invoice_and_source_bill_invoice(self):
         order = self._create_order()
-        bill = self._create_small_bill(order, billed_amount=360.0)
-        invoice = order._create_invoices()
+        bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
 
-        self.env["cc.textile.small.bill.payment"].create({
-            "small_bill_id": bill.id,
+        small_invoice = invoice.cc_textile_small_invoice_ids
+        self.assertEqual(small_invoice.payment_state, "not_paid")
+        self.assertEqual(invoice.cc_textile_small_invoice_payment_state, "not_paid")
+        small_invoice_payment = self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": small_invoice.id,
             "amount": 240.0,
             "method": "cash",
         })
-        invoice.invalidate_recordset()
+        self.assertEqual(small_invoice_payment.state, "active")
+        self.assertEqual(small_invoice.payment_state, "paid")
+        self.assertEqual(invoice.cc_textile_small_invoice_payment_state, "paid")
+        self.assertEqual(small_invoice.state, "done")
+        small_invoice_action = invoice.action_cc_textile_view_small_invoices()
+        self.assertEqual(small_invoice_action["res_id"], small_invoice.id)
+        self.assertEqual(small_invoice_action["view_mode"], "form")
+        self.assertEqual(small_invoice_action["views"], [(False, "form")])
+        self.assertNotIn("domain", small_invoice_action)
+        self.assertEqual(small_invoice_action["context"]["default_sale_order_id"], order.id)
 
-        self.assertEqual(invoice.cc_textile_small_bill_payment_state, "paid")
-        self.assertEqual(invoice.cc_textile_small_bill_paid_amount, 240.0)
-
-        invoice_action = invoice.action_cc_textile_view_small_bills()
-        self.assertEqual(invoice_action["domain"], [("id", "in", bill.ids)])
-        self.assertEqual(invoice_action["context"]["default_sale_order_id"], order.id)
+        small_bill_action = order.action_cc_textile_view_small_bills()
+        self.assertEqual(small_bill_action["res_id"], bill.id)
+        self.assertEqual(small_bill_action["view_mode"], "form")
+        self.assertEqual(small_bill_action["views"], [(False, "form")])
+        self.assertNotIn("domain", small_bill_action)
 
         self.assertEqual(bill.invoice_count, 1)
         small_bill_action = bill.action_view_invoices()
         self.assertEqual(small_bill_action["res_id"], invoice.id)
 
-    def test_payment_cancel_reopens_done_small_bill(self):
+    def test_invoice_payment_wizard_shows_small_invoice_amounts(self):
         order = self._create_order()
-        bill = self._create_small_bill(order, billed_amount=360.0)
-        first_payment = self.env["cc.textile.small.bill.payment"].create({
-            "small_bill_id": bill.id,
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        wizard = self._create_payment_register_wizard(invoice)
+        standard_payment_amount = wizard.amount
+
+        self.assertFalse(wizard.cc_textile_is_small_bill_payment)
+        self.assertTrue(wizard.cc_textile_show_small_bill_payment)
+        self.assertEqual(wizard.cc_textile_small_invoice_total, 240.0)
+        self.assertEqual(wizard.cc_textile_small_invoice_paid_amount, 0.0)
+        self.assertEqual(wizard.cc_textile_small_invoice_remaining_amount, 240.0)
+        self.assertEqual(wizard.cc_textile_small_invoice_payment_state, "not_paid")
+        self.assertEqual(wizard.amount, invoice.amount_residual)
+        wizard.cc_textile_is_small_bill_payment = True
+        wizard._onchange_cc_textile_is_small_bill_payment()
+        self.assertEqual(wizard.amount, 240.0)
+        wizard.cc_textile_is_small_bill_payment = False
+        wizard._onchange_cc_textile_is_small_bill_payment()
+        self.assertEqual(wizard.amount, standard_payment_amount)
+
+    def test_invoice_payment_wizard_can_pay_small_invoice_without_account_payment(self):
+        order = self._create_order()
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        small_invoice = invoice.cc_textile_small_invoice_ids
+        wizard = self._create_payment_register_wizard(invoice)
+        account_payment_count = self.env["account.payment"].search_count([])
+
+        wizard.cc_textile_is_small_bill_payment = True
+        wizard._onchange_cc_textile_is_small_bill_payment()
+        self.assertEqual(wizard.amount, 240.0)
+        action = wizard.action_create_payments()
+
+        self.assertEqual(action["res_model"], "cc.textile.small.invoice")
+        self.assertEqual(action["res_id"], small_invoice.id)
+        self.assertEqual(small_invoice.paid_amount, 240.0)
+        self.assertEqual(small_invoice.remaining_amount, 0.0)
+        self.assertEqual(small_invoice.payment_state, "paid")
+        self.assertEqual(small_invoice.state, "done")
+        self.assertEqual(self.env["account.payment"].search_count([]), account_payment_count)
+
+    def test_invoice_payment_wizard_allows_editing_small_invoice_amount(self):
+        order = self._create_order()
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        small_invoice = invoice.cc_textile_small_invoice_ids
+
+        wizard = self._create_payment_register_wizard(invoice)
+        wizard.cc_textile_is_small_bill_payment = True
+        wizard._onchange_cc_textile_is_small_bill_payment()
+        wizard.amount = 100.0
+        wizard.action_create_payments()
+
+        self.assertEqual(small_invoice.paid_amount, 100.0)
+        self.assertEqual(small_invoice.remaining_amount, 140.0)
+        self.assertEqual(small_invoice.payment_state, "partial")
+        self.assertEqual(small_invoice.state, "confirmed")
+
+        wizard = self._create_payment_register_wizard(invoice)
+        wizard.cc_textile_is_small_bill_payment = True
+        wizard._onchange_cc_textile_is_small_bill_payment()
+        self.assertEqual(wizard.amount, 140.0)
+        wizard.action_create_payments()
+
+        self.assertEqual(small_invoice.paid_amount, 240.0)
+        self.assertEqual(small_invoice.remaining_amount, 0.0)
+        self.assertEqual(small_invoice.payment_state, "paid")
+        self.assertEqual(small_invoice.state, "done")
+
+    def test_invoice_payment_wizard_standard_flow_still_creates_account_payment(self):
+        order = self._create_order()
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        wizard = self._create_payment_register_wizard(invoice)
+        account_payment_count = self.env["account.payment"].search_count([])
+
+        self.assertFalse(wizard.cc_textile_is_small_bill_payment)
+        action = wizard.action_create_payments()
+
+        self.assertEqual(action["res_model"], "account.payment")
+        self.assertEqual(self.env["account.payment"].search_count([]), account_payment_count + 1)
+        self.assertFalse(invoice.cc_textile_small_invoice_ids.payment_ids)
+
+    def test_small_invoice_can_be_paid_after_real_invoice_is_paid(self):
+        order = self._create_order()
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        self._create_payment_register_wizard(invoice).action_create_payments()
+        small_invoice = invoice.cc_textile_small_invoice_ids
+
+        action = small_invoice.action_register_payment()
+        payment = self.env[action["res_model"]].with_context(action.get("context", {})).create({})
+
+        self.assertEqual(payment.amount, 240.0)
+        self.assertEqual(small_invoice.payment_state, "paid")
+        self.assertEqual(small_invoice.state, "done")
+
+    def test_invoice_payment_wizard_shows_zero_due_after_small_invoice_paid(self):
+        order = self._create_order()
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        small_invoice = invoice.cc_textile_small_invoice_ids
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": small_invoice.id,
+            "amount": 240.0,
+            "method": "cash",
+        })
+
+        wizard = self._create_payment_register_wizard(invoice)
+
+        self.assertEqual(wizard.cc_textile_small_invoice_paid_amount, 240.0)
+        self.assertEqual(wizard.cc_textile_small_invoice_remaining_amount, 0.0)
+        self.assertEqual(wizard.cc_textile_small_invoice_payment_state, "paid")
+        self.assertEqual(wizard.amount, invoice.amount_residual)
+
+    def test_payment_cancel_reopens_done_small_invoice(self):
+        order = self._create_order()
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        small_invoice = invoice.cc_textile_small_invoice_ids
+        first_payment = self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": small_invoice.id,
             "amount": 100.0,
             "method": "cash",
         })
-        self.env["cc.textile.small.bill.payment"].create({
-            "small_bill_id": bill.id,
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": small_invoice.id,
             "amount": 140.0,
             "method": "upi",
         })
 
-        self.assertEqual(bill.state, "done")
-        self.assertEqual(bill.payment_state, "paid")
+        self.assertEqual(small_invoice.state, "done")
+        self.assertEqual(small_invoice.payment_state, "paid")
 
         with self.assertRaises(UserError):
             first_payment.with_user(self.sales_user).action_cancel()
+        with self.assertRaises(UserError):
+            first_payment.with_user(self.sales_user).write({"state": "cancelled"})
 
         action = first_payment.with_user(self.manager).action_cancel()
-        self.assertEqual(action["res_model"], "cc.textile.small.bill.payment.cancel.wizard")
+        self.assertEqual(action["res_model"], "cc.textile.small.invoice.payment.cancel.wizard")
         self._confirm_action_wizard(action)
 
         self.assertEqual(first_payment.state, "cancelled")
-        self.assertEqual(bill.state, "confirmed")
-        self.assertEqual(bill.payment_state, "partial")
-        self.assertEqual(bill.paid_amount, 140.0)
+        self.assertEqual(small_invoice.state, "confirmed")
+        self.assertEqual(small_invoice.payment_state, "partial")
+        self.assertEqual(small_invoice.paid_amount, 140.0)
+
+    def test_small_invoice_snapshot_is_not_manually_editable(self):
+        order = self._create_order()
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        small_invoice = invoice.cc_textile_small_invoice_ids
+
+        with self.assertRaises(UserError):
+            self.env["cc.textile.small.invoice"].create({
+                "account_move_id": invoice.id,
+                "sale_order_id": order.id,
+            })
+        with self.assertRaises(UserError):
+            small_invoice.write({"sale_order_id": order.id})
+        with self.assertRaises(UserError):
+            small_invoice.line_ids.write({"small_bill_amount": 10.0})
+        with self.assertRaises(UserError):
+            self.env["cc.textile.small.invoice.line"].create({
+                "small_invoice_id": small_invoice.id,
+                "name": "Manual line",
+                "small_bill_amount": 10.0,
+            })
 
     def test_cancel_small_bill_after_invoice_is_blocked(self):
         order = self._create_order()
-        bill = self._create_small_bill(order, billed_amount=360.0)
-        order._create_invoices()
+        bill, _invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
 
         action = bill.with_user(self.manager).action_cancel()
         with self.assertRaises(UserError):
@@ -420,4 +650,4 @@ class TestSmallBills(TransactionCase):
 
         self.assertNotIn("action_close", view.arch_db)
         self.assertNotIn("closed", view.arch_db)
-        self.assertIn("done", view.arch_db)
+        self.assertNotIn("done", view.arch_db)

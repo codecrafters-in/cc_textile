@@ -1,2 +1,2 @@
-from . import small_bill_split_wizard
+from . import account_payment_register
 from . import small_bill_cancel_wizard

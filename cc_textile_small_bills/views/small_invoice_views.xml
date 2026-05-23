@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="small_invoice_view_list" model="ir.ui.view">
+        <field name="name">cc.textile.small.invoice.list</field>
+        <field name="model">cc.textile.small.invoice</field>
+        <field name="arch" type="xml">
+            <list string="Small Bill Invoices" decoration-muted="state == 'cancelled'" decoration-success="state == 'done'">
+                <field name="name"/>
+                <field name="invoice_date"/>
+                <field name="account_move_id"/>
+                <field name="sale_order_id"/>
+                <field name="partner_id"/>
+                <field name="user_id"/>
+                <field name="total_amount" widget="monetary"/>
+                <field name="paid_amount" widget="monetary"/>
+                <field name="remaining_amount" widget="monetary"/>
+                <field name="payment_state" widget="badge"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="small_invoice_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.small.invoice.form</field>
+        <field name="model">cc.textile.small.invoice</field>
+        <field name="arch" type="xml">
+            <form string="Small Bill Invoice">
+                <header>
+                    <button name="action_register_payment" string="Register Payment" type="object" class="btn-primary" invisible="state != 'confirmed'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="confirmed,done"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Paid" bg_color="text-bg-success" invisible="payment_state != 'paid'"/>
+                    <widget name="web_ribbon" title="Partially Paid" bg_color="text-bg-warning" invisible="payment_state != 'partial'"/>
+                    <widget name="web_ribbon" title="Not Paid" bg_color="text-bg-danger" invisible="payment_state != 'not_paid'"/>
+                    <div class="oe_button_box" name="button_box">
+                        <button
+                            name="action_view_invoice"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-pencil-square-o"
+                            data-hotkey="q"
+                        >
+                            <div class="o_stat_info">
+                                <span class="o_stat_text">Invoice</span>
+                            </div>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="account_move_id" readonly="1"/>
+                            <field name="sale_order_id" readonly="1"/>
+                            <field name="small_bill_id" readonly="1"/>
+                            <field name="partner_id"/>
+                            <field name="user_id"/>
+                            <field name="invoice_date"/>
+                        </group>
+                        <group>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="total_amount" widget="monetary"/>
+                            <field name="paid_amount" widget="monetary"/>
+                            <field name="remaining_amount" widget="monetary"/>
+                            <field name="payment_state" widget="badge"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Lines" name="lines">
+                            <field name="line_ids" readonly="1">
+                                <list>
+                                    <field name="sequence" column_invisible="True"/>
+                                    <field name="name"/>
+                                    <field name="product_id"/>
+                                    <field name="quantity"/>
+                                    <field name="product_uom_id"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="price_unit"/>
+                                    <field name="discount"/>
+                                    <field name="billed_amount" widget="monetary"/>
+                                    <field name="small_bill_amount" widget="monetary"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Payments" name="payments">
+                            <field name="payment_ids" readonly="state == 'cancelled'">
+                                <list editable="bottom" decoration-muted="state == 'cancelled'">
+                                    <button
+                                        name="action_cancel"
+                                        type="object"
+                                        icon="fa-ban"
+                                        title="Cancel Payment"
+                                        groups="sales_team.group_sale_manager"
+                                        invisible="state == 'cancelled' or parent.state == 'cancelled'"
+                                    />
+                                    <field name="state" widget="badge"/>
+                                    <field name="date" readonly="parent.state != 'confirmed' or state == 'cancelled'"/>
+                                    <field name="method" readonly="parent.state != 'confirmed' or state == 'cancelled'"/>
+                                    <field name="amount" widget="monetary" readonly="parent.state != 'confirmed' or state == 'cancelled'"/>
+                                    <field name="reference" readonly="parent.state != 'confirmed' or state == 'cancelled'"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="note" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="small_invoice_payment_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.small.invoice.payment.form</field>
+        <field name="model">cc.textile.small.invoice.payment</field>
+        <field name="arch" type="xml">
+            <form string="Register Small Invoice Payment">
+                <sheet>
+                    <group>
+                        <field name="small_invoice_id" readonly="1"/>
+                        <field name="currency_id" invisible="1"/>
+                        <field name="state" widget="badge"/>
+                        <field name="date" readonly="state == 'cancelled'"/>
+                        <field name="method" readonly="state == 'cancelled'"/>
+                        <field name="amount" widget="monetary" readonly="state == 'cancelled'"/>
+                        <field name="reference" readonly="state == 'cancelled'"/>
+                    </group>
+                </sheet>
+                <footer>
+                    <button name="action_save_and_close" string="Save" type="object" class="btn-primary"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="small_invoice_view_search" model="ir.ui.view">
+        <field name="name">cc.textile.small.invoice.search</field>
+        <field name="model">cc.textile.small.invoice</field>
+        <field name="arch" type="xml">
+            <search string="Small Bill Invoices">
+                <field name="name"/>
+                <field name="account_move_id"/>
+                <field name="sale_order_id"/>
+                <field name="partner_id"/>
+                <field name="user_id"/>
+                <filter name="not_paid" string="Not Paid" domain="[('payment_state', '=', 'not_paid')]"/>
+                <filter name="partial" string="Partially Paid" domain="[('payment_state', '=', 'partial')]"/>
+                <filter name="paid" string="Paid" domain="[('payment_state', '=', 'paid')]"/>
+                <separator/>
+                <filter name="group_invoice_date" string="Invoice Date" context="{'group_by': 'invoice_date'}"/>
+                <filter name="group_salesperson" string="Salesperson" context="{'group_by': 'user_id'}"/>
+                <filter name="group_payment_state" string="Payment State" context="{'group_by': 'payment_state'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_small_invoices" model="ir.actions.act_window">
+        <field name="name">Small Bill Invoices</field>
+        <field name="res_model">cc.textile.small.invoice</field>
+        <field name="view_mode">list,form,pivot,graph</field>
+        <field name="search_view_id" ref="small_invoice_view_search"/>
+    </record>
+
+    <menuitem
+        id="menu_small_invoices"
+        name="Small Bill Invoices"
+        parent="sale.sale_order_menu"
+        action="action_small_invoices"
+        groups="sales_team.group_sale_salesman"
+        sequence="23"
+    />
+</odoo>

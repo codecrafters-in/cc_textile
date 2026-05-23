@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="account_payment_register_view_form_small_bill" model="ir.ui.view">
+        <field name="name">account.payment.register.form.cc.textile.small.bill</field>
+        <field name="model">account.payment.register</field>
+        <field name="inherit_id" ref="account.view_account_payment_register_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='group1']" position="attributes">
+                <attribute name="invisible">cc_textile_is_small_bill_payment</attribute>
+            </xpath>
+            <xpath expr="//div[@name='amount_div']/field[@name='currency_id']" position="attributes">
+                <attribute name="invisible">cc_textile_is_small_bill_payment or not can_edit_wizard or can_group_payments and not group_payment</attribute>
+            </xpath>
+            <xpath expr="//field[@name='installments_switch_html']" position="attributes">
+                <attribute name="invisible">cc_textile_is_small_bill_payment or not installments_switch_html</attribute>
+            </xpath>
+            <xpath expr="//field[@name='payment_date']" position="attributes">
+                <attribute name="invisible">cc_textile_is_small_bill_payment</attribute>
+            </xpath>
+            <xpath expr="//field[@name='communication']" position="attributes">
+                <attribute name="invisible">cc_textile_is_small_bill_payment or not can_edit_wizard or (can_group_payments and not group_payment)</attribute>
+            </xpath>
+            <xpath expr="//group[@name='group2']/field[@name='communication']" position="after">
+                <field name="cc_textile_show_small_bill_payment" invisible="1"/>
+                <field name="cc_textile_standard_payment_amount" invisible="1"/>
+                <field name="cc_textile_small_invoice_ids" invisible="1"/>
+                <field
+                    name="cc_textile_is_small_bill_payment"
+                    invisible="not cc_textile_show_small_bill_payment or cc_textile_small_invoice_remaining_amount == 0"
+                />
+                <field
+                    name="cc_textile_small_invoice_remaining_amount"
+                    string="Small Invoice Amount"
+                    widget="monetary"
+                    readonly="1"
+                    invisible="not cc_textile_is_small_bill_payment"
+                />
+            </xpath>
+        </field>
+    </record>
+</odoo>

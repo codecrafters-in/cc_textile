@@ -7,4 +7,11 @@
         <field name="padding">5</field>
         <field name="company_id" eval="False"/>
     </record>
+    <record id="seq_small_invoice" model="ir.sequence">
+        <field name="name">Small Bill Invoices</field>
+        <field name="code">cc.textile.small.invoice</field>
+        <field name="prefix">SBI/%(year)s/</field>
+        <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
 </odoo>

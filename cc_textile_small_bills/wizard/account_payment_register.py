@@ -1,0 +1,146 @@
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
+from odoo.tools import float_compare, float_is_zero
+
+
+class AccountPaymentRegister(models.TransientModel):
+    _inherit = "account.payment.register"
+
+    cc_textile_is_small_bill_payment = fields.Boolean(string="Pay Small Bill Invoice")
+    cc_textile_show_small_bill_payment = fields.Boolean(compute="_compute_cc_textile_small_bill_payment_fields")
+    cc_textile_standard_payment_amount = fields.Monetary(currency_field="currency_id")
+    cc_textile_small_invoice_ids = fields.Many2many(
+        "cc.textile.small.invoice",
+        compute="_compute_cc_textile_small_bill_payment_fields",
+        string="Small Bill Invoices",
+    )
+    cc_textile_small_invoice_total = fields.Monetary(
+        compute="_compute_cc_textile_small_bill_payment_fields",
+        string="Small Invoice Total",
+        currency_field="currency_id",
+    )
+    cc_textile_small_invoice_paid_amount = fields.Monetary(
+        compute="_compute_cc_textile_small_bill_payment_fields",
+        string="Small Invoice Paid",
+        currency_field="currency_id",
+    )
+    cc_textile_small_invoice_remaining_amount = fields.Monetary(
+        compute="_compute_cc_textile_small_bill_payment_fields",
+        string="Small Invoice Due",
+        currency_field="currency_id",
+    )
+    cc_textile_small_invoice_payment_state = fields.Selection(
+        [
+            ("none", "No Small Invoice"),
+            ("not_paid", "Not Paid"),
+            ("partial", "Partially Paid"),
+            ("paid", "Paid"),
+        ],
+        compute="_compute_cc_textile_small_bill_payment_fields",
+        string="Small Invoice Status",
+    )
+
+    @api.depends(
+        "line_ids",
+        "line_ids.move_id.cc_textile_small_invoice_ids.state",
+        "line_ids.move_id.cc_textile_small_invoice_ids.total_amount",
+        "line_ids.move_id.cc_textile_small_invoice_ids.paid_amount",
+        "line_ids.move_id.cc_textile_small_invoice_ids.remaining_amount",
+        "line_ids.move_id.cc_textile_small_invoice_ids.payment_state",
+    )
+    def _compute_cc_textile_small_bill_payment_fields(self):
+        for wizard in self:
+            moves = wizard.line_ids.move_id.filtered(lambda move: move.move_type in ("out_invoice", "out_refund"))
+            small_invoices = moves.cc_textile_small_invoice_ids.filtered(lambda invoice: invoice.state in ("confirmed", "done"))
+            total = sum(small_invoices.mapped("total_amount"))
+            paid = sum(small_invoices.mapped("paid_amount"))
+            remaining = sum(small_invoices.mapped("remaining_amount"))
+            payment_states = set(small_invoices.mapped("payment_state"))
+
+            wizard.cc_textile_small_invoice_ids = small_invoices
+            wizard.cc_textile_show_small_bill_payment = bool(small_invoices)
+            wizard.cc_textile_small_invoice_total = total
+            wizard.cc_textile_small_invoice_paid_amount = paid
+            wizard.cc_textile_small_invoice_remaining_amount = remaining
+            if not small_invoices:
+                wizard.cc_textile_small_invoice_payment_state = "none"
+            elif "not_paid" in payment_states:
+                wizard.cc_textile_small_invoice_payment_state = "not_paid"
+            elif "partial" in payment_states:
+                wizard.cc_textile_small_invoice_payment_state = "partial"
+            else:
+                wizard.cc_textile_small_invoice_payment_state = "paid"
+
+    @api.onchange("cc_textile_is_small_bill_payment")
+    def _onchange_cc_textile_is_small_bill_payment(self):
+        for wizard in self:
+            if wizard.cc_textile_is_small_bill_payment:
+                wizard.cc_textile_standard_payment_amount = wizard.amount
+                wizard.amount = wizard.cc_textile_small_invoice_remaining_amount
+            else:
+                wizard.amount = wizard.cc_textile_standard_payment_amount or wizard.amount
+                wizard.cc_textile_standard_payment_amount = 0.0
+
+    def _cc_textile_get_small_invoice_payment_method(self):
+        self.ensure_one()
+        if self.journal_id.type == "cash":
+            return "cash"
+        if self.journal_id.type == "bank":
+            return "bank"
+        return "other"
+
+    def _cc_textile_create_small_invoice_payments(self):
+        self.ensure_one()
+        small_invoices = self.cc_textile_small_invoice_ids.filtered(lambda invoice: invoice.state == "confirmed")
+        if not small_invoices:
+            raise UserError(_("There is no unpaid small bill invoice to pay."))
+
+        remaining_total = self.cc_textile_small_invoice_remaining_amount
+        if float_is_zero(remaining_total, precision_rounding=self.currency_id.rounding):
+            raise UserError(_("The small bill invoice is already paid."))
+        if float_compare(self.amount, 0.0, precision_rounding=self.currency_id.rounding) <= 0:
+            raise UserError(_("Enter an amount greater than zero for the small bill invoice payment."))
+        if float_compare(self.amount, remaining_total, precision_rounding=self.currency_id.rounding) > 0:
+            raise UserError(_("Small bill invoice payment cannot exceed the remaining amount."))
+
+        amount_to_allocate = self.amount
+        payments = self.env["cc.textile.small.invoice.payment"]
+        method = self._cc_textile_get_small_invoice_payment_method()
+        for invoice in small_invoices:
+            remaining = max(invoice.total_amount - invoice.paid_amount, 0.0)
+            if float_is_zero(remaining, precision_rounding=invoice.currency_id.rounding):
+                continue
+            amount = min(amount_to_allocate, remaining)
+            payments |= payments.create({
+                "small_invoice_id": invoice.id,
+                "date": self.payment_date,
+                "method": method,
+                "amount": amount,
+                "reference": self.communication,
+            })
+            amount_to_allocate -= amount
+            if float_is_zero(amount_to_allocate, precision_rounding=invoice.currency_id.rounding):
+                break
+        return payments
+
+    def action_create_payments(self):
+        if not self.cc_textile_is_small_bill_payment:
+            return super().action_create_payments()
+
+        payments = self._cc_textile_create_small_invoice_payments()
+        small_invoices = payments.small_invoice_id
+        if len(small_invoices) == 1:
+            return {
+                "type": "ir.actions.act_window",
+                "name": _("Small Bill Invoice"),
+                "res_model": "cc.textile.small.invoice",
+                "res_id": small_invoices.id,
+                "view_mode": "form",
+            }
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Small Bill Invoices"),
+            "res_model": "cc.textile.small.invoice",
+            "view_mode": "list,form",
+            "domain": [("id", "in", small_invoices.ids)],
+        }

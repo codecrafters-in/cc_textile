@@ -4,15 +4,13 @@
         <field name="name">cc.textile.small.bill.list</field>
         <field name="model">cc.textile.small.bill</field>
         <field name="arch" type="xml">
-            <list string="Small Bills" decoration-muted="state == 'cancelled'" decoration-success="state == 'done'">
+            <list string="Small Bills" decoration-muted="state == 'cancelled'" decoration-success="state == 'confirmed'">
                 <field name="name"/>
                 <field name="date"/>
                 <field name="sale_order_id"/>
                 <field name="partner_id"/>
                 <field name="user_id"/>
                 <field name="total_amount" widget="monetary"/>
-                <field name="paid_amount" widget="monetary"/>
-                <field name="payment_state" widget="badge"/>
                 <field name="state" widget="badge"/>
             </list>
         </field>
@@ -25,12 +23,22 @@
             <form string="Small Bill">
                 <header>
                     <button name="action_confirm" string="Confirm" type="object" class="btn-primary" invisible="state != 'draft'"/>
-                    <button name="action_register_payment" string="Register Payment" type="object" class="btn-primary" invisible="state != 'confirmed'"/>
                     <button name="action_cancel" string="Cancel" type="object" groups="sales_team.group_sale_manager" invisible="state == 'cancelled'"/>
-                    <field name="state" widget="statusbar" statusbar_visible="draft,confirmed,done"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,confirmed"/>
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
+                        <button
+                            name="action_view_sale_order"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-shopping-cart"
+                            data-hotkey="q"
+                        >
+                            <div class="o_stat_info">
+                                <span class="o_stat_text">Sale Order</span>
+                            </div>
+                        </button>
                         <button
                             name="action_view_invoices"
                             type="object"
@@ -49,45 +57,24 @@
                             <field name="sale_order_id" readonly="state != 'draft'"/>
                             <field name="partner_id"/>
                             <field name="user_id"/>
-                            <field name="date" readonly="state in ('done', 'cancelled')"/>
+                            <field name="date" readonly="state == 'cancelled'"/>
                         </group>
                         <group>
                             <field name="currency_id" invisible="1"/>
                             <field name="total_amount" widget="monetary"/>
-                            <field name="paid_amount" widget="monetary"/>
-                            <field name="payment_state" widget="badge"/>
                         </group>
                     </group>
                     <notebook>
                         <page string="Lines" name="lines">
                             <field name="line_ids" readonly="state != 'draft'">
                                 <list editable="bottom">
-                                    <field name="sale_order_line_id" domain="[('order_id', '=', parent.sale_order_id)]"/>
+                                    <field name="sale_order_line_id" column_invisible="True" domain="[('order_id', '=', parent.sale_order_id)]"/>
                                     <field name="product_id"/>
                                     <field name="product_uom_qty"/>
                                     <field name="currency_id" column_invisible="True"/>
                                     <field name="original_amount" widget="monetary"/>
                                     <field name="billed_amount" widget="monetary"/>
                                     <field name="small_bill_amount" widget="monetary"/>
-                                </list>
-                            </field>
-                        </page>
-                        <page string="Payments" name="payments">
-                            <field name="payment_ids" readonly="state == 'cancelled'">
-                                <list editable="bottom" decoration-muted="state == 'cancelled'">
-                                    <button
-                                        name="action_cancel"
-                                        type="object"
-                                        icon="fa-ban"
-                                        title="Cancel Payment"
-                                        groups="sales_team.group_sale_manager"
-                                        invisible="state == 'cancelled' or parent.state == 'cancelled'"
-                                    />
-                                    <field name="state" widget="badge"/>
-                                    <field name="date" readonly="parent.state != 'confirmed' or state == 'cancelled'"/>
-                                    <field name="method" readonly="parent.state != 'confirmed' or state == 'cancelled'"/>
-                                    <field name="amount" widget="monetary" readonly="parent.state != 'confirmed' or state == 'cancelled'"/>
-                                    <field name="reference" readonly="parent.state != 'confirmed' or state == 'cancelled'"/>
                                 </list>
                             </field>
                         </page>
@@ -137,14 +124,10 @@
                 <field name="sale_order_id"/>
                 <field name="partner_id"/>
                 <field name="user_id"/>
-                <filter name="not_paid" string="Not Paid" domain="[('payment_state', '=', 'not_paid')]"/>
-                <filter name="partial" string="Partially Paid" domain="[('payment_state', '=', 'partial')]"/>
-                <filter name="paid" string="Paid" domain="[('payment_state', '=', 'paid')]"/>
                 <filter name="active" string="Active" domain="[('state', '!=', 'cancelled')]"/>
                 <separator/>
                 <filter name="group_date" string="Date" context="{'group_by': 'date'}"/>
                 <filter name="group_salesperson" string="Salesperson" context="{'group_by': 'user_id'}"/>
-                <filter name="group_payment_state" string="Payment State" context="{'group_by': 'payment_state'}"/>
             </search>
         </field>
     </record>

@@ -27,7 +27,6 @@ class CcTextileSmallBill(models.Model):
         [
             ("draft", "Draft"),
             ("confirmed", "Confirmed"),
-            ("done", "Done"),
             ("cancelled", "Cancelled"),
         ],
         default="draft",
@@ -35,7 +34,7 @@ class CcTextileSmallBill(models.Model):
         tracking=True,
     )
     line_ids = fields.One2many("cc.textile.small.bill.line", "small_bill_id", string="Lines", copy=True)
-    payment_ids = fields.One2many("cc.textile.small.bill.payment", "small_bill_id", string="Payments", copy=False)
+    payment_ids = fields.One2many("cc.textile.small.bill.payment", "small_bill_id", string="Legacy Payments", copy=False)
     total_amount = fields.Monetary(
         compute="_compute_amounts",
         store=True,
@@ -43,24 +42,11 @@ class CcTextileSmallBill(models.Model):
         string="Total Amount",
         tracking=True,
     )
-    paid_amount = fields.Monetary(
-        compute="_compute_amounts",
-        store=True,
-        currency_field="currency_id",
-        string="Paid Amount",
-    )
-    payment_state = fields.Selection(
-        [
-            ("not_paid", "Not Paid"),
-            ("partial", "Partially Paid"),
-            ("paid", "Paid"),
-        ],
-        compute="_compute_amounts",
-        store=True,
-        string="Payment State",
-    )
     invoice_count = fields.Integer(compute="_compute_invoice_count", string="Invoices")
     note = fields.Text()
+
+    def init(self):
+        self.env.cr.execute("UPDATE cc_textile_small_bill SET state = 'confirmed' WHERE state = 'done'")
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -70,21 +56,10 @@ class CcTextileSmallBill(models.Model):
                 vals["name"] = sequence.next_by_code("cc.textile.small.bill") or "New"
         return super().create(vals_list)
 
-    @api.depends("line_ids.small_bill_amount", "payment_ids.amount", "payment_ids.state", "state")
+    @api.depends("line_ids.small_bill_amount", "state")
     def _compute_amounts(self):
         for bill in self:
-            total = sum(bill.line_ids.mapped("small_bill_amount"))
-            paid = sum(bill.payment_ids.filtered(lambda payment: payment.state == "active").mapped("amount"))
-            if bill.state == "cancelled":
-                paid = 0.0
-            bill.total_amount = total
-            bill.paid_amount = paid
-            if float_is_zero(paid, precision_rounding=bill.currency_id.rounding):
-                bill.payment_state = "not_paid"
-            elif float_compare(paid, total, precision_rounding=bill.currency_id.rounding) >= 0:
-                bill.payment_state = "paid"
-            else:
-                bill.payment_state = "partial"
+            bill.total_amount = sum(bill.line_ids.mapped("small_bill_amount"))
 
     @api.depends("sale_order_id.invoice_ids.state")
     def _compute_invoice_count(self):
@@ -131,25 +106,22 @@ class CcTextileSmallBill(models.Model):
         return True
 
     def action_register_payment(self):
-        self.ensure_one()
-        if self.state != "confirmed":
-            raise UserError(_("Payments can only be added to confirmed small bills."))
-        return {
-            "type": "ir.actions.act_window",
-            "name": _("Register Small-Bill Payment"),
-            "res_model": "cc.textile.small.bill.payment",
-            "view_mode": "form",
-            "target": "new",
-            "context": {
-                "default_small_bill_id": self.id,
-                "default_amount": max(self.total_amount - self.paid_amount, 0.0),
-            },
-        }
+        raise UserError(_("Small bill payments are registered from the Small Bill Invoice."))
 
     def action_view_invoices(self):
         self.ensure_one()
         invoices = self.sale_order_id.invoice_ids.filtered(lambda move: move.state != "cancel")
         return self.sale_order_id.action_view_invoice(invoices=invoices)
+
+    def action_view_sale_order(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Sale Order"),
+            "res_model": "sale.order",
+            "res_id": self.sale_order_id.id,
+            "view_mode": "form",
+        }
 
     def _check_confirmable_line_amounts(self):
         for bill in self:
@@ -159,7 +131,7 @@ class CcTextileSmallBill(models.Model):
             sale_lines = bill.line_ids.sale_order_line_id
             existing_lines = self.env["cc.textile.small.bill.line"].search([
                 ("sale_order_line_id", "in", sale_lines.ids),
-                ("small_bill_id.state", "in", ("confirmed", "done")),
+                ("small_bill_id.state", "=", "confirmed"),
                 ("small_bill_id", "not in", bill.ids),
             ])
             for sale_line in sale_lines:
@@ -183,7 +155,7 @@ class CcTextileSmallBill(models.Model):
             sale_lines = self.line_ids.sale_order_line_id
         for sale_line in sale_lines:
             active_lines = sale_line.cc_textile_small_bill_line_ids.filtered(
-                lambda line: line.small_bill_id.state in ("confirmed", "done")
+                lambda line: line.small_bill_id.state == "confirmed"
             )
             if active_lines:
                 original_amount = max(active_lines.mapped("original_amount"))
@@ -194,13 +166,18 @@ class CcTextileSmallBill(models.Model):
                 original_amount = max(own_lines.mapped("original_amount")) if own_lines else sale_line.price_subtotal
                 booked_amount = original_amount
             sale_line._cc_textile_set_booked_subtotal(booked_amount)
-
-    def _sync_state_from_payments(self):
-        for bill in self.filtered(lambda bill: bill.state in ("confirmed", "done")):
-            if bill.payment_state == "paid":
-                bill.state = "done"
-            elif bill.state == "done":
-                bill.state = "confirmed"
+        for order in (sale_lines.order_id | self.sale_order_id):
+            active_lines = order.cc_textile_small_bill_ids.filtered(
+                lambda bill: bill.state == "confirmed"
+            ).line_ids.filtered(lambda line: not float_is_zero(line.original_amount, precision_rounding=line.currency_id.rounding))
+            if active_lines:
+                discount = max(active_lines.mapped(lambda line: line.small_bill_amount / line.original_amount * 100.0))
+            else:
+                discount = 0.0
+            order.with_context(
+                cc_textile_allow_small_bill_discount_sync=True,
+                cc_textile_skip_small_bill_sync=True,
+            ).cc_textile_small_bill_discount = discount
 
 
 class CcTextileSmallBillLine(models.Model):
@@ -250,7 +227,7 @@ class CcTextileSmallBillLine(models.Model):
 
     @api.constrains("small_bill_amount", "sale_order_line_id")
     def _check_confirmed_line_cap(self):
-        confirmed_bills = self.mapped("small_bill_id").filtered(lambda bill: bill.state in ("confirmed", "done"))
+        confirmed_bills = self.mapped("small_bill_id").filtered(lambda bill: bill.state == "confirmed")
         confirmed_bills._check_confirmable_line_amounts()
 
 
@@ -286,11 +263,14 @@ class CcTextileSmallBillPayment(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        if not self.env.context.get("cc_textile_allow_legacy_small_bill_payment"):
+            raise UserError(_("Small bill payments are registered from the Small Bill Invoice."))
         payments = super().create(vals_list)
-        payments.small_bill_id._sync_state_from_payments()
         return payments
 
     def write(self, vals):
+        if "state" in vals and not self.env.user.has_group("sales_team.group_sale_manager"):
+            raise UserError(_("Only Sales Managers can cancel small-bill payments."))
         if "small_bill_id" in vals:
             raise UserError(_("Move payments by deleting and recreating them on the correct small bill."))
         editable_fields = {"date", "method", "amount", "reference"}
@@ -301,10 +281,7 @@ class CcTextileSmallBillPayment(models.Model):
         )
         if active_locked:
             raise UserError(_("Payments can only be edited while the small bill is confirmed."))
-        result = super().write(vals)
-        if {"amount", "state"}.intersection(vals):
-            self.small_bill_id._sync_state_from_payments()
-        return result
+        return super().write(vals)
 
     def unlink(self):
         raise UserError(_("Cancel small-bill payments instead of deleting them."))
@@ -323,8 +300,6 @@ class CcTextileSmallBillPayment(models.Model):
         }
 
     def _action_cancel_confirmed(self):
-        if not self:
-            return True
         if not self.env.user.has_group("sales_team.group_sale_manager"):
             raise UserError(_("Only Sales Managers can cancel small-bill payments."))
         active_payments = self.filtered(lambda payment: payment.state == "active")
