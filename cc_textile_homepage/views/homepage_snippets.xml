@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="s_textile_campaign_carousel" name="Textile Campaign Carousel">
+        <section class="cc_textile_campaign_carousel pt0 pb0" data-snippet="s_textile_campaign_carousel" data-name="Textile Campaign Carousel">
+            <div id="cc_textile_campaign_carousel_default" class="carousel slide" data-bs-ride="carousel">
+                <div class="carousel-indicators">
+                    <button type="button" data-bs-target="#cc_textile_campaign_carousel_default" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Slide 1"/>
+                    <button type="button" data-bs-target="#cc_textile_campaign_carousel_default" data-bs-slide-to="1" aria-label="Slide 2"/>
+                    <button type="button" data-bs-target="#cc_textile_campaign_carousel_default" data-bs-slide-to="2" aria-label="Slide 3"/>
+                    <button type="button" data-bs-target="#cc_textile_campaign_carousel_default" data-bs-slide-to="3" aria-label="Slide 4"/>
+                </div>
+                <div class="carousel-inner">
+                    <div class="carousel-item active">
+                        <div class="cc_textile_campaign_slide oe_img_bg o_bg_img_center" style="background-image: url('/website_sale/static/src/img/categories/furnitures.jpg');">
+                            <div class="container h-100">
+                                <div class="cc_textile_campaign_content">
+                                    <p class="cc_textile_eyebrow">New season edit</p>
+                                    <h1>Fresh wholesale ethnic wear</h1>
+                                    <p class="lead">Curated kurta, bottom, dupatta and set collections for faster buying.</p>
+                                    <a href="/shop" class="btn btn-primary">Shop New Arrivals</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="carousel-item">
+                        <div class="cc_textile_campaign_slide oe_img_bg o_bg_img_center" style="background-image: url('/website_sale/static/src/img/categories/desks.jpg');">
+                            <div class="container h-100">
+                                <div class="cc_textile_campaign_content">
+                                    <p class="cc_textile_eyebrow">Complete looks</p>
+                                    <h2>Ready textile sets</h2>
+                                    <p class="lead">Help buyers move from browsing to set-based ordering quickly.</p>
+                                    <a href="/shop" class="btn btn-primary">Explore Sets</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="carousel-item">
+                        <div class="cc_textile_campaign_slide oe_img_bg o_bg_img_center" style="background-image: url('/website_sale/static/src/img/categories/boxes.jpg');">
+                            <div class="container h-100">
+                                <div class="cc_textile_campaign_content">
+                                    <p class="cc_textile_eyebrow">Wholesale focus</p>
+                                    <h2>Bundles and ready stock</h2>
+                                    <p class="lead">Feature fast-moving bundles, festive edits and ready-to-ship stock.</p>
+                                    <a href="/shop" class="btn btn-primary">View Bundles</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="carousel-item">
+                        <div class="cc_textile_campaign_slide oe_img_bg o_bg_img_center" style="background-image: url('/website_sale/static/src/img/categories/lamps.jpg');">
+                            <div class="container h-100">
+                                <div class="cc_textile_campaign_content">
+                                    <p class="cc_textile_eyebrow">Detailed work</p>
+                                    <h2>Embroidery and fabric edits</h2>
+                                    <p class="lead">Create seasonal entry points by work, fabric, color, or buying intent.</p>
+                                    <a href="/shop" class="btn btn-primary">Browse Collection</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <button class="carousel-control-prev" type="button" data-bs-target="#cc_textile_campaign_carousel_default" data-bs-slide="prev">
+                    <span class="carousel-control-prev-icon" aria-hidden="true"/>
+                    <span class="visually-hidden">Previous</span>
+                </button>
+                <button class="carousel-control-next" type="button" data-bs-target="#cc_textile_campaign_carousel_default" data-bs-slide="next">
+                    <span class="carousel-control-next-icon" aria-hidden="true"/>
+                    <span class="visually-hidden">Next</span>
+                </button>
+            </div>
+        </section>
+    </template>
+
+    <template id="s_textile_quick_category_rail" name="Textile Quick Category Rail">
+        <section class="cc_textile_quick_category_rail o_cc o_cc1 pt32 pb24" data-snippet="s_textile_quick_category_rail" data-name="Textile Quick Category Rail">
+            <div class="container">
+                <div class="cc_textile_section_header">
+                    <h2>Shop by category</h2>
+                    <a href="/shop">View all</a>
+                </div>
+                <div class="cc_textile_category_scroll">
+                    <a class="cc_textile_category_chip" href="/shop">
+                        <span class="cc_textile_category_chip_image oe_img_bg" style="background-image: url('/website_sale/static/src/img/categories/furnitures.jpg');"/>
+                        <span>Kurta</span>
+                    </a>
+                    <a class="cc_textile_category_chip" href="/shop">
+                        <span class="cc_textile_category_chip_image oe_img_bg" style="background-image: url('/website_sale/static/src/img/categories/desks.jpg');"/>
+                        <span>Bottom</span>
+                    </a>
+                    <a class="cc_textile_category_chip" href="/shop">
+                        <span class="cc_textile_category_chip_image oe_img_bg" style="background-image: url('/website_sale/static/src/img/categories/boxes.jpg');"/>
+                        <span>Dupatta</span>
+                    </a>
+                    <a class="cc_textile_category_chip" href="/shop">
+                        <span class="cc_textile_category_chip_image oe_img_bg" style="background-image: url('/website_sale/static/src/img/categories/drawers.jpg');"/>
+                        <span>Embroidery</span>
+                    </a>
+                    <a class="cc_textile_category_chip" href="/shop">
+                        <span class="cc_textile_category_chip_image oe_img_bg" style="background-image: url('/website_sale/static/src/img/categories/bins.jpg');"/>
+                        <span>Co-ords</span>
+                    </a>
+                    <a class="cc_textile_category_chip" href="/shop">
+                        <span class="cc_textile_category_chip_image oe_img_bg" style="background-image: url('/website_sale/static/src/img/categories/cabinets.jpg');"/>
+                        <span>Sets</span>
+                    </a>
+                    <a class="cc_textile_category_chip" href="/shop">
+                        <span class="cc_textile_category_chip_image oe_img_bg" style="background-image: url('/website_sale/static/src/img/categories/desk_components.jpg');"/>
+                        <span>Bundles</span>
+                    </a>
+                    <a class="cc_textile_category_chip" href="/shop">
+                        <span class="cc_textile_category_chip_image oe_img_bg" style="background-image: url('/website_sale/static/src/img/categories/lamps.jpg');"/>
+                        <span>New Arrivals</span>
+                    </a>
+                    <a class="cc_textile_category_chip" href="/shop">
+                        <span class="cc_textile_category_chip_image oe_img_bg" style="background-image: url('/website_sale/static/src/img/categories/services.jpg');"/>
+                        <span>Ready Stock</span>
+                    </a>
+                    <a class="cc_textile_category_chip" href="/shop">
+                        <span class="cc_textile_category_chip_image oe_img_bg" style="background-image: url('/website_sale/static/src/img/categories/shape_mixed_1.png');"/>
+                        <span>Best Sellers</span>
+                    </a>
+                    <a class="cc_textile_category_chip" href="/shop">
+                        <span class="cc_textile_category_chip_image oe_img_bg" style="background-image: url('/website_sale/static/src/img/categories/shape_mixed_2.png');"/>
+                        <span>Sale</span>
+                    </a>
+                    <a class="cc_textile_category_chip" href="/shop">
+                        <span class="cc_textile_category_chip_image oe_img_bg" style="background-image: url('/website_sale/static/src/img/categories/shape_mixed_3.png');"/>
+                        <span>Festive</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+    </template>
+
+    <template id="s_textile_category_mega_grid" name="Textile Category Mega Grid">
+        <section class="cc_textile_category_mega_grid o_cc o_cc1 pt40 pb40" data-snippet="s_textile_category_mega_grid" data-name="Textile Category Mega Grid">
+            <div class="container">
+                <div class="cc_textile_section_header">
+                    <h2>Explore collections</h2>
+                    <a href="/shop">All collections</a>
+                </div>
+                <div class="cc_textile_mega_grid">
+                    <a class="cc_textile_mega_tile cc_textile_mega_tile_large oe_img_bg" href="/shop" style="background-image: url('/website_sale/static/src/img/categories/furnitures.jpg');">
+                        <span>Kurta Sets</span>
+                    </a>
+                    <a class="cc_textile_mega_tile oe_img_bg" href="/shop" style="background-image: url('/website_sale/static/src/img/categories/desks.jpg');">
+                        <span>Bottom Wear</span>
+                    </a>
+                    <a class="cc_textile_mega_tile oe_img_bg" href="/shop" style="background-image: url('/website_sale/static/src/img/categories/boxes.jpg');">
+                        <span>Dupatta</span>
+                    </a>
+                    <a class="cc_textile_mega_tile oe_img_bg" href="/shop" style="background-image: url('/website_sale/static/src/img/categories/drawers.jpg');">
+                        <span>Embroidery</span>
+                    </a>
+                    <a class="cc_textile_mega_tile oe_img_bg" href="/shop" style="background-image: url('/website_sale/static/src/img/categories/bins.jpg');">
+                        <span>Co-ords</span>
+                    </a>
+                    <a class="cc_textile_mega_tile oe_img_bg" href="/shop" style="background-image: url('/website_sale/static/src/img/categories/cabinets.jpg');">
+                        <span>Sets</span>
+                    </a>
+                    <a class="cc_textile_mega_tile oe_img_bg" href="/shop" style="background-image: url('/website_sale/static/src/img/categories/desk_components.jpg');">
+                        <span>Bundles</span>
+                    </a>
+                    <a class="cc_textile_mega_tile oe_img_bg" href="/shop" style="background-image: url('/website_sale/static/src/img/categories/lamps.jpg');">
+                        <span>New Arrivals</span>
+                    </a>
+                    <a class="cc_textile_mega_tile oe_img_bg" href="/shop" style="background-image: url('/website_sale/static/src/img/categories/services.jpg');">
+                        <span>Ready Stock</span>
+                    </a>
+                    <a class="cc_textile_mega_tile oe_img_bg" href="/shop" style="background-image: url('/website_sale/static/src/img/categories/shape_mixed_1.png');">
+                        <span>Best Sellers</span>
+                    </a>
+                    <a class="cc_textile_mega_tile oe_img_bg" href="/shop" style="background-image: url('/website_sale/static/src/img/categories/shape_mixed_2.png');">
+                        <span>Sale</span>
+                    </a>
+                    <a class="cc_textile_mega_tile oe_img_bg" href="/shop" style="background-image: url('/website_sale/static/src/img/categories/shape_mixed_3.png');">
+                        <span>Festive</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+    </template>
+
+    <template id="s_textile_product_rail" name="Textile Product Rail">
+        <t t-call="website.s_dynamic_snippet_template">
+            <t t-set="snippet_name" t-value="'s_dynamic_snippet_products'"/>
+            <t t-set="snippet_classes" t-value="'cc_textile_product_rail oe_website_sale o_wsale_products_opt_name_color_regular o_wsale_products_opt_thumb_cover o_wsale_products_opt_img_hover_zoom_out_light o_wsale_products_opt_cc1 o_wsale_products_opt_rounded_2 o_wsale_products_opt_layout_catalog o_wsale_products_opt_design_thumbs o_wsale_products_opt_has_description o_wsale_products_opt_name_size_body o_wsale_products_opt_actions_onhover o_wsale_products_opt_wishlist_fixed o_wsale_products_opt_actions_theme o_wsale_products_opt_has_cta'"/>
+            <t t-set="main_page_url" t-value="'/shop'"/>
+            <t t-call="website_sale.s_dynamic_snippet_products_preview_data"/>
+        </t>
+    </template>
+
+    <template id="s_textile_brand_rail" name="Textile Brand Rail">
+        <section class="cc_textile_brand_rail o_cc o_cc1 pt32 pb32" data-snippet="s_textile_brand_rail" data-name="Textile Brand Rail">
+            <div class="container">
+                <div class="cc_textile_section_header">
+                    <h2>Shop by brand</h2>
+                    <a href="/shop">View all</a>
+                </div>
+                <div class="cc_textile_brand_scroll">
+                    <a class="cc_textile_brand_chip" href="/shop"><span>Brand A</span></a>
+                    <a class="cc_textile_brand_chip" href="/shop"><span>Brand B</span></a>
+                    <a class="cc_textile_brand_chip" href="/shop"><span>Brand C</span></a>
+                    <a class="cc_textile_brand_chip" href="/shop"><span>Brand D</span></a>
+                    <a class="cc_textile_brand_chip" href="/shop"><span>Brand E</span></a>
+                    <a class="cc_textile_brand_chip" href="/shop"><span>Brand F</span></a>
+                    <a class="cc_textile_brand_chip" href="/shop"><span>Brand G</span></a>
+                    <a class="cc_textile_brand_chip" href="/shop"><span>Brand H</span></a>
+                </div>
+            </div>
+        </section>
+    </template>
+
+    <template id="s_textile_work_fabric_grid" name="Textile Work/Fabric Grid">
+        <section class="cc_textile_work_fabric_grid o_cc o_cc1 pt32 pb40" data-snippet="s_textile_work_fabric_grid" data-name="Textile Work/Fabric Grid">
+            <div class="container">
+                <div class="cc_textile_section_header">
+                    <h2>Shop by work and fabric</h2>
+                    <a href="/shop">View all</a>
+                </div>
+                <div class="cc_textile_work_grid">
+                    <a href="/shop">Cotton</a>
+                    <a href="/shop">Rayon</a>
+                    <a href="/shop">Silk</a>
+                    <a href="/shop">Printed</a>
+                    <a href="/shop">Embroidery</a>
+                    <a href="/shop">Chikankari</a>
+                    <a href="/shop">Daily Wear</a>
+                    <a href="/shop">Party Wear</a>
+                </div>
+            </div>
+        </section>
+    </template>
+
+    <template id="s_textile_promo_tile_strip" name="Textile Promo Tile Strip">
+        <section class="cc_textile_promo_tile_strip o_cc o_cc1 pt40 pb48" data-snippet="s_textile_promo_tile_strip" data-name="Textile Promo Tile Strip">
+            <div class="container">
+                <div class="cc_textile_promo_grid">
+                    <a class="cc_textile_promo_tile oe_img_bg" href="/shop" style="background-image: url('/website_sale/static/src/img/categories/furnitures.jpg');">
+                        <span class="cc_textile_eyebrow">Complete looks</span>
+                        <strong>Ready Sets</strong>
+                        <span>Explore Sets</span>
+                    </a>
+                    <a class="cc_textile_promo_tile oe_img_bg" href="/shop" style="background-image: url('/website_sale/static/src/img/categories/boxes.jpg');">
+                        <span class="cc_textile_eyebrow">Wholesale picks</span>
+                        <strong>Bundles</strong>
+                        <span>Explore Bundles</span>
+                    </a>
+                    <a class="cc_textile_promo_tile oe_img_bg" href="/shop" style="background-image: url('/website_sale/static/src/img/categories/drawers.jpg');">
+                        <span class="cc_textile_eyebrow">Fast moving</span>
+                        <strong>Ready Stock</strong>
+                        <span>Shop Now</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+    </template>
+</odoo>

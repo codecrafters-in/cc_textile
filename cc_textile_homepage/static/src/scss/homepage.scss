@@ -1,0 +1,316 @@
+.cc_textile_section_header {
+    align-items: end;
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+    margin-bottom: 1.25rem;
+
+    h2 {
+        font-size: clamp(1.25rem, 1.8vw, 1.75rem);
+        font-weight: 700;
+        letter-spacing: 0;
+        margin: 0;
+    }
+
+    a {
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+}
+
+.cc_textile_eyebrow {
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    margin-bottom: .5rem;
+    text-transform: uppercase;
+}
+
+.cc_textile_campaign_slide {
+    background-position: center;
+    background-size: cover;
+    min-height: 430px;
+    position: relative;
+
+    &::before {
+        background: linear-gradient(90deg, rgba(0, 0, 0, .58), rgba(0, 0, 0, .18), rgba(0, 0, 0, .04));
+        content: "";
+        inset: 0;
+        position: absolute;
+    }
+}
+
+.cc_textile_campaign_content {
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    justify-content: center;
+    max-width: 520px;
+    min-height: 430px;
+    position: relative;
+    z-index: 1;
+
+    h1,
+    h2 {
+        font-size: clamp(2rem, 4vw, 4rem);
+        font-weight: 800;
+        letter-spacing: 0;
+        line-height: 1;
+        margin-bottom: 1rem;
+    }
+
+    .lead {
+        font-size: 1.05rem;
+        margin-bottom: 1.5rem;
+        max-width: 440px;
+    }
+
+    .btn {
+        align-self: flex-start;
+        font-weight: 700;
+        padding: .75rem 1.2rem;
+    }
+}
+
+.cc_textile_category_scroll,
+.cc_textile_brand_scroll {
+    display: grid;
+    gap: 1rem;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(118px, 1fr);
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    padding-bottom: .25rem;
+    scroll-snap-type: inline mandatory;
+}
+
+.cc_textile_category_chip,
+.cc_textile_brand_chip {
+    color: inherit;
+    scroll-snap-align: start;
+    text-align: center;
+    text-decoration: none;
+}
+
+.cc_textile_category_chip_image {
+    aspect-ratio: 1;
+    background-position: center;
+    background-size: cover;
+    border-radius: 999px;
+    display: block;
+    margin-bottom: .65rem;
+    width: 100%;
+}
+
+.cc_textile_category_chip span:last-child {
+    display: block;
+    font-size: .92rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.cc_textile_mega_grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.cc_textile_mega_tile {
+    align-items: end;
+    aspect-ratio: 1 / 1.2;
+    background-position: center;
+    background-size: cover;
+    border-radius: .5rem;
+    color: #fff;
+    display: flex;
+    min-height: 190px;
+    overflow: hidden;
+    padding: 1rem;
+    position: relative;
+    text-decoration: none;
+
+    &::before {
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, .62));
+        content: "";
+        inset: 0;
+        position: absolute;
+    }
+
+    span {
+        font-size: 1.15rem;
+        font-weight: 800;
+        line-height: 1.1;
+        position: relative;
+        z-index: 1;
+    }
+}
+
+.cc_textile_mega_tile_large {
+    aspect-ratio: auto;
+    grid-column: span 2;
+    grid-row: span 2;
+}
+
+.cc_textile_product_rail {
+    .s_dynamic_snippet_title {
+        h2 {
+            font-weight: 800;
+            letter-spacing: 0;
+        }
+    }
+}
+
+.cc_textile_brand_scroll {
+    grid-auto-columns: minmax(132px, 1fr);
+}
+
+.cc_textile_brand_chip {
+    align-items: center;
+    aspect-ratio: 2.2 / 1;
+    border: 1px solid rgba(0, 0, 0, .12);
+    border-radius: .5rem;
+    display: flex;
+    font-weight: 800;
+    justify-content: center;
+    padding: 1rem;
+}
+
+.cc_textile_work_grid {
+    display: grid;
+    gap: .75rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    a {
+        align-items: center;
+        border: 1px solid rgba(0, 0, 0, .12);
+        border-radius: .5rem;
+        color: inherit;
+        display: flex;
+        font-weight: 800;
+        justify-content: center;
+        min-height: 72px;
+        padding: 1rem;
+        text-align: center;
+        text-decoration: none;
+    }
+}
+
+.cc_textile_promo_grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cc_textile_promo_tile {
+    background-position: center;
+    background-size: cover;
+    border-radius: .5rem;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    justify-content: end;
+    min-height: 280px;
+    overflow: hidden;
+    padding: 1.25rem;
+    position: relative;
+    text-decoration: none;
+
+    &::before {
+        background: linear-gradient(180deg, rgba(0, 0, 0, .04), rgba(0, 0, 0, .68));
+        content: "";
+        inset: 0;
+        position: absolute;
+    }
+
+    > * {
+        position: relative;
+        z-index: 1;
+    }
+
+    strong {
+        display: block;
+        font-size: 1.6rem;
+        line-height: 1.05;
+        margin-bottom: .35rem;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .cc_textile_section_header {
+        align-items: center;
+        margin-bottom: 1rem;
+    }
+
+    .cc_textile_campaign_slide,
+    .cc_textile_campaign_content {
+        min-height: 420px;
+    }
+
+    .cc_textile_campaign_slide::before {
+        background: linear-gradient(180deg, rgba(0, 0, 0, .08), rgba(0, 0, 0, .72));
+    }
+
+    .cc_textile_campaign_content {
+        justify-content: end;
+        max-width: none;
+        padding-bottom: 3.5rem;
+
+        h1,
+        h2 {
+            font-size: 2.25rem;
+        }
+
+        .lead {
+            font-size: .98rem;
+        }
+    }
+
+    .cc_textile_category_scroll {
+        grid-auto-columns: 86px;
+    }
+
+    .cc_textile_category_chip span:last-child {
+        font-size: .78rem;
+    }
+
+    .cc_textile_mega_grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cc_textile_mega_tile,
+    .cc_textile_mega_tile_large {
+        aspect-ratio: 1 / 1.25;
+        grid-column: span 1;
+        grid-row: span 1;
+        min-height: 150px;
+    }
+
+    .cc_textile_brand_scroll {
+        grid-auto-columns: 118px;
+    }
+
+    .cc_textile_work_grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+        a {
+            min-height: 60px;
+            padding: .85rem;
+        }
+    }
+
+    .cc_textile_promo_grid {
+        grid-auto-flow: column;
+        grid-auto-columns: 82%;
+        grid-template-columns: none;
+        overflow-x: auto;
+        overscroll-behavior-inline: contain;
+        scroll-snap-type: inline mandatory;
+    }
+
+    .cc_textile_promo_tile {
+        min-height: 260px;
+        scroll-snap-align: start;
+    }
+}
