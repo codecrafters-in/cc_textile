@@ -8,10 +8,12 @@
     "depends": [
         "sale_stock",
         "account",
+        "account_reports",
     ],
     "data": [
         "security/small_bill_groups.xml",
         "security/ir.model.access.csv",
+        "data/small_bill_receivable_report.xml",
         "views/small_bill_sequence.xml",
         "views/small_bill_views.xml",
         "views/small_invoice_views.xml",

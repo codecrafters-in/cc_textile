@@ -1,6 +1,7 @@
-from odoo import Command
+from odoo import Command, fields
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import TransactionCase, new_test_user, tagged
+from odoo.tools.safe_eval import safe_eval
 
 
 @tagged("post_install", "-at_install", "cc_textile_small_bills")
@@ -138,8 +139,13 @@ class TestSmallBills(TransactionCase):
     def _set_small_bills_enabled(self, enabled):
         group = self.env.ref("cc_textile_small_bills.group_small_bills_enabled")
         users = self.env.user | self.sales_user | self.manager
-        command = Command.link if enabled else Command.unlink
-        group.write({"user_ids": [command(user.id) for user in users]})
+        command = Command.link(group.id) if enabled else Command.unlink(group.id)
+        users.write({"group_ids": [command]})
+        if not enabled:
+            self.env.cr.execute(
+                "DELETE FROM res_groups_users_rel WHERE gid = %s AND uid = ANY(%s)",
+                (group.id, users.ids),
+            )
         self.env.registry.clear_cache("groups")
         self.env.invalidate_all()
 
@@ -574,6 +580,38 @@ class TestSmallBills(TransactionCase):
         self.assertEqual(self.env["account.payment"].search_count([]), account_payment_count + 1)
         self.assertFalse(invoice.cc_textile_small_invoice_ids.payment_ids)
 
+    def test_small_bill_receivable_report_keeps_paid_invoice_with_unpaid_small_invoice(self):
+        order = self._create_order()
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+
+        self._create_payment_register_wizard(invoice).action_create_payments()
+
+        report = self.env.ref("cc_textile_small_bills.small_bill_receivable_report")
+        options = report.get_options({
+            "date": {
+                "date_from": False,
+                "date_to": fields.Date.to_string(fields.Date.context_today(self.env.user)),
+                "filter": "custom",
+                "mode": "single",
+            },
+        })
+        handler = self.env[report.custom_handler_model_name]
+        rows = handler._get_small_bill_receivable_rows(report, options, "move_id")
+        invoice_rows = [row for row in rows if row["grouping_key"] == invoice.id]
+
+        self.assertEqual(len(invoice_rows), 1)
+        self.assertEqual(invoice_rows[0]["original_due"], 0.0)
+        self.assertEqual(invoice_rows[0]["small_bill_due"], 240.0)
+        self.assertEqual(invoice_rows[0]["total_due"], 240.0)
+
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": invoice.cc_textile_small_invoice_ids.id,
+            "amount": 240.0,
+            "method": "cash",
+        })
+        rows = handler._get_small_bill_receivable_rows(report, options, "move_id")
+        self.assertFalse([row for row in rows if row["grouping_key"] == invoice.id])
+
     def test_small_invoice_can_be_paid_after_real_invoice_is_paid(self):
         order = self._create_order()
         _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
@@ -697,6 +735,16 @@ class TestSmallBills(TransactionCase):
     def test_small_bill_menus_are_not_installed(self):
         self.assertFalse(self.env.ref("cc_textile_small_bills.menu_small_bills", raise_if_not_found=False))
         self.assertFalse(self.env.ref("cc_textile_small_bills.menu_small_invoices", raise_if_not_found=False))
+
+    def test_small_bill_receivable_report_menu_is_group_restricted(self):
+        group = self.env.ref("cc_textile_small_bills.group_small_bills_enabled")
+        menu = self.env.ref("cc_textile_small_bills.menu_small_bill_receivable_report")
+        action = self.env.ref("cc_textile_small_bills.action_small_bill_receivable_report")
+        report = self.env.ref("cc_textile_small_bills.small_bill_receivable_report")
+
+        self.assertEqual(menu.group_ids, group)
+        self.assertEqual(action.tag, "account_report")
+        self.assertEqual(safe_eval(action.context)["report_id"], report.id)
 
     def test_disabled_feature_blocks_small_bill_flow_but_keeps_standard_payment_flow(self):
         order = self._create_order()
