@@ -1,0 +1,1 @@
+from . import test_set_bundle_customer_type_pricing

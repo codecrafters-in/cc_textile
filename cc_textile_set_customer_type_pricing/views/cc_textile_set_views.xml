@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cc_textile_set_view_form_customer_type_prices" model="ir.ui.view">
+        <field name="name">cc.textile.set.form.customer.type.prices</field>
+        <field name="model">cc.textile.set</field>
+        <field name="inherit_id" ref="cc_textile_set_builder.cc_textile_set_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[field[@name='pricelist_rule_ids']]" position="before">
+                <page
+                    string="Customer Type Prices"
+                    name="cc_textile_customer_type_prices"
+                    groups="product.group_product_pricelist"
+                    invisible="not product_tmpl_id"
+                >
+                    <group>
+                        <button
+                            name="action_open_cc_textile_customer_type_prices"
+                            string="Edit Customer Type Prices"
+                            type="object"
+                            class="btn-primary"
+                        />
+                    </group>
+                    <field name="cc_textile_customer_type_price_summary" nolabel="1" readonly="1"/>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>
