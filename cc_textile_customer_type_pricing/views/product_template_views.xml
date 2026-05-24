@@ -12,21 +12,21 @@
                     groups="product.group_product_pricelist"
                     invisible="not sale_ok"
                 >
-                    <group>
+                    <div class="d-flex gap-2 mb-3">
                         <button
                             name="action_open_cc_textile_customer_type_prices"
-                            string="Edit Customer Type Prices"
+                            string="Edit Prices"
                             type="object"
                             class="btn-primary"
                         />
                         <button
                             name="action_open_cc_textile_variant_customer_type_prices"
-                            string="Edit Variant Customer Type Prices"
+                            string="Variant Prices"
                             type="object"
                             class="btn-secondary"
                             invisible="product_variant_count &lt;= 1"
                         />
-                    </group>
+                    </div>
                     <field name="cc_textile_customer_type_price_summary" nolabel="1" readonly="1"/>
                 </page>
             </page>
