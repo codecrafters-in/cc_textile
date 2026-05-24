@@ -27,6 +27,19 @@ class ProductTemplate(models.Model):
             },
         }
 
+    def action_open_cc_textile_variant_customer_type_prices(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Variant Customer Type Prices"),
+            "res_model": "cc.textile.variant.customer.type.price.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {
+                "default_product_tmpl_id": self.id,
+            },
+        }
+
     def _compute_cc_textile_customer_type_price_summary(self):
         for template in self:
             template.cc_textile_customer_type_price_summary = template._cc_textile_customer_type_price_summary_html()

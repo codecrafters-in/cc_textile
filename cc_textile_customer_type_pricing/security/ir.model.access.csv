@@ -1,3 +1,4 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_cc_textile_customer_type_price_wizard_user,cc.textile.customer.type.price.wizard user,model_cc_textile_customer_type_price_wizard,product.group_product_pricelist,1,1,1,1
 access_cc_textile_customer_type_price_wizard_line_user,cc.textile.customer.type.price.wizard.line user,model_cc_textile_customer_type_price_wizard_line,product.group_product_pricelist,1,1,1,1
+access_cc_textile_variant_customer_type_price_wizard_user,cc.textile.variant.customer.type.price.wizard user,model_cc_textile_variant_customer_type_price_wizard,product.group_product_pricelist,1,1,1,1

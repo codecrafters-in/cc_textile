@@ -34,8 +34,27 @@ class TestCustomerTypePricing(TransactionCase):
         action = variant.action_open_cc_textile_customer_type_prices()
         return self.env[action["res_model"]].with_context(action["context"]).create({})
 
+    def _open_variant_matrix_wizard(self, product):
+        action = product.action_open_cc_textile_variant_customer_type_prices()
+        return self.env[action["res_model"]].with_context(action["context"]).create({})
+
     def _wizard_line(self, wizard, customer_type):
         return wizard.line_ids.filtered(lambda line: line.customer_type_id == customer_type)
+
+    def _matrix_cell(self, wizard, product, customer_type):
+        product_row = next(
+            row
+            for row in wizard.matrix_data["rows"]
+            if row["product_id"] == product.id
+        )
+        return product_row["cells"][str(customer_type.id)]
+
+    def _update_matrix_cell(self, wizard, product, customer_type, price_input):
+        matrix_data = wizard.matrix_data
+        for row in matrix_data["rows"]:
+            if row["product_id"] == product.id:
+                row["cells"][str(customer_type.id)]["price_input"] = price_input
+        wizard.matrix_data = matrix_data
 
     def _managed_rule(self, customer_type):
         return self.PricelistItem.search([
@@ -217,3 +236,68 @@ class TestCustomerTypePricing(TransactionCase):
         self.assertFalse(self._managed_variant_rule(variant, self.retailer_type))
         self.assertEqual(self._managed_rule(self.retailer_type).fixed_price, 80.0)
         self.assertEqual(self.retailer_pricelist._get_product_price(variant, 1.0), 80.0)
+
+    def test_variant_matrix_shows_effective_prices_for_all_variants_and_customer_types(self):
+        product = self._create_variant_product()
+        product._cc_textile_apply_customer_type_price(self.retailer_type, 80.0)
+
+        wizard = self._open_variant_matrix_wizard(product)
+
+        customer_type_column_ids = {column["customer_type_id"] for column in wizard.matrix_data["columns"]}
+        self.assertIn(self.retailer_type.id, customer_type_column_ids)
+        self.assertIn(self.wholesaler_type.id, customer_type_column_ids)
+        self.assertEqual(
+            {row["product_id"] for row in wizard.matrix_data["rows"]},
+            set(product.product_variant_ids.ids),
+        )
+        for variant in product.product_variant_ids:
+            cell = self._matrix_cell(wizard, variant, self.retailer_type)
+            self.assertEqual(cell["price_input"], "80.00")
+            self.assertEqual(cell["status_key"], "product_price")
+
+    def test_variant_matrix_updates_only_changed_variant_customer_type_cells(self):
+        product = self._create_variant_product()
+        first_variant, second_variant = product.product_variant_ids[:2]
+        product._cc_textile_apply_customer_type_price(self.retailer_type, 80.0)
+
+        wizard = self._open_variant_matrix_wizard(product)
+        self._update_matrix_cell(wizard, first_variant, self.retailer_type, "75")
+        wizard.action_apply()
+
+        self.assertEqual(self._managed_variant_rule(first_variant, self.retailer_type).fixed_price, 75.0)
+        self.assertFalse(self._managed_variant_rule(second_variant, self.retailer_type))
+        self.assertEqual(self.retailer_pricelist._get_product_price(first_variant, 1.0), 75.0)
+        self.assertEqual(self.retailer_pricelist._get_product_price(second_variant, 1.0), 80.0)
+
+    def test_variant_matrix_reflects_manual_variant_pricelist_changes(self):
+        product = self._create_variant_product()
+        first_variant = product.product_variant_ids[:1]
+        manual_rule = self.PricelistItem.create({
+            "pricelist_id": self.retailer_pricelist.id,
+            "product_tmpl_id": product.id,
+            "product_id": first_variant.id,
+            "applied_on": "0_product_variant",
+            "compute_price": "fixed",
+            "fixed_price": 73.0,
+        })
+
+        wizard = self._open_variant_matrix_wizard(product)
+        self.assertEqual(self._matrix_cell(wizard, first_variant, self.retailer_type)["price_input"], "73.00")
+        self.assertEqual(self._matrix_cell(wizard, first_variant, self.retailer_type)["status_key"], "variant_price")
+
+        manual_rule.fixed_price = 74.0
+        wizard = self._open_variant_matrix_wizard(product)
+        self.assertEqual(self._matrix_cell(wizard, first_variant, self.retailer_type)["price_input"], "74.00")
+
+    def test_variant_matrix_clear_removes_managed_variant_override(self):
+        product = self._create_variant_product()
+        first_variant = product.product_variant_ids[:1]
+        product._cc_textile_apply_customer_type_price(self.retailer_type, 80.0)
+        first_variant._cc_textile_apply_customer_type_price(self.retailer_type, 75.0)
+
+        wizard = self._open_variant_matrix_wizard(product)
+        self._update_matrix_cell(wizard, first_variant, self.retailer_type, "")
+        wizard.action_apply()
+
+        self.assertFalse(self._managed_variant_rule(first_variant, self.retailer_type))
+        self.assertEqual(self.retailer_pricelist._get_product_price(first_variant, 1.0), 80.0)

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="cc_textile_customer_type_pricing.VariantCustomerTypePriceMatrixField">
+        <div class="o_cc_textile_variant_price_matrix">
+            <div t-if="!hasMatrix" class="text-muted py-2">
+                <t t-esc="emptyMessage"/>
+            </div>
+            <div t-else="" class="o_cc_textile_variant_price_matrix_scroll">
+                <table class="table table-sm table-hover table-bordered mb-0">
+                    <thead>
+                        <tr>
+                            <th class="o_cc_textile_variant_price_matrix_sticky">
+                                Product Variant
+                            </th>
+                            <th t-foreach="columns" t-as="column" t-key="column.customer_type_id" class="text-center">
+                                <div class="fw-semibold" t-esc="column.name"/>
+                                <div class="text-muted small" t-esc="column.pricelist_name"/>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="rows" t-as="row" t-key="row.product_id">
+                            <th class="o_cc_textile_variant_price_matrix_sticky">
+                                <div class="fw-semibold" t-esc="row.product_name"/>
+                                <div t-if="row.default_code" class="text-muted small" t-esc="row.default_code"/>
+                            </th>
+                            <td t-foreach="columns" t-as="column" t-key="column.customer_type_id" class="align-top">
+                                <t t-set="currentCell" t-value="cell(row, column)"/>
+                                <input
+                                    class="form-control form-control-sm text-end"
+                                    t-att-class="{'border-primary': isChanged(currentCell)}"
+                                    t-att-value="currentCell.price_input"
+                                    t-att-disabled="props.readonly || currentCell.readonly"
+                                    t-on-input="(ev) => this.onPriceInput(row, column, ev)"
+                                />
+                                <div class="small mt-1" t-att-class="statusClass(currentCell)" t-esc="currentCell.status"/>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </t>
+</templates>

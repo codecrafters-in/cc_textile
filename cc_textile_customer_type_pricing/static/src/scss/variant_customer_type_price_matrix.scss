@@ -1,0 +1,22 @@
+.o_cc_textile_variant_price_matrix {
+    .o_cc_textile_variant_price_matrix_scroll {
+        max-height: 65vh;
+        overflow: auto;
+    }
+
+    .o_cc_textile_variant_price_matrix_sticky {
+        left: 0;
+        min-width: 18rem;
+        position: sticky;
+        z-index: 2;
+        background: var(--o-view-background-color, #fff);
+    }
+
+    thead .o_cc_textile_variant_price_matrix_sticky {
+        z-index: 3;
+    }
+
+    td {
+        min-width: 12rem;
+    }
+}

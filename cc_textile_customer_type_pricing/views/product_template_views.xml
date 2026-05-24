@@ -19,6 +19,13 @@
                             type="object"
                             class="btn-primary"
                         />
+                        <button
+                            name="action_open_cc_textile_variant_customer_type_prices"
+                            string="Edit Variant Customer Type Prices"
+                            type="object"
+                            class="btn-secondary"
+                            invisible="product_variant_count &lt;= 1"
+                        />
                     </group>
                     <field name="cc_textile_customer_type_price_summary" nolabel="1" readonly="1"/>
                 </page>
