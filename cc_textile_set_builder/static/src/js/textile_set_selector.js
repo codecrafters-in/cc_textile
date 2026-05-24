@@ -142,6 +142,13 @@ function updateDisplayedPrice(selector, option) {
     if (!priceElement || selector.__ccTextileSetBasePrice === undefined) {
         return;
     }
+    if (optionIsAvailable(option) && Number.isFinite(Number(option.final_price))) {
+        priceElement.textContent = formatPrice(
+            Number(option.final_price || 0),
+            getPricePrecision(selector)
+        );
+        return;
+    }
     const extraPrice = optionIsAvailable(option) ? Number(option.extra_price || 0) : 0;
     priceElement.textContent = formatPrice(
         selector.__ccTextileSetBasePrice + extraPrice,

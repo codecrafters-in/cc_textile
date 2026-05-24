@@ -11,6 +11,8 @@
         "cc_textile_set_builder",
     ],
     "data": [
+        "security/ir.model.access.csv",
+        "wizard/set_option_customer_type_price_wizard_views.xml",
         "views/cc_textile_bundle_views.xml",
         "views/cc_textile_set_views.xml",
     ],

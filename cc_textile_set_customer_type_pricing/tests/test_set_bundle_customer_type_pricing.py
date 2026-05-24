@@ -30,6 +30,7 @@ class TestSetBundleCustomerTypePricing(TransactionCase):
             "combo_item_ids": [
                 Command.create({
                     "product_id": cls.set_option_product.id,
+                    "extra_price": 15.0,
                 }),
             ],
         })
@@ -44,7 +45,16 @@ class TestSetBundleCustomerTypePricing(TransactionCase):
             "name": "Customer Type Test Set",
             "code": "CT-SET",
             "product_tmpl_id": cls.set_product.id,
+            "combo_id": cls.combo.id,
         })
+        cls.set_product.cc_textile_set_id = cls.textile_set
+        cls.set_option = cls.env["cc.textile.set.option"].create({
+            "name": "Customer Type Test Set Option",
+            "set_id": cls.textile_set.id,
+            "product_tmpl_id": cls.set_option_product.product_tmpl_id.id,
+            "product_id": cls.set_option_product.id,
+        })
+        cls.set_option_product.product_tmpl_id.cc_textile_set_option_id = cls.set_option
 
         cls.bundle_product_template = cls.ProductTemplate.create({
             "name": "Customer Type Test Bundle Product",
@@ -67,6 +77,28 @@ class TestSetBundleCustomerTypePricing(TransactionCase):
 
     def _wizard_line(self, wizard, customer_type):
         return wizard.line_ids.filtered(lambda line: line.customer_type_id == customer_type)
+
+    def _open_option_matrix_wizard(self):
+        action = self.textile_set.action_open_cc_textile_option_customer_type_prices()
+        return self.env[action["res_model"]].with_context(action["context"]).create({})
+
+    def _option_matrix_cell(self, wizard, option, customer_type):
+        row = next(
+            row
+            for row in wizard.matrix_data["rows"]
+            if row["option_id"] == option.id
+        )
+        return row["cells"][str(customer_type.id)]
+
+    def _update_option_matrix_cell(self, wizard, option, customer_type, price_input):
+        matrix = wizard.matrix_data
+        row = next(
+            row
+            for row in matrix["rows"]
+            if row["option_id"] == option.id
+        )
+        row["cells"][str(customer_type.id)]["price_input"] = price_input
+        wizard.matrix_data = matrix
 
     def test_set_uses_generated_combo_product_template_for_customer_type_prices(self):
         summary = self.textile_set.cc_textile_customer_type_price_summary
@@ -110,6 +142,101 @@ class TestSetBundleCustomerTypePricing(TransactionCase):
         self.textile_set.invalidate_recordset(["cc_textile_customer_type_price_summary"])
         self.assertIn("112.00", self.textile_set.cc_textile_customer_type_price_summary)
         self.assertEqual(self._wizard_line(self._open_wizard(self.textile_set), self.retailer_type).price_input, "112.00")
+
+    def test_set_option_matrix_inherits_set_customer_type_price_plus_extra(self):
+        self.set_product._cc_textile_apply_customer_type_price(self.retailer_type, 101.0)
+
+        wizard = self._open_option_matrix_wizard()
+        cell = self._option_matrix_cell(wizard, self.set_option, self.retailer_type)
+
+        self.assertEqual(cell["price_input"], "116.00")
+        self.assertEqual(cell["status_key"], "inherited_set_price")
+        self.assertIn("116.00", self.textile_set.cc_textile_option_customer_type_price_summary)
+
+    def test_set_option_matrix_writes_option_product_pricelist_rule(self):
+        self.set_product._cc_textile_apply_customer_type_price(self.retailer_type, 101.0)
+        wizard = self._open_option_matrix_wizard()
+        self._update_option_matrix_cell(wizard, self.set_option, self.retailer_type, "135")
+
+        wizard.action_apply()
+
+        rule = self.PricelistItem.search([
+            ("cc_textile_customer_type_price_managed", "=", True),
+            ("cc_textile_customer_type_id", "=", self.retailer_type.id),
+            ("pricelist_id", "=", self.retailer_pricelist.id),
+            ("product_tmpl_id", "=", self.set_option_product.product_tmpl_id.id),
+            ("product_id", "=", False),
+            ("applied_on", "=", "1_product"),
+        ])
+        self.assertEqual(rule.fixed_price, 135.0)
+        self.assertEqual(self.retailer_pricelist._get_product_price(self.set_option_product, 1.0), 135.0)
+
+    def test_set_option_matrix_reflects_manual_pricelist_changes(self):
+        manual_rule = self.PricelistItem.create({
+            "pricelist_id": self.wholesaler_pricelist.id,
+            "product_tmpl_id": self.set_option_product.product_tmpl_id.id,
+            "applied_on": "1_product",
+            "compute_price": "fixed",
+            "fixed_price": 141.0,
+        })
+
+        self.assertEqual(
+            self._option_matrix_cell(self._open_option_matrix_wizard(), self.set_option, self.wholesaler_type)["price_input"],
+            "141.00",
+        )
+
+        manual_rule.fixed_price = 142.0
+        self.assertEqual(
+            self._option_matrix_cell(self._open_option_matrix_wizard(), self.set_option, self.wholesaler_type)["price_input"],
+            "142.00",
+        )
+
+    def test_set_option_matrix_clear_removes_managed_override(self):
+        self.set_product._cc_textile_apply_customer_type_price(self.retailer_type, 101.0)
+        self.set_option_product.product_tmpl_id._cc_textile_apply_customer_type_price(self.retailer_type, 135.0)
+        wizard = self._open_option_matrix_wizard()
+        self._update_option_matrix_cell(wizard, self.set_option, self.retailer_type, "")
+
+        wizard.action_apply()
+
+        rule = self.PricelistItem.search([
+            ("cc_textile_customer_type_price_managed", "=", True),
+            ("cc_textile_customer_type_id", "=", self.retailer_type.id),
+            ("pricelist_id", "=", self.retailer_pricelist.id),
+            ("product_tmpl_id", "=", self.set_option_product.product_tmpl_id.id),
+            ("applied_on", "=", "1_product"),
+        ])
+        self.assertFalse(rule)
+        self.assertEqual(
+            self._option_matrix_cell(self._open_option_matrix_wizard(), self.set_option, self.retailer_type)["price_input"],
+            "116.00",
+        )
+
+    def test_textile_set_combo_item_order_line_uses_option_price_override(self):
+        partner = self.env["res.partner"].create({"name": "Set Price Partner"})
+        order = self.env["sale.order"].create({
+            "partner_id": partner.id,
+            "pricelist_id": self.retailer_pricelist.id,
+        })
+        self.set_product._cc_textile_apply_customer_type_price(self.retailer_type, 101.0)
+        parent_line = self.env["sale.order.line"].create({
+            "order_id": order.id,
+            "product_id": self.set_product.product_variant_id.id,
+            "product_uom_qty": 1.0,
+        })
+        child_line = self.env["sale.order.line"].create({
+            "order_id": order.id,
+            "product_id": self.set_option_product.id,
+            "product_uom_qty": 1.0,
+            "linked_line_id": parent_line.id,
+            "combo_item_id": self.combo.combo_item_ids.id,
+        })
+        self.assertEqual(child_line.price_unit, 116.0)
+
+        self.set_option_product.product_tmpl_id._cc_textile_apply_customer_type_price(self.retailer_type, 135.0)
+        child_line._compute_pricelist_item_id()
+        child_line.with_context(force_price_recomputation=True)._compute_price_unit()
+        self.assertEqual(child_line.price_unit, 135.0)
 
     def test_bundle_uses_generated_variant_for_customer_type_prices(self):
         self.bundle_product_template._cc_textile_apply_customer_type_price(self.retailer_type, 130.0)

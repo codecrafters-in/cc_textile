@@ -40,6 +40,14 @@ export class VariantCustomerTypePriceMatrixField extends Component {
         return this.state.matrix.empty_message || _t("No variant customer type prices to show.");
     }
 
+    get rowHeaderLabel() {
+        return this.state.matrix.row_header_label || _t("Product Variant");
+    }
+
+    rowKey(row) {
+        return row.option_id || row.product_id;
+    }
+
     _clone(value) {
         return JSON.parse(JSON.stringify(value || {}));
     }

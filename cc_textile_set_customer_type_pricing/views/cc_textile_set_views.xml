@@ -12,15 +12,23 @@
                     groups="product.group_product_pricelist"
                     invisible="not product_tmpl_id"
                 >
-                    <group>
+                    <div class="d-flex gap-2 mb-3">
                         <button
                             name="action_open_cc_textile_customer_type_prices"
-                            string="Edit Customer Type Prices"
+                            string="Edit Prices"
                             type="object"
                             class="btn-primary"
                         />
-                    </group>
+                        <button
+                            name="action_open_cc_textile_option_customer_type_prices"
+                            string="Option Prices"
+                            type="object"
+                            class="btn-secondary"
+                            invisible="not option_ids"
+                        />
+                    </div>
                     <field name="cc_textile_customer_type_price_summary" nolabel="1" readonly="1"/>
+                    <field name="cc_textile_option_customer_type_price_summary" nolabel="1" readonly="1"/>
                 </page>
             </xpath>
         </field>

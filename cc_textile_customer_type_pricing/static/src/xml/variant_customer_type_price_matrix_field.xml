@@ -10,7 +10,7 @@
                     <thead>
                         <tr>
                             <th class="o_cc_textile_variant_price_matrix_sticky">
-                                Product Variant
+                                <t t-esc="rowHeaderLabel"/>
                             </th>
                             <th t-foreach="columns" t-as="column" t-key="column.customer_type_id" class="text-center">
                                 <div class="fw-semibold" t-esc="column.name"/>
@@ -19,7 +19,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr t-foreach="rows" t-as="row" t-key="row.product_id">
+                        <tr t-foreach="rows" t-as="row" t-key="rowKey(row)">
                             <th class="o_cc_textile_variant_price_matrix_sticky">
                                 <div class="fw-semibold" t-esc="row.product_name"/>
                                 <div t-if="row.default_code" class="text-muted small" t-esc="row.default_code"/>

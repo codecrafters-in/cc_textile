@@ -1,0 +1,2 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_cc_textile_set_option_customer_type_price_wizard_user,cc.textile.set.option.customer.type.price.wizard user,model_cc_textile_set_option_customer_type_price_wizard,product.group_product_pricelist,1,1,1,1
