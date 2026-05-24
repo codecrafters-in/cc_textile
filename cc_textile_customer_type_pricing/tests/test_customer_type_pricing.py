@@ -54,12 +54,36 @@ class TestCustomerTypePricing(TransactionCase):
             ("applied_on", "=", "0_product_variant"),
         ])
 
+    def _create_variant_product(self):
+        attribute = self.env["product.attribute"].create({
+            "name": "Matrix Size",
+            "value_ids": [
+                Command.create({"name": "S"}),
+                Command.create({"name": "M"}),
+            ],
+        })
+        return self.ProductTemplate.create({
+            "name": "Customer Type Variant Product",
+            "sale_ok": True,
+            "type": "consu",
+            "list_price": 100.0,
+            "attribute_line_ids": [
+                Command.create({
+                    "attribute_id": attribute.id,
+                    "value_ids": [
+                        Command.set(attribute.value_ids.ids),
+                    ],
+                }),
+            ],
+        })
+
     def test_product_summary_shows_all_customer_types_without_prices(self):
         summary = self.product.cc_textile_customer_type_price_summary
 
         self.assertIn("Retailer", summary)
         self.assertIn("Wholesaler", summary)
-        self.assertIn("Not Set", summary)
+        self.assertIn("Base Price", summary)
+        self.assertIn("100.00", summary)
 
     def test_wizard_updates_managed_pricelist_rules_and_summary(self):
         wizard = self._open_wizard()
@@ -81,47 +105,59 @@ class TestCustomerTypePricing(TransactionCase):
         summary = self.product.cc_textile_customer_type_price_summary
         self.assertIn("Retailer", summary)
         self.assertIn("80.50", summary)
-        self.assertIn("Set", summary)
+        self.assertIn("Product Price", summary)
 
-    def test_clearing_price_removes_only_managed_rule(self):
+    def test_clearing_effective_managed_price_removes_only_managed_rule(self):
         self.product._cc_textile_apply_customer_type_price(self.retailer_type, 80.50)
-        manual_rule = self.PricelistItem.create({
-            "pricelist_id": self.retailer_pricelist.id,
-            "product_tmpl_id": self.product.id,
-            "applied_on": "1_product",
-            "compute_price": "fixed",
-            "fixed_price": 60.0,
-        })
 
         wizard = self._open_wizard()
         self._wizard_line(wizard, self.retailer_type).price_input = ""
         wizard.action_apply()
 
         self.assertFalse(self._managed_rule(self.retailer_type))
-        self.assertTrue(manual_rule.exists())
+
+    def test_manual_pricelist_change_is_reflected_in_table_and_wizard(self):
+        manual_rule = self.PricelistItem.create({
+            "pricelist_id": self.retailer_pricelist.id,
+            "product_tmpl_id": self.product.id,
+            "applied_on": "1_product",
+            "compute_price": "fixed",
+            "fixed_price": 77.0,
+        })
+
+        summary = self.product.cc_textile_customer_type_price_summary
+        wizard = self._open_wizard()
+
+        self.assertIn("77.00", summary)
+        self.assertEqual(self._wizard_line(wizard, self.retailer_type).price_input, "77.00")
+
+        manual_rule.fixed_price = 79.0
+        self.product.invalidate_recordset(["cc_textile_customer_type_price_summary"])
+        summary = self.product.cc_textile_customer_type_price_summary
+        wizard = self._open_wizard()
+
+        self.assertIn("79.00", summary)
+        self.assertEqual(self._wizard_line(wizard, self.retailer_type).price_input, "79.00")
+
+    def test_wizard_updates_exact_manual_pricelist_rule(self):
+        manual_rule = self.PricelistItem.create({
+            "pricelist_id": self.retailer_pricelist.id,
+            "product_tmpl_id": self.product.id,
+            "applied_on": "1_product",
+            "compute_price": "fixed",
+            "fixed_price": 77.0,
+        })
+
+        wizard = self._open_wizard()
+        self._wizard_line(wizard, self.retailer_type).price_input = "72"
+        wizard.action_apply()
+
+        self.assertEqual(manual_rule.fixed_price, 72.0)
+        self.assertTrue(manual_rule.cc_textile_customer_type_price_managed)
+        self.assertEqual(manual_rule.cc_textile_customer_type_id, self.retailer_type)
 
     def test_product_level_price_applies_to_variants(self):
-        attribute = self.env["product.attribute"].create({
-            "name": "Matrix Size",
-            "value_ids": [
-                Command.create({"name": "S"}),
-                Command.create({"name": "M"}),
-            ],
-        })
-        product = self.ProductTemplate.create({
-            "name": "Customer Type Variant Product",
-            "sale_ok": True,
-            "type": "consu",
-            "list_price": 100.0,
-            "attribute_line_ids": [
-                Command.create({
-                    "attribute_id": attribute.id,
-                    "value_ids": [
-                        Command.set(attribute.value_ids.ids),
-                    ],
-                }),
-            ],
-        })
+        product = self._create_variant_product()
         product._cc_textile_apply_customer_type_price(self.retailer_type, 88.0)
 
         for variant in product.product_variant_ids:
@@ -133,8 +169,8 @@ class TestCustomerTypePricing(TransactionCase):
 
         wizard = self._open_variant_wizard(variant)
         retailer_line = self._wizard_line(wizard, self.retailer_type)
-        self.assertFalse(retailer_line.price_input)
-        self.assertIn("Inherited", retailer_line.status)
+        self.assertEqual(retailer_line.price_input, "80.00")
+        self.assertIn("Product Price", retailer_line.status)
         self.assertIn("80.00", variant.cc_textile_customer_type_price_summary)
 
         retailer_line.price_input = "75"
@@ -145,6 +181,29 @@ class TestCustomerTypePricing(TransactionCase):
         self.assertEqual(variant_rule.fixed_price, 75.0)
         self.assertEqual(template_rule.fixed_price, 80.0)
         self.assertEqual(self.retailer_pricelist._get_product_price(variant, 1.0), 75.0)
+
+    def test_unchanged_inherited_variant_price_does_not_create_override(self):
+        variant = self.product.product_variant_id
+        self.product._cc_textile_apply_customer_type_price(self.retailer_type, 80.0)
+
+        wizard = self._open_variant_wizard(variant)
+        wizard.action_apply()
+
+        self.assertFalse(self._managed_variant_rule(variant, self.retailer_type))
+        self.assertEqual(self.retailer_pricelist._get_product_price(variant, 1.0), 80.0)
+
+    def test_template_change_does_not_affect_variant_override(self):
+        product = self._create_variant_product()
+        first_variant, second_variant = product.product_variant_ids[:2]
+        product._cc_textile_apply_customer_type_price(self.retailer_type, 80.0)
+
+        wizard = self._open_variant_wizard(first_variant)
+        self._wizard_line(wizard, self.retailer_type).price_input = "75"
+        wizard.action_apply()
+        product._cc_textile_apply_customer_type_price(self.retailer_type, 90.0)
+
+        self.assertEqual(self.retailer_pricelist._get_product_price(first_variant, 1.0), 75.0)
+        self.assertEqual(self.retailer_pricelist._get_product_price(second_variant, 1.0), 90.0)
 
     def test_variant_clear_keeps_template_price(self):
         variant = self.product.product_variant_id

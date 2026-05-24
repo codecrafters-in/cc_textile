@@ -1,7 +1,7 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 from odoo.fields import Command
-from odoo.tools import float_repr
+from odoo.tools import float_compare, float_repr
 
 
 class CCTextileCustomerTypePriceWizard(models.TransientModel):
@@ -48,13 +48,31 @@ class CCTextileCustomerTypePriceWizard(models.TransientModel):
 
     def action_apply(self):
         self.ensure_one()
+        price_target = self.product_id or self.product_tmpl_id
         for line in self.line_ids:
             price = line._cc_textile_parse_price()
-            if price is not None and not line.pricelist_id:
+            if price is None:
+                if (
+                    line.applied_rule_id.cc_textile_customer_type_price_managed
+                    and price_target._cc_textile_is_exact_customer_type_price_rule(line.applied_rule_id)
+                ):
+                    price_target._cc_textile_apply_customer_type_price(
+                        line.customer_type_id,
+                        None,
+                        applied_rule=line.applied_rule_id,
+                    )
+                continue
+            if not line.pricelist_id:
                 raise UserError(
                     _("Set a pricelist on customer type '%s' before entering a price.", line.customer_type_id.display_name)
                 )
-            (self.product_id or self.product_tmpl_id)._cc_textile_apply_customer_type_price(line.customer_type_id, price)
+            if line._cc_textile_is_price_unchanged(price):
+                continue
+            price_target._cc_textile_apply_customer_type_price(
+                line.customer_type_id,
+                price,
+                applied_rule=line.applied_rule_id,
+            )
         return {"type": "ir.actions.client", "tag": "soft_reload"}
 
     def _prepare_customer_type_price_lines(self, product):
@@ -68,21 +86,27 @@ class CCTextileCustomerTypePriceWizard(models.TransientModel):
         line_values = []
         for customer_type in customer_types:
             row = rows_by_customer_type.get(customer_type.id, {})
-            rule = row.get("editable_rule")
+            rule = row.get("rule")
+            price = row.get("price_value")
+            has_price = price is not False and price is not None
             pricelist = customer_type.pricelist_id
             line_values.append({
                 "sequence": customer_type.sequence,
                 "customer_type_id": customer_type.id,
                 "pricelist_id": pricelist.id,
                 "currency_id": pricelist.currency_id.id,
-                "price_input": self._format_price_input(rule) if rule else False,
+                "price_input": self._format_price_input(price, pricelist.currency_id) if pricelist and has_price else False,
+                "has_initial_price": has_price,
+                "initial_price": price if has_price else 0.0,
+                "applied_rule_id": rule.id,
+                "price_source": row.get("status_key") or "base_price",
                 "status": row.get("status") or _("Not Set"),
             })
         return line_values
 
-    def _format_price_input(self, rule):
-        precision = rule.currency_id.decimal_places if rule.currency_id else 2
-        return float_repr(rule.fixed_price, precision_digits=precision)
+    def _format_price_input(self, price, currency):
+        precision = currency.decimal_places if currency else 2
+        return float_repr(price, precision_digits=precision)
 
 
 class CCTextileCustomerTypePriceWizardLine(models.TransientModel):
@@ -111,6 +135,22 @@ class CCTextileCustomerTypePriceWizardLine(models.TransientModel):
         "res.currency",
         readonly=True,
     )
+    applied_rule_id = fields.Many2one(
+        "product.pricelist.item",
+        readonly=True,
+    )
+    has_initial_price = fields.Boolean(readonly=True)
+    initial_price = fields.Float(readonly=True)
+    price_source = fields.Selection(
+        selection=[
+            ("variant_price", "Variant Price"),
+            ("product_price", "Product Price"),
+            ("pricelist_rule", "Pricelist Rule"),
+            ("base_price", "Base Price"),
+            ("missing_pricelist", "Missing Pricelist"),
+        ],
+        readonly=True,
+    )
     price_input = fields.Char(
         string="Price",
         help="Leave empty to remove the customer-type price for this product.",
@@ -132,3 +172,10 @@ class CCTextileCustomerTypePriceWizardLine(models.TransientModel):
         if price < 0:
             raise UserError(_("Price cannot be negative for customer type '%s'.", self.customer_type_id.display_name))
         return price
+
+    def _cc_textile_is_price_unchanged(self, price):
+        self.ensure_one()
+        if not self.has_initial_price:
+            return False
+        precision_digits = self.currency_id.decimal_places if self.currency_id else 2
+        return float_compare(price, self.initial_price, precision_digits=precision_digits) == 0

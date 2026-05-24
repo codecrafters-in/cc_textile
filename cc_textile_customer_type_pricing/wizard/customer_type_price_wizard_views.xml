@@ -16,6 +16,10 @@
                             <field name="customer_type_id" force_save="1"/>
                             <field name="pricelist_id" force_save="1"/>
                             <field name="currency_id" column_invisible="True" force_save="1"/>
+                            <field name="applied_rule_id" column_invisible="True" force_save="1"/>
+                            <field name="has_initial_price" column_invisible="True" force_save="1"/>
+                            <field name="initial_price" column_invisible="True" force_save="1"/>
+                            <field name="price_source" column_invisible="True" force_save="1"/>
                             <field name="price_input" readonly="not pricelist_id"/>
                             <field name="status" force_save="1"/>
                         </list>

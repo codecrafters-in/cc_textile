@@ -43,7 +43,11 @@ class ProductProduct(models.Model):
         body = Markup("")
         for row in rows:
             price = row["price_display"] or Markup("<span class='text-muted'>%s</span>") % escape("--")
-            status_class = "text-success" if row["status_key"] in ("variant_set", "inherited") else "text-muted"
+            status_class = "text-success" if row["status_key"] in (
+                "variant_price",
+                "product_price",
+                "pricelist_rule",
+            ) else "text-muted"
             if row["status_key"] == "missing_pricelist":
                 status_class = "text-danger"
             body += Markup(
@@ -90,59 +94,69 @@ class ProductProduct(models.Model):
     def _cc_textile_customer_type_price_rows(self):
         self.ensure_one()
         customer_types = self.env["cc.textile.customer.type"].search([("active", "=", True)])
-        variant_rules = self.env["product.pricelist.item"].search(
-            self._cc_textile_managed_customer_type_price_domain(customer_types)
-        )
-        template_rules = self.env["product.pricelist.item"].search(
-            self.product_tmpl_id._cc_textile_managed_customer_type_price_domain(customer_types)
-        )
-
-        variant_rules_by_key = {}
-        for rule in variant_rules.sorted(lambda item: item.id, reverse=True):
-            variant_rules_by_key.setdefault((rule.cc_textile_customer_type_id.id, rule.pricelist_id.id), rule)
-
-        template_rules_by_key = {}
-        for rule in template_rules.sorted(lambda item: item.id, reverse=True):
-            template_rules_by_key.setdefault((rule.cc_textile_customer_type_id.id, rule.pricelist_id.id), rule)
+        prices_by_pricelist = self._cc_textile_effective_customer_type_prices(customer_types.pricelist_id)
 
         rows = []
         for customer_type in customer_types:
             pricelist = customer_type.pricelist_id
-            variant_rule = variant_rules_by_key.get((customer_type.id, pricelist.id)) if pricelist else False
-            template_rule = template_rules_by_key.get((customer_type.id, pricelist.id)) if pricelist else False
-            effective_rule = variant_rule or template_rule
-
             if not pricelist:
                 status_key = "missing_pricelist"
                 status = _("Missing Pricelist")
+                rule = self.env["product.pricelist.item"]
+                price = False
                 price_display = False
-            elif variant_rule:
-                status_key = "variant_set"
-                status = _("Variant Set")
-                price_display = format_amount(self.env, variant_rule.fixed_price, pricelist.currency_id)
-            elif template_rule:
-                status_key = "inherited"
-                status = _("Inherited")
-                price_display = format_amount(self.env, template_rule.fixed_price, pricelist.currency_id)
             else:
-                status_key = "not_set"
-                status = _("Not Set")
-                price_display = False
+                price, rule = prices_by_pricelist.get(pricelist.id, (False, self.env["product.pricelist.item"]))
+                status_key, status = self._cc_textile_customer_type_price_status(rule)
+                price_display = format_amount(self.env, price, pricelist.currency_id)
 
             rows.append({
                 "customer_type": customer_type,
                 "customer_type_name": customer_type.display_name,
                 "pricelist": pricelist,
                 "pricelist_name": pricelist.display_name if pricelist else False,
-                "rule": effective_rule,
-                "editable_rule": variant_rule,
-                "variant_rule": variant_rule,
-                "template_rule": template_rule,
+                "rule": rule,
+                "editable_rule": rule if self._cc_textile_is_exact_customer_type_price_rule(rule) else False,
+                "price_value": price,
                 "price_display": price_display,
                 "status": status,
                 "status_key": status_key,
             })
         return rows
+
+    def _cc_textile_effective_customer_type_prices(self, pricelists):
+        self.ensure_one()
+        if not pricelists:
+            return {}
+
+        price_data = pricelists._compute_price_rule_multi(self, 1.0).get(self.id, {})
+        rule_ids = [
+            rule_id
+            for price, rule_id in price_data.values()
+            if rule_id
+        ]
+        rules_by_id = {
+            rule.id: rule
+            for rule in self.env["product.pricelist.item"].browse(rule_ids)
+        }
+        return {
+            pricelist.id: (
+                price_data[pricelist.id][0],
+                rules_by_id.get(price_data[pricelist.id][1], self.env["product.pricelist.item"]),
+            )
+            for pricelist in pricelists
+            if pricelist.id in price_data
+        }
+
+    def _cc_textile_customer_type_price_status(self, rule):
+        self.ensure_one()
+        if not rule:
+            return "base_price", _("Base Price")
+        if rule.applied_on == "0_product_variant":
+            return "variant_price", _("Variant Price")
+        if rule.applied_on == "1_product":
+            return "product_price", _("Product Price")
+        return "pricelist_rule", _("Pricelist Rule")
 
     def _cc_textile_managed_customer_type_price_domain(self, customer_types=False):
         self.ensure_one()
@@ -156,23 +170,47 @@ class ProductProduct(models.Model):
             domain.append(("cc_textile_customer_type_id", "in", customer_types.ids))
         return domain
 
-    def _cc_textile_apply_customer_type_price(self, customer_type, price):
+    def _cc_textile_exact_customer_type_price_domain(self, pricelist):
+        self.ensure_one()
+        return [
+            ("pricelist_id", "=", pricelist.id),
+            ("product_tmpl_id", "=", self.product_tmpl_id.id),
+            ("product_id", "=", self.id),
+            ("applied_on", "=", "0_product_variant"),
+        ]
+
+    def _cc_textile_is_exact_customer_type_price_rule(self, rule):
+        self.ensure_one()
+        return bool(
+            rule
+            and rule.applied_on == "0_product_variant"
+            and rule.product_id == self
+        )
+
+    def _cc_textile_apply_customer_type_price(self, customer_type, price, applied_rule=False):
         self.ensure_one()
         ProductPricelistItem = self.env["product.pricelist.item"]
-        managed_rules = ProductPricelistItem.search(
-            self._cc_textile_managed_customer_type_price_domain(customer_type)
-        )
+        pricelist = customer_type.pricelist_id
+        if price is not None and not pricelist:
+            raise UserError(_("Customer type '%s' has no pricelist.", customer_type.display_name))
+        if not pricelist:
+            return ProductPricelistItem
+
+        exact_domain = self._cc_textile_exact_customer_type_price_domain(pricelist)
+        exact_rules = ProductPricelistItem.search(exact_domain)
+        managed_rules = exact_rules.filtered("cc_textile_customer_type_price_managed")
 
         if price is None:
             managed_rules.unlink()
             return ProductPricelistItem
 
-        pricelist = customer_type.pricelist_id
-        if not pricelist:
-            raise UserError(_("Customer type '%s' has no pricelist.", customer_type.display_name))
+        rule = ProductPricelistItem
+        if self._cc_textile_is_exact_customer_type_price_rule(applied_rule):
+            rule = applied_rule
+        elif exact_rules:
+            rule = exact_rules[:1]
 
-        current_rules = managed_rules.filtered(lambda rule: rule.pricelist_id == pricelist)
-        stale_rules = managed_rules - current_rules
+        stale_rules = managed_rules - rule
         stale_rules.unlink()
 
         values = {
@@ -187,8 +225,8 @@ class ProductProduct(models.Model):
             "fixed_price": price,
             "min_quantity": 0,
         }
-        rule = current_rules[:1]
-        duplicate_rules = current_rules - rule
+        duplicate_rules = exact_rules - rule
+        duplicate_rules = duplicate_rules.filtered("cc_textile_customer_type_price_managed")
         duplicate_rules.unlink()
         if rule:
             rule.write(values)
