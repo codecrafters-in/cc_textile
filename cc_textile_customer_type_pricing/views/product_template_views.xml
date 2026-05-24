@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="product_template_form_view_customer_type_prices" model="ir.ui.view">
+        <field name="name">product.template.form.customer.type.prices</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <page name="sales_price" position="after">
+                <page
+                    string="Customer Type Prices"
+                    name="cc_textile_customer_type_prices"
+                    groups="product.group_product_pricelist"
+                    invisible="not sale_ok"
+                >
+                    <group>
+                        <button
+                            name="action_open_cc_textile_customer_type_prices"
+                            string="Edit Customer Type Prices"
+                            type="object"
+                            class="btn-primary"
+                        />
+                    </group>
+                    <field name="cc_textile_customer_type_price_summary" nolabel="1" readonly="1"/>
+                </page>
+            </page>
+        </field>
+    </record>
+</odoo>
