@@ -17,6 +17,7 @@
         'data/product_category_data.xml',
         'views/cc_textile_set_views.xml',
         'views/cc_textile_bundle_views.xml',
+        'views/sale_order_views.xml',
         'views/stock_picking_views.xml',
         'wizard/cc_textile_set_build_wizard_views.xml',
         'wizard/cc_textile_bundle_build_wizard_views.xml',
@@ -28,6 +29,7 @@
     'assets': {
         'web.assets_backend': [
             'cc_textile_set_builder/static/src/js/delivery_summary_field.js',
+            'cc_textile_set_builder/static/src/js/sale_order_combo_price.js',
             'cc_textile_set_builder/static/src/xml/delivery_summary_field.xml',
             'cc_textile_set_builder/static/src/scss/delivery_summary.scss',
         ],

@@ -147,6 +147,49 @@ class TestTextileSetSaleOrder(WebsiteSaleStockCommon, TransactionCase):
         picking.action_assign()
         return picking
 
+    def _create_textile_set_sale_order(self, quantity=2):
+        textile_set = self.env['cc.textile.set'].create({
+            'name': 'Manual Price Design',
+            'code': 'TEST-SET-MANUAL-PRICE',
+        })
+        option_product = self._create_product(
+            name='Manual Price Set Option',
+            invoice_policy='order',
+            list_price=40.0,
+        )
+        combo = self.env['product.combo'].create({
+            'name': 'Manual Price Set Options',
+            'combo_item_ids': [Command.create({'product_id': option_product.id})],
+        })
+        combo_product = self._create_product(
+            name='Manual Price Design Set',
+            type='combo',
+            list_price=40.0,
+            combo_ids=[Command.link(combo.id)],
+            cc_textile_set_id=textile_set.id,
+        )
+        textile_set.write({
+            'product_tmpl_id': combo_product.product_tmpl_id.id,
+            'combo_id': combo.id,
+        })
+        order = self.env['sale.order'].create({
+            'partner_id': self.partner.id,
+            'website_id': self.website.id,
+        })
+        combo_line = self.env['sale.order.line'].create({
+            'order_id': order.id,
+            'product_id': combo_product.id,
+            'product_uom_qty': quantity,
+        })
+        option_line = self.env['sale.order.line'].create({
+            'order_id': order.id,
+            'product_id': option_product.id,
+            'product_uom_qty': quantity,
+            'linked_line_id': combo_line.id,
+            'combo_item_id': combo.combo_item_ids.id,
+        })
+        return order, combo_line, option_line
+
     def test_textile_set_cart_update_returns_max_saleable_warning(self):
         option_product = self._create_product(
             name='Set Option Product',
@@ -232,3 +275,29 @@ class TestTextileSetSaleOrder(WebsiteSaleStockCommon, TransactionCase):
 
         self.assertFalse(picking.cc_textile_has_delivery_summary)
         self.assertFalse(picking.cc_textile_delivery_summary_data)
+
+    def test_combo_child_manual_price_is_preserved_on_quantity_change(self):
+        order, combo_line, option_line = self._create_textile_set_sale_order()
+
+        option_line.price_unit = 65.0
+        combo_line.product_uom_qty = 3
+        option_line.product_uom_qty = 3
+
+        self.assertTrue(option_line.cc_textile_editable_combo_item_price)
+        self.assertEqual(option_line.price_unit, 65.0)
+        self.assertEqual(order.amount_untaxed, 195.0)
+
+    def test_combo_child_manual_price_is_used_on_invoice(self):
+        order, _combo_line, option_line = self._create_textile_set_sale_order()
+
+        option_line.price_unit = 65.0
+        order.action_confirm()
+        invoice = order._create_invoices(final=True)
+        invoice_line = invoice.invoice_line_ids.filtered(
+            lambda line: line.product_id == option_line.product_id
+        )
+
+        self.assertEqual(len(invoice_line), 1)
+        self.assertEqual(invoice_line.price_unit, 65.0)
+        self.assertEqual(invoice_line.quantity, 2)
+        self.assertEqual(invoice.amount_untaxed, 130.0)

@@ -1,4 +1,4 @@
-from odoo import models
+from odoo import api, fields, models
 
 
 class SaleOrder(models.Model):
@@ -35,3 +35,30 @@ class SaleOrder(models.Model):
             values['warning'] = warning
 
         return values
+
+
+class SaleOrderLine(models.Model):
+    _inherit = 'sale.order.line'
+
+    cc_textile_editable_combo_item_price = fields.Boolean(
+        compute='_compute_cc_textile_editable_combo_item_price',
+    )
+
+    @api.depends(
+        'combo_item_id',
+        'linked_line_id.product_template_id.cc_textile_set_id',
+        'linked_virtual_id',
+        'order_id.order_line.product_template_id.cc_textile_set_id',
+        'order_id.order_line.virtual_id',
+    )
+    def _compute_cc_textile_editable_combo_item_price(self):
+        for line in self:
+            linked_line = line.linked_line_id
+            if not linked_line and line.linked_virtual_id:
+                linked_line = line.order_id.order_line.filtered(
+                    lambda order_line: order_line.virtual_id == line.linked_virtual_id
+                )[:1]
+            line.cc_textile_editable_combo_item_price = bool(
+                line.combo_item_id
+                and linked_line.product_template_id.cc_textile_set_id
+            )
