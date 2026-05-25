@@ -9,6 +9,7 @@
                 <field name="name"/>
                 <field name="product_tmpl_id"/>
                 <field name="combo_id"/>
+                <field name="barcode" optional="show"/>
                 <field name="option_count"/>
                 <field name="list_price" optional="show"/>
                 <field name="is_published" optional="show"/>
@@ -49,6 +50,8 @@
             <form>
                 <header>
                     <button name="action_open_combo_product" string="Open Combo Product" type="object" class="btn-primary" invisible="not product_tmpl_id"/>
+                    <button name="action_open_barcode_wizard" string="Barcodes &amp; Labels" type="object" class="btn-secondary" invisible="not product_tmpl_id"/>
+                    <button name="action_print_barcode_labels" string="Print Labels" type="object" class="btn-secondary" invisible="not product_tmpl_id"/>
                     <button name="action_open_product_media_upload_wizard" string="Set Product Images" type="object" class="btn-secondary" invisible="not product_tmpl_id"/>
                     <button name="action_open_media_upload_wizard" string="Add Option Media" type="object" class="btn-secondary" invisible="not option_ids"/>
                 </header>
@@ -76,6 +79,7 @@
                             <field name="code" readonly="1"/>
                             <field name="product_tmpl_id" readonly="1"/>
                             <field name="combo_id" readonly="1"/>
+                            <field name="barcode"/>
                             <field name="currency_id" invisible="1"/>
                             <field name="list_price" widget="monetary" options="{'currency_field': 'currency_id'}" invisible="not product_tmpl_id"/>
                             <field name="categ_id" invisible="not product_tmpl_id"/>
@@ -96,6 +100,7 @@
                                     <field name="kanban_image_128"/>
                                     <field name="media_count"/>
                                     <field name="product_tmpl_id"/>
+                                    <field name="barcode"/>
                                     <field name="website_url"/>
                                     <field name="qty_available"/>
                                     <field name="sellable_qty"/>
@@ -106,6 +111,9 @@
                                                 <div class="flex-grow-1 min-w-0">
                                                     <field name="name" class="fw-bolder fs-5 text-truncate d-block"/>
                                                     <field name="product_tmpl_id" class="text-muted small text-truncate d-block"/>
+                                                    <div class="text-muted small" invisible="not barcode">
+                                                        Barcode <field name="barcode"/>
+                                                    </div>
                                                     <div class="text-muted small">
                                                         <field name="media_count"/> media
                                                     </div>
@@ -121,6 +129,9 @@
                                                     <div class="mt-2 d-flex gap-2">
                                                         <button name="action_open_media_upload_wizard" type="object" class="btn btn-secondary btn-sm">
                                                             Add Media
+                                                        </button>
+                                                        <button name="action_open_barcode_wizard" type="object" class="btn btn-secondary btn-sm">
+                                                            Labels
                                                         </button>
                                                         <button name="action_open_website_url" type="object" class="btn btn-secondary btn-sm" invisible="not website_url">
                                                             Website
@@ -140,12 +151,16 @@
                                 <form>
                                     <header>
                                         <button name="action_open_media_upload_wizard" string="Add Media" type="object" class="btn-secondary" invisible="not product_tmpl_id"/>
+                                        <button name="action_open_barcode_wizard" string="Barcodes &amp; Labels" type="object" class="btn-secondary" invisible="not product_id"/>
+                                        <button name="action_print_barcode_label" string="Print Label" type="object" class="btn-secondary" invisible="not product_id"/>
                                         <button name="action_open_website_url" string="Website" type="object" class="btn-secondary" invisible="not website_url"/>
                                     </header>
                                     <sheet>
                                         <group>
                                             <field name="name"/>
                                             <field name="product_tmpl_id"/>
+                                            <field name="product_id" readonly="1"/>
+                                            <field name="barcode"/>
                                             <field name="website_url" invisible="1"/>
                                             <field name="is_published" widget="boolean_toggle"/>
                                             <field name="currency_id" invisible="1"/>

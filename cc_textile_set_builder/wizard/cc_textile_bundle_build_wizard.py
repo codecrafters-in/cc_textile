@@ -193,6 +193,7 @@ class CcTextileBundleBuildWizard(models.TransientModel):
             'product_id': product.id,
             'bom_id': bom.id,
         })
+        product._cc_textile_assign_missing_barcodes()
 
         return {
             'type': 'ir.actions.act_window',
@@ -207,6 +208,7 @@ class CcTextileBundleBuildWizard(models.TransientModel):
             'type': 'ir.actions.act_window',
             'res_model': self._name,
             'res_id': self.id,
+            'views': [(False, 'form')],
             'view_mode': 'form',
             'target': 'new',
         }

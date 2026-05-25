@@ -1,6 +1,6 @@
 import json
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
 from odoo.http import request
 from odoo.tools import float_round
 
@@ -44,6 +44,11 @@ class CcTextileSet(models.Model):
     list_price = fields.Float(
         string='Sales Price',
         related='product_tmpl_id.list_price',
+        readonly=False,
+    )
+    barcode = fields.Char(
+        string='Set Barcode',
+        related='product_tmpl_id.barcode',
         readonly=False,
     )
     image_1920 = fields.Image(
@@ -142,6 +147,36 @@ class CcTextileSet(models.Model):
                 'default_set_id': self.id,
             },
         }
+
+    def _cc_textile_barcode_products(self):
+        products = self.mapped('product_tmpl_id.product_variant_ids') | self.mapped('option_ids.product_id')
+        return products._cc_textile_get_barcode_products()
+
+    def action_open_barcode_wizard(self):
+        self.ensure_one()
+        products = self._cc_textile_barcode_products()
+        if not products:
+            return False
+        return products.action_open_cc_textile_barcode_wizard()
+
+    def action_generate_missing_barcodes(self):
+        products = self._cc_textile_barcode_products()
+        products._cc_textile_assign_missing_barcodes()
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'type': 'success',
+                'message': _('Saved missing barcodes.'),
+            },
+        }
+
+    def action_print_barcode_labels(self):
+        self.ensure_one()
+        products = self._cc_textile_barcode_products()
+        if not products:
+            return False
+        return products.action_open_label_layout()
 
     def _cc_textile_get_website_selector_data(self):
         self.ensure_one()
@@ -260,6 +295,11 @@ class CcTextileSetOption(models.Model):
         copy=False,
         ondelete='restrict',
     )
+    barcode = fields.Char(
+        string='Barcode',
+        related='product_id.barcode',
+        readonly=False,
+    )
     website_url = fields.Char(
         string='Website URL',
         related='product_tmpl_id.website_url',
@@ -364,6 +404,14 @@ class CcTextileSetOption(models.Model):
     def action_open_website_url(self):
         self.ensure_one()
         return self.product_tmpl_id.open_website_url() if self.product_tmpl_id else False
+
+    def action_open_barcode_wizard(self):
+        self.ensure_one()
+        return self.product_id.action_open_cc_textile_barcode_wizard() if self.product_id else False
+
+    def action_print_barcode_label(self):
+        self.ensure_one()
+        return self.product_id.action_open_label_layout() if self.product_id else False
 
     def _cc_textile_get_website_availability(self, website, sale_order):
         self.ensure_one()

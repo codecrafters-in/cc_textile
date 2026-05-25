@@ -301,3 +301,178 @@ class TestTextileSetSaleOrder(WebsiteSaleStockCommon, TransactionCase):
         self.assertEqual(invoice_line.price_unit, 65.0)
         self.assertEqual(invoice_line.quantity, 2)
         self.assertEqual(invoice.amount_untaxed, 130.0)
+
+    def test_product_create_assigns_missing_textile_barcode(self):
+        product = self._create_product(name='101 Barcode Product', is_storable=True)
+
+        self.assertTrue(product.barcode)
+        self.assertTrue(product.barcode.startswith('101'))
+        self.assertTrue(product.cc_textile_auto_barcode)
+
+    def test_variant_barcode_uses_name_number_and_attributes(self):
+        color = self.env['product.attribute'].create({'name': 'Color'})
+        red = self.env['product.attribute.value'].create({'name': 'Red', 'attribute_id': color.id})
+        size = self.env['product.attribute'].create({'name': 'Size'})
+        medium = self.env['product.attribute.value'].create({'name': 'M', 'attribute_id': size.id})
+        template = self.env['product.template'].with_context(skip_cc_textile_auto_barcode=True).create({
+            'name': '101 Kurti',
+            'is_storable': True,
+            'attribute_line_ids': [
+                Command.create({'attribute_id': color.id, 'value_ids': [Command.link(red.id)]}),
+                Command.create({'attribute_id': size.id, 'value_ids': [Command.link(medium.id)]}),
+            ],
+        })
+        product = template.product_variant_id
+
+        product._cc_textile_assign_missing_barcodes()
+
+        self.assertEqual(product.barcode, '101REDM001')
+
+    def test_existing_barcode_is_preserved(self):
+        product = self._create_product(name='Manual Barcode Product', barcode='MANUAL-001')
+
+        product._cc_textile_assign_missing_barcodes()
+
+        self.assertEqual(product.barcode, 'MANUAL-001')
+
+    def test_barcode_wizard_generates_missing_only(self):
+        missing_template = self.env['product.template'].with_context(
+            skip_cc_textile_auto_barcode=True
+        ).create({'name': 'Missing Barcode Product', 'is_storable': True})
+        missing_product = missing_template.product_variant_id
+        manual_product = self._create_product(name='Manual Wizard Product', barcode='MANUAL-002')
+
+        wizard = self.env['cc.textile.barcode.wizard'].with_context(
+            default_product_ids=(missing_product | manual_product).ids
+        ).create({})
+        wizard.action_save_barcodes()
+
+        self.assertTrue(missing_product.barcode.startswith('MISSINGBARCO'))
+        self.assertEqual(manual_product.barcode, 'MANUAL-002')
+
+    def test_barcode_wizard_can_regenerate_old_generated_barcode(self):
+        product = self._create_product(name='101 Legacy Product', barcode='TXT0000000001')
+
+        wizard = self.env['cc.textile.barcode.wizard'].with_context(
+            default_product_ids=product.ids
+        ).create({})
+        line = wizard.line_ids
+        self.assertEqual(line.status, 'needs_review')
+        self.assertEqual(line.new_barcode, '101001')
+        wizard.action_save_barcodes()
+
+        self.assertEqual(product.barcode, '101001')
+        self.assertTrue(product.cc_textile_auto_barcode)
+
+    def test_barcode_wizard_can_update_selected_existing_barcode(self):
+        product = self._create_product(name='101 Existing Barcode Product', barcode='MANUAL-004')
+
+        wizard = self.env['cc.textile.barcode.wizard'].with_context(
+            default_product_ids=product.ids
+        ).create({})
+        line = wizard.line_ids
+        self.assertFalse(line.include)
+        line.write({
+            'include': True,
+            'new_barcode': '101EXISTING001',
+        })
+        wizard.action_save_barcodes()
+
+        self.assertEqual(product.barcode, '101EXISTING001')
+        self.assertTrue(product.cc_textile_auto_barcode)
+
+    def test_manual_barcode_write_clears_generated_marker(self):
+        product = self._create_product(name='101 Manual Override Product', is_storable=True)
+        self.assertTrue(product.cc_textile_auto_barcode)
+
+        product.barcode = 'MANUAL-003'
+
+        self.assertFalse(product.cc_textile_auto_barcode)
+
+    def test_set_barcode_scope_uses_combo_and_option_products(self):
+        textile_set = self.env['cc.textile.set'].create({
+            'name': 'Barcode Set',
+            'code': 'TEST-BARCODE-SET',
+        })
+        option_product = self._create_product(name='Barcode Set Option')
+        combo = self.env['product.combo'].create({
+            'name': 'Barcode Set Options',
+            'combo_item_ids': [Command.create({'product_id': option_product.id})],
+        })
+        combo_product = self._create_product(
+            name='Barcode Set Product',
+            type='combo',
+            combo_ids=[Command.link(combo.id)],
+            cc_textile_set_id=textile_set.id,
+        )
+        option = self.env['cc.textile.set.option'].create({
+            'set_id': textile_set.id,
+            'name': option_product.display_name,
+            'product_tmpl_id': option_product.product_tmpl_id.id,
+            'product_id': option_product.id,
+            'combo_item_id': combo.combo_item_ids.id,
+        })
+        option_product.product_tmpl_id.cc_textile_set_option_id = option
+        textile_set.write({
+            'product_tmpl_id': combo_product.product_tmpl_id.id,
+            'combo_id': combo.id,
+        })
+
+        self.assertEqual(
+            set(textile_set._cc_textile_barcode_products().ids),
+            set((combo_product | option_product).ids),
+        )
+
+    def test_set_option_barcode_uses_set_prefix_and_option_attributes(self):
+        color = self.env['product.attribute'].create({'name': 'Color'})
+        red = self.env['product.attribute.value'].create({'name': 'Red', 'attribute_id': color.id})
+        size = self.env['product.attribute'].create({'name': 'Size'})
+        medium = self.env['product.attribute.value'].create({'name': 'M', 'attribute_id': size.id})
+        textile_set = self.env['cc.textile.set'].create({
+            'name': '101 Design Set',
+            'code': 'TEST-BARCODE-SET-OPTION',
+            'matching_attribute_ids': [Command.set((color | size).ids)],
+        })
+        kit_template = self.env['product.template'].with_context(skip_cc_textile_auto_barcode=True).create({
+            'name': '101 Design Set - Red / M',
+            'is_storable': True,
+        })
+        option = self.env['cc.textile.set.option'].create({
+            'set_id': textile_set.id,
+            'name': 'Red / M',
+            'option_key': '{"%s": %s, "%s": %s}' % (color.id, red.id, size.id, medium.id),
+            'product_tmpl_id': kit_template.id,
+            'product_id': kit_template.product_variant_id.id,
+        })
+        kit_template.cc_textile_set_option_id = option
+
+        option.product_id._cc_textile_assign_missing_barcodes()
+
+        self.assertEqual(option.product_id.barcode, 'SET101REDM001')
+
+    def test_bundle_barcode_scope_uses_bundle_product(self):
+        component = self._create_product(name='Bundle Component')
+        bundle_product = self._create_product(name='Barcode Bundle Product', is_storable=True)
+        bundle = self.env['cc.textile.bundle'].create({
+            'name': 'Barcode Bundle',
+            'code': 'TEST-BARCODE-BUNDLE',
+            'product_tmpl_id': bundle_product.product_tmpl_id.id,
+            'product_id': bundle_product.id,
+            'line_ids': [Command.create({'product_id': component.id, 'quantity': 1.0})],
+        })
+
+        self.assertEqual(bundle._cc_textile_barcode_products(), bundle_product)
+
+    def test_bundle_barcode_uses_bundle_prefix(self):
+        bundle_product = self.env['product.template'].with_context(skip_cc_textile_auto_barcode=True).create({
+            'name': '101 Festival Bundle',
+            'is_storable': True,
+            'cc_textile_bundle_id': self.env['cc.textile.bundle'].create({
+                'name': '101 Festival Bundle',
+                'code': 'TEST-BUNDLE-BARCODE',
+            }).id,
+        }).product_variant_id
+
+        bundle_product._cc_textile_assign_missing_barcodes()
+
+        self.assertEqual(bundle_product.barcode, 'BND101001')

@@ -43,6 +43,11 @@ class CcTextileBundle(models.Model):
         related='product_tmpl_id.list_price',
         readonly=False,
     )
+    barcode = fields.Char(
+        string='Bundle Barcode',
+        related='product_id.barcode',
+        readonly=False,
+    )
     image_1920 = fields.Image(
         string='Bundle Image',
         related='product_tmpl_id.image_1920',
@@ -139,6 +144,29 @@ class CcTextileBundle(models.Model):
                 'default_bundle_id': self.id,
             },
         }
+
+    def _cc_textile_barcode_products(self):
+        return self.mapped('product_id')._cc_textile_get_barcode_products()
+
+    def action_open_barcode_wizard(self):
+        self.ensure_one()
+        return self.product_id.action_open_cc_textile_barcode_wizard() if self.product_id else False
+
+    def action_generate_missing_barcodes(self):
+        products = self._cc_textile_barcode_products()
+        products._cc_textile_assign_missing_barcodes()
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'type': 'success',
+                'message': _('Saved missing barcodes.'),
+            },
+        }
+
+    def action_print_barcode_labels(self):
+        self.ensure_one()
+        return self.product_id.action_open_label_layout() if self.product_id else False
 
     def website_publish_button(self):
         self.ensure_one()

@@ -175,6 +175,8 @@ class CcTextileSetBuildWizard(models.TransientModel):
             'product_tmpl_id': combo_product.id,
             'combo_id': combo.id,
         })
+        combo_product.product_variant_ids._cc_textile_assign_missing_barcodes()
+        option_records.mapped('product_id')._cc_textile_assign_missing_barcodes()
         option_records._compute_combo_item_id()
 
         return {
@@ -216,7 +218,7 @@ class CcTextileSetBuildWizard(models.TransientModel):
         }
         if 'website_published' in self.env['product.template']._fields:
             kit_values['website_published'] = False
-        kit_template = self.env['product.template'].create(kit_values)
+        kit_template = self.env['product.template'].with_context(skip_cc_textile_auto_barcode=True).create(kit_values)
         kit_product = kit_template.product_variant_id
 
         option_record = self.env['cc.textile.set.option'].create({
@@ -370,6 +372,7 @@ class CcTextileSetBuildWizard(models.TransientModel):
             'type': 'ir.actions.act_window',
             'res_model': self._name,
             'res_id': self.id,
+            'views': [(False, 'form')],
             'view_mode': 'form',
             'target': 'new',
         }

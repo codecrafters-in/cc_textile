@@ -359,7 +359,7 @@ class TextileInventoryImportWizard(models.TransientModel):
         if template:
             template.write(values)
             return template, False
-        return ProductTemplate.create(values), True
+        return ProductTemplate.with_context(skip_cc_textile_auto_barcode=True).create(values), True
 
     def _update_template_attributes(self, template, rows, attribute_mappings):
         expected_keys = set()
