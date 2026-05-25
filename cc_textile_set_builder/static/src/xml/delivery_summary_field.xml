@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="cc_textile_set_builder.TextileDeliverySummaryField">
+        <div class="o_cc_textile_delivery_summary">
+            <div t-if="!hasRows" class="text-muted py-2">
+                <t t-esc="emptyMessage"/>
+            </div>
+            <div t-else="" class="table-responsive">
+                <table class="table table-sm table-hover o_list_table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th class="text-end">Demand</th>
+                            <th class="text-end">Quantity</th>
+                            <th>Status</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="rows" t-as="row" t-key="row.key">
+                            <td>
+                                <div class="fw-semibold" t-esc="row.product_name"/>
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <t t-esc="row.demand_qty_display"/>
+                                <span t-if="row.uom_name" class="text-muted ms-1" t-esc="row.uom_name"/>
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <t t-esc="row.quantity_display"/>
+                                <span t-if="row.uom_name" class="text-muted ms-1" t-esc="row.uom_name"/>
+                            </td>
+                            <td>
+                                <span t-att-class="statusClass(row)" t-esc="row.status"/>
+                            </td>
+                            <td>
+                                <span t-if="row.component_label" class="text-muted" t-esc="row.component_label"/>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </t>
+</templates>

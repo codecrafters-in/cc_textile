@@ -1,0 +1,51 @@
+.o_cc_textile_delivery_summary_field,
+.o_field_widget.o_field_cc_textile_delivery_summary {
+    display: block;
+    max-width: 100%;
+    width: 100%;
+}
+
+.o_cc_textile_delivery_summary {
+    margin-bottom: 1rem;
+    width: 100%;
+
+    .table-responsive {
+        overflow-x: auto;
+        width: 100%;
+    }
+
+    table {
+        background: var(--o-view-background-color, #fff);
+        table-layout: auto;
+        width: 100%;
+    }
+
+    thead th {
+        background: transparent;
+        font-weight: 600;
+    }
+
+    th,
+    td {
+        border-color: var(--border-color, #dee2e6);
+        padding-bottom: .75rem;
+        padding-top: .75rem;
+        vertical-align: middle;
+    }
+
+    th:first-child,
+    td:first-child {
+        padding-left: 1rem;
+    }
+
+    th:last-child,
+    td:last-child {
+        padding-right: 1rem;
+    }
+
+    @media (max-width: 767.98px) {
+        table {
+            min-width: 42rem;
+        }
+    }
+}
