@@ -2,6 +2,7 @@ from odoo import Command
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import Form, TransactionCase, new_test_user, tagged
 
+from odoo.addons.website_sale.models.website import CART_SESSION_CACHE_KEY
 from odoo.addons.website_sale.tests.common import MockRequest, WebsiteSaleCommon
 from odoo.addons.cc_textile_website_order_now.controllers.main import WebsiteSaleOrderNow
 
@@ -72,11 +73,12 @@ class TestWebsiteOrderNow(WebsiteSaleCommon, TransactionCase):
         }).action_apply_inventory()
         return product
 
-    def _create_order(self, product, qty=1.0):
+    def _create_order(self, product, qty=1.0, partner=None):
+        partner = partner or self.order_partner
         return self.env["sale.order"].create({
-            "partner_id": self.order_partner.id,
-            "partner_invoice_id": self.order_partner.id,
-            "partner_shipping_id": self.order_partner.id,
+            "partner_id": partner.id,
+            "partner_invoice_id": partner.id,
+            "partner_shipping_id": partner.id,
             "website_id": self.website.id,
             "carrier_id": self.free_delivery.id,
             "order_line": [Command.create({
@@ -165,6 +167,22 @@ class TestWebsiteOrderNow(WebsiteSaleCommon, TransactionCase):
         self.assertTrue(self._order_message(order, "waiting for approval"))
         self.assertFalse(self._order_message(order, "has been confirmed"))
         self.assertEqual(req.session.get("sale_last_order_id"), order.id)
+        self.assertFalse(req.session.get(CART_SESSION_CACHE_KEY))
+        self.assertEqual(req.session.get("website_sale_cart_quantity"), 0)
+        self.assertFalse(req.cart)
+
+    def test_order_now_pending_draft_is_not_reused_as_abandoned_cart(self):
+        product = self._create_order_now_product("Pending Cart Product", qty=3.0)
+        order = self._create_order(product, qty=2.0, partner=self.env.user.partner_id)
+        order.write({
+            "cc_textile_order_now_requires_approval": True,
+            "cc_textile_order_now_approval_state": "pending",
+        })
+
+        with MockRequest(self.env, website=self.website) as req:
+            self.assertFalse(req.cart)
+            self.assertFalse(req.session.get(CART_SESSION_CACHE_KEY))
+            self.assertEqual(req.session.get("website_sale_cart_quantity"), 0)
 
     def test_order_now_delivery_is_blocked_until_manager_approval(self):
         product = self._create_order_now_product("Approval Product", qty=2.0)

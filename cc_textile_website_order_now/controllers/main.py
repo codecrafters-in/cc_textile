@@ -45,5 +45,5 @@ class WebsiteSaleOrderNow(WebsiteSale):
         order_sudo._cc_textile_notify_order_now_users()
 
         request.session["sale_last_order_id"] = order_sudo.id
-        request.website.sale_reset()
+        request.website._cc_textile_clear_order_now_cart_session()
         return request.redirect("/shop/confirmation")
