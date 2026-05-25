@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_partner_view_form_agent_commission" model="ir.ui.view">
+        <field name="name">res.partner.form.cc.textile.agent.commission</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='cc_textile_customer_type_id']" position="after">
+                <field name="cc_textile_agent_id" groups="cc_textile_agent_commission.group_agent_commission_enabled"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
