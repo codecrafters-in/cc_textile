@@ -1099,10 +1099,17 @@
 
 @media (max-width: 760px) {
     .o_cc_ts {
-        height: auto;
-        min-height: calc(100dvh - 46px);
-        overflow: visible;
+        height: calc(100dvh - 46px);
+        min-height: 0;
+        overflow-x: hidden;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
         padding: 12px;
+    }
+
+    .o_cc_ts_shell {
+        flex: 0 0 auto;
+        overflow: visible;
     }
 
     .o_cc_ts_header,
@@ -1186,7 +1193,7 @@
     }
 
     .o_cc_ts_review_table_wrap {
-        overflow-x: auto;
+        overflow: visible;
     }
 
     .o_cc_ts_summary_lines {

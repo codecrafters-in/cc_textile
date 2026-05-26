@@ -117,6 +117,7 @@ class SaleOrder(models.Model):
 
     def _cc_textile_tablet_order_values(self, partner):
         website = self._cc_textile_tablet_default_website()
+        pricelist = self._cc_textile_tablet_partner_pricelist(partner)
         order_values = {
             "partner_id": partner.id,
             "origin": _("Tablet Sales"),
@@ -126,8 +127,8 @@ class SaleOrder(models.Model):
             order_values["website_id"] = website.id
             if website.warehouse_id:
                 order_values["warehouse_id"] = website.warehouse_id.id
-        if partner.property_product_pricelist:
-            order_values["pricelist_id"] = partner.property_product_pricelist.id
+        if pricelist:
+            order_values["pricelist_id"] = pricelist.id
 
         return order_values
 
@@ -471,6 +472,9 @@ class SaleOrder(models.Model):
         order._compute_partner_shipping_id()
         order._compute_fiscal_position_id()
         order._compute_pricelist_id()
+        pricelist = self._cc_textile_tablet_partner_pricelist(partner)
+        if pricelist:
+            order.pricelist_id = pricelist
         order._compute_currency_id()
         return order
 
@@ -821,6 +825,7 @@ class SaleOrder(models.Model):
         if not partner:
             return {}
         customer_type = partner.cc_textile_customer_type_id
+        pricelist = self._cc_textile_tablet_partner_pricelist(partner)
         mobile = partner.mobile if "mobile" in partner._fields else ""
         phone = partner.phone or mobile or ""
         return {
@@ -833,9 +838,14 @@ class SaleOrder(models.Model):
             "state": partner.state_id.display_name if partner.state_id else "",
             "customer_type": customer_type.display_name if customer_type else "",
             "customer_type_id": customer_type.id,
-            "pricelist": partner.property_product_pricelist.display_name if partner.property_product_pricelist else "",
+            "pricelist": pricelist.display_name if pricelist else "",
             "approval_state": partner.cc_textile_approval_state,
         }
+
+    @api.model
+    def _cc_textile_tablet_partner_pricelist(self, partner):
+        customer_type = partner.cc_textile_customer_type_id
+        return customer_type.pricelist_id or partner.property_product_pricelist
 
     @api.model
     def _cc_textile_tablet_currency_payload(self, currency):
