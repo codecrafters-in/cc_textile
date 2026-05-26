@@ -145,11 +145,19 @@ class TestAgentCommission(TransactionCase):
             ("source_type", "=", "invoice"),
         ])
         move_count = self.env["account.move"].search_count([])
+        self.assertEqual(line.amount_paid, 0.0)
+        self.assertEqual(line.amount_pending, 12.0)
+        self.assertEqual(line.amount_available, 12.0)
+        self.assertEqual(line.amount_in_payout, 0.0)
 
         payout = self.env["cc.textile.agent.commission.payout"].create({
             "agent_id": self.agent.id,
         })
         self.assertEqual(payout.line_ids, line)
+        self.assertEqual(line.amount_paid, 0.0)
+        self.assertEqual(line.amount_pending, 12.0)
+        self.assertEqual(line.amount_available, 0.0)
+        self.assertEqual(line.amount_in_payout, 12.0)
         payout.action_confirm()
         payment = self.env["cc.textile.agent.commission.payout.payment"].create({
             "payout_id": payout.id,
@@ -162,6 +170,10 @@ class TestAgentCommission(TransactionCase):
         self.assertEqual(line.payout_id, payout)
         self.assertEqual(payout.paid_amount, 6.0)
         self.assertEqual(payout.balance_amount, 6.0)
+        self.assertEqual(line.amount_paid, 0.0)
+        self.assertEqual(line.amount_pending, 12.0)
+        self.assertEqual(line.amount_available, 0.0)
+        self.assertEqual(line.amount_in_payout, 12.0)
         self.env["cc.textile.agent.commission.payout.payment"].create({
             "payout_id": payout.id,
             "amount": 6.0,
@@ -169,6 +181,10 @@ class TestAgentCommission(TransactionCase):
         })
         self.assertEqual(payout.state, "paid")
         self.assertEqual(payout.total_amount, 12.0)
+        self.assertEqual(line.amount_paid, 12.0)
+        self.assertEqual(line.amount_pending, 0.0)
+        self.assertEqual(line.amount_available, 0.0)
+        self.assertEqual(line.amount_in_payout, 0.0)
         self.assertEqual(self.env["account.move"].search_count([]), move_count)
 
     def test_payout_removed_draft_line_is_available_again(self):

@@ -201,7 +201,31 @@ class CcTextileAgentCommissionLine(models.Model):
         string="Commission",
     )
     payout_id = fields.Many2one("cc.textile.agent.commission.payout", string="Payout", ondelete="set null", index=True)
-    payout_state = fields.Selection(related="payout_id.state", string="Payout Status", readonly=True)
+    payout_state = fields.Selection(related="payout_id.state", store=True, string="Payout Status", readonly=True)
+    amount_paid = fields.Monetary(
+        compute="_compute_reporting_amounts",
+        store=True,
+        currency_field="currency_id",
+        string="Paid Commission",
+    )
+    amount_pending = fields.Monetary(
+        compute="_compute_reporting_amounts",
+        store=True,
+        currency_field="currency_id",
+        string="Pending Commission",
+    )
+    amount_available = fields.Monetary(
+        compute="_compute_reporting_amounts",
+        store=True,
+        currency_field="currency_id",
+        string="Available Commission",
+    )
+    amount_in_payout = fields.Monetary(
+        compute="_compute_reporting_amounts",
+        store=True,
+        currency_field="currency_id",
+        string="In Payout Commission",
+    )
 
     _account_move_line_uniq = models.Constraint(
         "UNIQUE(source_type, account_move_line_id)",
@@ -216,6 +240,20 @@ class CcTextileAgentCommissionLine(models.Model):
     def _compute_commission_amount(self):
         for line in self:
             line.commission_amount = line.currency_id.round(line.base_amount * line.commission_percent / 100.0)
+
+    @api.depends("commission_amount", "payout_id", "payout_id.state")
+    def _compute_reporting_amounts(self):
+        for line in self:
+            is_paid = line.payout_id.state == "paid"
+            is_cancelled = line.payout_id.state == "cancelled"
+            line.amount_paid = line.commission_amount if is_paid else 0.0
+            line.amount_pending = 0.0 if is_paid or is_cancelled else line.commission_amount
+            line.amount_available = line.commission_amount if not line.payout_id else 0.0
+            line.amount_in_payout = (
+                line.commission_amount
+                if line.payout_id and line.payout_id.state in ("draft", "confirmed", "partial")
+                else 0.0
+            )
 
     def write(self, vals):
         if "payout_id" in vals:
@@ -242,7 +280,7 @@ class CcTextileAgentCommissionLine(models.Model):
         invoice_moves = self.env["account.move"].search([
             ("move_type", "=", "out_invoice"),
             ("state", "=", "posted"),
-            ("payment_state", "=", "paid"),
+            ("payment_state", "in", self._cc_textile_commission_invoice_payment_states()),
         ]) | existing_invoice_moves
         self._sync_from_account_moves(invoice_moves)
 
@@ -301,8 +339,20 @@ class CcTextileAgentCommissionLine(models.Model):
         return move.cc_textile_small_invoice_ids.filtered(lambda invoice: invoice.state in ("confirmed", "done"))
 
     @api.model
+    def _cc_textile_commission_invoice_payment_states(self):
+        paid_state = self.env["account.move"]._get_invoice_in_payment_state()
+        states = ["paid"]
+        if paid_state and paid_state not in states:
+            states.append(paid_state)
+        return tuple(states)
+
+    @api.model
     def _cc_textile_commission_sources_ready(self, move):
-        if move.move_type != "out_invoice" or move.state != "posted" or move.payment_state != "paid":
+        if (
+            move.move_type != "out_invoice"
+            or move.state != "posted"
+            or move.payment_state not in self._cc_textile_commission_invoice_payment_states()
+        ):
             return False
         small_invoices = self._cc_textile_active_small_invoices(move)
         return not small_invoices or all(invoice.payment_state == "paid" for invoice in small_invoices)
