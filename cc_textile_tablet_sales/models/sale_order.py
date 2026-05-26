@@ -1,0 +1,926 @@
+from collections import defaultdict
+
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError, ValidationError
+from odoo.fields import Domain
+from odoo.tools import format_amount
+
+
+class SaleOrder(models.Model):
+    _inherit = "sale.order"
+
+    @api.model
+    def cc_textile_tablet_bootstrap(self):
+        customer_types = self.env["cc.textile.customer.type"].search([("active", "=", True)])
+        categories = self.env["product.category"].search([], order="parent_path, name", limit=120)
+        website = self._cc_textile_tablet_default_website()
+        return {
+            "user": {
+                "name": self.env.user.name,
+                "company": self.env.company.display_name,
+            },
+            "currency": self._cc_textile_tablet_currency_payload(self.env.company.currency_id),
+            "customer_types": [
+                {
+                    "id": customer_type.id,
+                    "name": customer_type.display_name,
+                    "pricelist": customer_type.pricelist_id.display_name if customer_type.pricelist_id else "",
+                }
+                for customer_type in customer_types
+            ],
+            "categories": [
+                {
+                    "id": category.id,
+                    "name": category.display_name,
+                    "parent_id": category.parent_id.id,
+                    "short_name": category.name,
+                }
+                for category in categories
+            ],
+            "website": {
+                "id": website.id,
+                "name": website.display_name if website else "",
+                "warehouse": website.warehouse_id.display_name if website and website.warehouse_id else "",
+            },
+            "whatsapp_available": self._cc_textile_tablet_whatsapp_available(),
+        }
+
+    @api.model
+    def cc_textile_tablet_search_customers(self, query="", limit=12):
+        domain = Domain("customer_rank", ">", 0) & Domain("active", "=", True)
+        query = (query or "").strip()
+        if query:
+            search_fields = ["name", "phone", "vat"]
+            if "mobile" in self.env["res.partner"]._fields:
+                search_fields.append("mobile")
+            search_domain = Domain.OR([
+                Domain(field_name, "ilike", query)
+                for field_name in search_fields
+            ])
+            domain &= search_domain
+        partners = self.env["res.partner"].search(domain, order="write_date desc, name", limit=limit)
+        return [self._cc_textile_tablet_partner_payload(partner) for partner in partners]
+
+    @api.model
+    def cc_textile_tablet_create_customer(self, values):
+        values = values or {}
+        name = (values.get("name") or "").strip()
+        if not name:
+            raise ValidationError(_("Customer name is required."))
+
+        customer_type = self.env["cc.textile.customer.type"].browse(
+            int(values.get("customer_type_id") or 0)
+        ).exists()
+        partner_values = {
+            "name": name,
+            "company_type": "company",
+            "customer_rank": 1,
+            "phone": (values.get("phone") or "").strip(),
+            "vat": (values.get("vat") or "").strip(),
+            "street": (values.get("street") or "").strip(),
+            "cc_textile_customer_type_id": customer_type.id,
+            "cc_textile_details_submitted": True,
+            "cc_textile_approval_state": "approved",
+        }
+        phone_value = (values.get("mobile") or values.get("phone") or "").strip()
+        if "mobile" in self.env["res.partner"]._fields:
+            partner_values["mobile"] = phone_value
+        elif phone_value:
+            partner_values["phone"] = phone_value
+        if customer_type.pricelist_id:
+            partner_values["property_product_pricelist"] = customer_type.pricelist_id.id
+        partner = self.env["res.partner"].create(partner_values)
+        return self._cc_textile_tablet_partner_payload(partner)
+
+    @api.model
+    def cc_textile_tablet_create_order(self, partner_id):
+        partner = self.env["res.partner"].browse(partner_id).exists()
+        if not partner:
+            raise UserError(_("Select a customer before creating an order."))
+
+        order = self.create(self._cc_textile_tablet_order_values(partner))
+        return order._cc_textile_tablet_payload()
+
+    @api.model
+    def cc_textile_tablet_start_order(self, partner_id):
+        partner = self.env["res.partner"].browse(partner_id).exists()
+        if not partner:
+            raise UserError(_("Select a customer before creating an order."))
+        return self._cc_textile_tablet_draft_payload(partner, [])
+
+    @api.model
+    def cc_textile_tablet_preview_order(self, partner_id, lines=None, discount_type=False, value=0.0):
+        partner = self.env["res.partner"].browse(partner_id).exists()
+        if not partner:
+            raise UserError(_("Select a customer before updating the order."))
+        return self._cc_textile_tablet_draft_payload(partner, lines or [], discount_type, value)
+
+    def _cc_textile_tablet_order_values(self, partner):
+        website = self._cc_textile_tablet_default_website()
+        order_values = {
+            "partner_id": partner.id,
+            "origin": _("Tablet Sales"),
+            "user_id": self.env.user.id,
+        }
+        if website:
+            order_values["website_id"] = website.id
+            if website.warehouse_id:
+                order_values["warehouse_id"] = website.warehouse_id.id
+        if partner.property_product_pricelist:
+            order_values["pricelist_id"] = partner.property_product_pricelist.id
+
+        return order_values
+
+    @api.model
+    def cc_textile_tablet_get_order(self, order_id):
+        order = self.browse(order_id).exists()
+        if not order:
+            raise UserError(_("The tablet sales order was not found."))
+        return order._cc_textile_tablet_payload()
+
+    @api.model
+    def cc_textile_tablet_search_products(self, order_id, query="", category_id=False, limit=30):
+        order = self.browse(order_id).exists()
+        if not order:
+            raise UserError(_("Create or select an order before adding products."))
+
+        domain = self._cc_textile_tablet_product_domain(order)
+        if category_id:
+            domain &= Domain("categ_id", "child_of", int(category_id))
+        query = (query or "").strip()
+        if query:
+            domain &= Domain.OR([
+                Domain("name", "ilike", query),
+                Domain("default_code", "ilike", query),
+                Domain("barcode", "ilike", query),
+            ])
+
+        products = self.env["product.product"].search(domain, order="name, default_code", limit=limit)
+        prices = order._cc_textile_tablet_prices(products)
+        return [order._cc_textile_tablet_product_payload(product, prices) for product in products]
+
+    @api.model
+    def cc_textile_tablet_search_products_for_partner(
+        self, partner_id, lines=None, query="", category_id=False, limit=30
+    ):
+        partner = self.env["res.partner"].browse(partner_id).exists()
+        if not partner:
+            raise UserError(_("Select a customer before adding products."))
+
+        order = self._cc_textile_tablet_virtual_order(partner)
+        domain = self._cc_textile_tablet_product_domain(order)
+        if category_id:
+            domain &= Domain("categ_id", "child_of", int(category_id))
+        query = (query or "").strip()
+        if query:
+            domain &= Domain.OR([
+                Domain("name", "ilike", query),
+                Domain("default_code", "ilike", query),
+                Domain("barcode", "ilike", query),
+            ])
+
+        products = self.env["product.product"].search(domain, order="name, default_code", limit=limit)
+        prices = order._cc_textile_tablet_prices(products)
+        cart_quantities = order._cc_textile_tablet_cart_quantities(lines or [])
+        return [
+            order._cc_textile_tablet_product_payload(product, prices, cart_quantities)
+            for product in products
+        ]
+
+    @api.model
+    def cc_textile_tablet_scan_barcode(self, order_id, barcode):
+        order = self.browse(order_id).exists()
+        barcode = (barcode or "").strip()
+        if not order or not barcode:
+            raise UserError(_("Scan or enter a barcode first."))
+        products = self.env["product.product"].search(
+            Domain.AND([
+                self._cc_textile_tablet_product_domain(order),
+                Domain("barcode", "=", barcode),
+            ]),
+            limit=2,
+        )
+        if not products:
+            raise UserError(_("No sellable product was found for barcode %s.", barcode))
+        if len(products) > 1:
+            raise UserError(_("More than one product uses barcode %s.", barcode))
+        prices = order._cc_textile_tablet_prices(products)
+        return order._cc_textile_tablet_product_payload(products, prices)
+
+    @api.model
+    def cc_textile_tablet_scan_barcode_for_partner(self, partner_id, lines=None, barcode=""):
+        partner = self.env["res.partner"].browse(partner_id).exists()
+        barcode = (barcode or "").strip()
+        if not partner or not barcode:
+            raise UserError(_("Scan or enter a barcode first."))
+
+        order = self._cc_textile_tablet_virtual_order(partner)
+        products = self.env["product.product"].search(
+            Domain.AND([
+                self._cc_textile_tablet_product_domain(order),
+                Domain("barcode", "=", barcode),
+            ]),
+            limit=2,
+        )
+        if not products:
+            raise UserError(_("No sellable product was found for barcode %s.", barcode))
+        if len(products) > 1:
+            raise UserError(_("More than one product uses barcode %s.", barcode))
+        prices = order._cc_textile_tablet_prices(products)
+        cart_quantities = order._cc_textile_tablet_cart_quantities(lines or [])
+        return order._cc_textile_tablet_product_payload(products, prices, cart_quantities)
+
+    @api.model
+    def cc_textile_tablet_get_combo_options(self, order_id, product_id):
+        order = self.browse(order_id).exists()
+        product = self.env["product.product"].browse(product_id).exists()
+        if not order or not product or product.type != "combo":
+            return []
+        return order._cc_textile_tablet_combo_options_payload(product_id)
+
+    @api.model
+    def cc_textile_tablet_get_combo_options_for_partner(self, partner_id, product_id, lines=None):
+        partner = self.env["res.partner"].browse(partner_id).exists()
+        if not partner:
+            raise UserError(_("Select a customer before choosing set options."))
+        order = self._cc_textile_tablet_virtual_order(partner)
+        return order._cc_textile_tablet_combo_options_payload(product_id, lines or [])
+
+    @api.model
+    def cc_textile_tablet_add_product(self, order_id, product_id, quantity=1.0, combo_item_id=False):
+        order = self.browse(order_id).exists()
+        product = self.env["product.product"].browse(product_id).exists()
+        quantity = float(quantity or 1.0)
+        if not order or not product:
+            raise UserError(_("Select a product before adding it to the order."))
+        if quantity <= 0:
+            raise ValidationError(_("Quantity must be greater than zero."))
+
+        if product.type == "combo":
+            combo_item = self.env["product.combo.item"].browse(int(combo_item_id or 0)).exists()
+            if not combo_item:
+                raise UserError(_("Select a set option before adding this set."))
+            if combo_item not in product.product_tmpl_id.combo_ids.combo_item_ids:
+                raise UserError(_("The selected set option does not belong to this product."))
+            order._cc_textile_tablet_add_combo_product(product, combo_item, quantity)
+        else:
+            order._cc_textile_tablet_add_regular_product(product, quantity)
+
+        return order._cc_textile_tablet_payload()
+
+    @api.model
+    def cc_textile_tablet_confirm_order_from_tablet(
+        self, partner_id, lines=None, discount_type=False, value=0.0
+    ):
+        partner = self.env["res.partner"].browse(partner_id).exists()
+        if not partner:
+            raise UserError(_("Select a customer before confirming the order."))
+        preview_order = self._cc_textile_tablet_virtual_order(partner)
+        normalized_lines = preview_order._cc_textile_tablet_normalize_draft_lines(partner, lines or [])
+        if not normalized_lines:
+            raise UserError(_("Add at least one product before confirming the order."))
+
+        order = self.create(self._cc_textile_tablet_order_values(partner))
+        for line_data in normalized_lines:
+            product = self.env["product.product"].browse(line_data["product_id"]).exists()
+            quantity = line_data["quantity"]
+            if product.type == "combo":
+                combo_item = self.env["product.combo.item"].browse(
+                    line_data.get("combo_item_id") or 0
+                ).exists()
+                values = order._cc_textile_tablet_add_combo_product(product, combo_item, quantity)
+            else:
+                values = order._cc_textile_tablet_add_regular_product(product, quantity)
+            visible_line = order.order_line.filtered(lambda order_line: order_line.id == values.get("line_id"))
+            if not visible_line:
+                continue
+            price_line = visible_line._cc_textile_tablet_price_line()
+            if price_line:
+                price_line.write({"price_unit": line_data.get("order_price_unit", line_data["price_unit"])})
+            (visible_line | visible_line.linked_line_ids.filtered("combo_item_id")).write({
+                "discount": line_data["discount"],
+            })
+
+        self._cc_textile_tablet_apply_discount_to_order(order, discount_type, value)
+        if order.state in ("draft", "sent"):
+            order.action_confirm()
+        return order._cc_textile_tablet_payload()
+
+    @api.model
+    def cc_textile_tablet_update_line(self, line_id, quantity=None, price_unit=None, discount=None):
+        line = self.env["sale.order.line"].browse(line_id).exists()
+        if not line:
+            raise UserError(_("The selected order line was not found."))
+        order = line.order_id
+        visible_line = line.linked_line_id if line.combo_item_id else line
+
+        if quantity is not None:
+            quantity = float(quantity or 0.0)
+            order._cart_update_line_quantity(visible_line.id, quantity)
+            if quantity <= 0:
+                return order._cc_textile_tablet_payload()
+
+        visible_line = self.env["sale.order.line"].browse(visible_line.id).exists()
+        if not visible_line:
+            return order._cc_textile_tablet_payload()
+
+        price_line = visible_line._cc_textile_tablet_price_line()
+        if price_unit is not None and price_line:
+            price_line.write({"price_unit": float(price_unit or 0.0)})
+        if discount is not None:
+            discount_value = float(discount or 0.0)
+            (visible_line | visible_line.linked_line_ids.filtered("combo_item_id")).write({
+                "discount": discount_value,
+            })
+        return order._cc_textile_tablet_payload()
+
+    @api.model
+    def cc_textile_tablet_remove_line(self, line_id):
+        line = self.env["sale.order.line"].browse(line_id).exists()
+        if line:
+            visible_line = line.linked_line_id if line.combo_item_id else line
+            order = visible_line.order_id
+            visible_line.unlink()
+            return order._cc_textile_tablet_payload()
+        return {}
+
+    @api.model
+    def cc_textile_tablet_apply_order_discount(self, order_id, discount_type=False, value=0.0):
+        order = self.browse(order_id).exists()
+        if not order:
+            raise UserError(_("The tablet sales order was not found."))
+
+        self._cc_textile_tablet_apply_discount_to_order(order, discount_type, value)
+        return order._cc_textile_tablet_payload()
+
+    def _cc_textile_tablet_apply_discount_to_order(self, order, discount_type=False, value=0.0):
+        order.order_line.filtered(lambda line: line._is_global_discount()).unlink()
+        value = float(value or 0.0)
+        if not value:
+            return
+        if discount_type == "amount":
+            wizard_values = {
+                "sale_order_id": order.id,
+                "discount_type": "amount",
+                "discount_amount": value,
+            }
+        else:
+            wizard_values = {
+                "sale_order_id": order.id,
+                "discount_type": "so_discount",
+                "discount_percentage": value / 100.0,
+            }
+        self.env["sale.order.discount"].create(wizard_values).action_apply_discount()
+
+    @api.model
+    def cc_textile_tablet_confirm_order(self, order_id):
+        order = self.browse(order_id).exists()
+        if not order:
+            raise UserError(_("The tablet sales order was not found."))
+        if not order.order_line.filtered(lambda line: not line.display_type and not line._is_global_discount()):
+            raise UserError(_("Add at least one product before confirming the order."))
+        if order.state not in ("draft", "sent"):
+            return order._cc_textile_tablet_payload()
+        order.action_confirm()
+        return order._cc_textile_tablet_payload()
+
+    @api.model
+    def cc_textile_tablet_open_order(self, order_id):
+        order = self.browse(order_id).exists()
+        if not order:
+            raise UserError(_("The tablet sales order was not found."))
+        return {
+            "type": "ir.actions.act_window",
+            "name": order.display_name,
+            "res_model": "sale.order",
+            "res_id": order.id,
+            "views": [(False, "form")],
+            "view_mode": "form",
+            "target": "current",
+            "context": dict(self.env.context),
+        }
+
+    @api.model
+    def cc_textile_tablet_print_order(self, order_id):
+        order = self.browse(order_id).exists()
+        if not order:
+            raise UserError(_("The tablet sales order was not found."))
+        return self.env.ref("sale.action_report_saleorder").report_action(order)
+
+    @api.model
+    def cc_textile_tablet_whatsapp_action(self, order_id):
+        order = self.browse(order_id).exists()
+        if not order:
+            raise UserError(_("The tablet sales order was not found."))
+        if not self._cc_textile_tablet_whatsapp_available():
+            raise UserError(_("WhatsApp is not configured. Install and configure WhatsApp Sale first."))
+        context = {
+            "active_model": "sale.order",
+            "active_id": order.id,
+            "active_ids": order.ids,
+        }
+        template = self.env.ref("whatsapp_sale.whatsapp_template_sale_order", raise_if_not_found=False)
+        if template:
+            context["default_wa_template_id"] = template.id
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Send WhatsApp"),
+            "res_model": "whatsapp.composer",
+            "views": [(False, "form")],
+            "view_mode": "form",
+            "target": "new",
+            "context": context,
+        }
+
+    def _cc_textile_tablet_payload(self):
+        self.ensure_one()
+        visible_lines = self.order_line.filtered(
+            lambda line: not line.display_type and not line.combo_item_id and not line._is_global_discount()
+        )
+        discount_lines = self.order_line.filtered(lambda line: line._is_global_discount())
+        amount_discount = -sum(discount_lines.mapped("price_subtotal"))
+        return {
+            "id": self.id,
+            "name": self.name,
+            "state": self.state,
+            "state_label": dict(self._fields["state"].selection).get(self.state, self.state),
+            "partner": self._cc_textile_tablet_partner_payload(self.partner_id),
+            "currency": self._cc_textile_tablet_currency_payload(self.currency_id),
+            "pricelist": self.pricelist_id.display_name,
+            "warehouse": self.warehouse_id.display_name if self.warehouse_id else "",
+            "lines": [line._cc_textile_tablet_line_payload() for line in visible_lines.sorted("sequence")],
+            "discount_lines": [line._cc_textile_tablet_discount_line_payload() for line in discount_lines],
+            "amount_untaxed": self.amount_untaxed,
+            "amount_tax": self.amount_tax,
+            "amount_total": self.amount_total,
+            "amount_discount": amount_discount,
+            "amount_untaxed_display": format_amount(self.env, self.amount_untaxed, self.currency_id),
+            "amount_tax_display": format_amount(self.env, self.amount_tax, self.currency_id),
+            "amount_total_display": format_amount(self.env, self.amount_total, self.currency_id),
+            "amount_discount_display": format_amount(self.env, amount_discount, self.currency_id),
+            "can_edit": self.state in ("draft", "sent"),
+            "whatsapp_available": self._cc_textile_tablet_whatsapp_available(),
+        }
+
+    @api.model
+    def _cc_textile_tablet_virtual_order(self, partner):
+        order = self.new(self._cc_textile_tablet_order_values(partner))
+        order.partner_id = partner
+        order.date_order = order.date_order or fields.Datetime.now()
+        order._compute_partner_invoice_id()
+        order._compute_partner_shipping_id()
+        order._compute_fiscal_position_id()
+        order._compute_pricelist_id()
+        order._compute_currency_id()
+        return order
+
+    @api.model
+    def _cc_textile_tablet_draft_payload(
+        self, partner, raw_lines, discount_type=False, discount_value=0.0
+    ):
+        order = self._cc_textile_tablet_virtual_order(partner)
+        lines = order._cc_textile_tablet_normalize_draft_lines(partner, raw_lines or [])
+        amount_untaxed_before_discount = sum(line["subtotal"] for line in lines)
+        amount_tax_before_discount = sum(line["tax_amount"] for line in lines)
+        discount_amount = order._cc_textile_tablet_draft_discount_amount(
+            amount_untaxed_before_discount, discount_type, discount_value
+        )
+        discount_ratio = (
+            min(discount_amount / amount_untaxed_before_discount, 1.0)
+            if amount_untaxed_before_discount
+            else 0.0
+        )
+        amount_untaxed = max(amount_untaxed_before_discount - discount_amount, 0.0)
+        amount_tax = max(amount_tax_before_discount * (1.0 - discount_ratio), 0.0)
+        amount_total = amount_untaxed + amount_tax
+        discount_lines = []
+        if discount_amount:
+            discount_lines.append({
+                "id": "draft-discount",
+                "name": (
+                    _("Order Discount %(percent)s%%", percent=discount_value)
+                    if discount_type != "amount"
+                    else _("Order Discount")
+                ),
+                "amount": -discount_amount,
+                "amount_display": format_amount(self.env, -discount_amount, order.currency_id),
+            })
+        return {
+            "id": False,
+            "name": _("New Order"),
+            "state": "draft",
+            "state_label": _("Draft"),
+            "partner": self._cc_textile_tablet_partner_payload(partner),
+            "currency": self._cc_textile_tablet_currency_payload(order.currency_id),
+            "pricelist": order.pricelist_id.display_name if order.pricelist_id else "",
+            "warehouse": order.warehouse_id.display_name if order.warehouse_id else "",
+            "lines": lines,
+            "discount_lines": discount_lines,
+            "amount_untaxed": amount_untaxed,
+            "amount_tax": amount_tax,
+            "amount_total": amount_total,
+            "amount_discount": discount_amount,
+            "amount_untaxed_display": format_amount(self.env, amount_untaxed, order.currency_id),
+            "amount_tax_display": format_amount(self.env, amount_tax, order.currency_id),
+            "amount_total_display": format_amount(self.env, amount_total, order.currency_id),
+            "amount_discount_display": format_amount(self.env, discount_amount, order.currency_id),
+            "can_edit": True,
+            "whatsapp_available": False,
+        }
+
+    def _cc_textile_tablet_draft_discount_amount(self, amount_untaxed, discount_type, value):
+        value = float(value or 0.0)
+        if value <= 0.0 or amount_untaxed <= 0.0:
+            return 0.0
+        if discount_type == "amount":
+            return min(value, amount_untaxed)
+        return amount_untaxed * min(value, 100.0) / 100.0
+
+    def _cc_textile_tablet_normalize_draft_lines(self, partner, raw_lines):
+        self.ensure_one()
+        cart_quantities = self._cc_textile_tablet_cart_quantities(raw_lines)
+        rows = []
+        for index, raw_line in enumerate(raw_lines):
+            product = self.env["product.product"].browse(int(raw_line.get("product_id") or 0)).exists()
+            if not product:
+                continue
+            quantity = float(raw_line.get("quantity") or 0.0)
+            if quantity <= 0.0:
+                continue
+            combo_item = self.env["product.combo.item"]
+            price_product = product
+            price = self._cc_textile_tablet_price(product, quantity)
+            linked_items = []
+            if product.type == "combo":
+                combo_item = self.env["product.combo.item"].browse(
+                    int(raw_line.get("combo_item_id") or 0)
+                ).exists()
+                if not combo_item:
+                    raise UserError(_("Select a set option before adding this set."))
+                if combo_item not in product.product_tmpl_id.combo_ids.combo_item_ids:
+                    raise UserError(_("The selected set option does not belong to this product."))
+                price_product = combo_item.product_id
+                price += combo_item.extra_price
+                linked_items = [{
+                    "id": combo_item.id,
+                    "name": combo_item.product_id.with_context(display_default_code=False).display_name,
+                    "quantity": quantity,
+                    "price_unit": 0.0,
+                    "price_unit_display": format_amount(self.env, 0.0, self.currency_id),
+                    "subtotal_display": format_amount(self.env, 0.0, self.currency_id),
+                }]
+            price_manually_set = bool(raw_line.get("price_manually_set"))
+            price_unit = (
+                float(raw_line.get("price_unit") or 0.0)
+                if price_manually_set
+                else price
+            )
+            discount = min(max(float(raw_line.get("discount") or 0.0), 0.0), 100.0)
+            amounts = self._cc_textile_tablet_draft_line_amounts(
+                partner, price_product, price_unit, quantity, discount
+            )
+            stock = self._cc_textile_tablet_stock_payload(price_product, cart_quantities)
+            rows.append({
+                "id": raw_line.get("local_id") or raw_line.get("id") or f"draft-{index + 1}",
+                "local_id": raw_line.get("local_id") or raw_line.get("id") or f"draft-{index + 1}",
+                "product_id": product.id,
+                "combo_item_id": combo_item.id,
+                "name": product.with_context(display_default_code=False).display_name,
+                "description": product.display_name,
+                "default_code": product.default_code or "",
+                "barcode": product.barcode or "",
+                "quantity": quantity,
+                "uom": product.uom_id.name,
+                "price_unit": price_unit,
+                "order_price_unit": amounts["price_unit"],
+                "price_manually_set": price_manually_set,
+                "discount": discount,
+                "subtotal": amounts["subtotal"],
+                "total": amounts["total"],
+                "tax_amount": amounts["tax_amount"],
+                "price_unit_display": format_amount(self.env, price_unit, self.currency_id),
+                "subtotal_display": format_amount(self.env, amounts["subtotal"], self.currency_id),
+                "total_display": format_amount(self.env, amounts["total"], self.currency_id),
+                "is_combo": product.type == "combo",
+                "image_url": product._cc_textile_tablet_image_url(),
+                "linked_items": linked_items,
+                **stock,
+            })
+        return rows
+
+    def _cc_textile_tablet_draft_line_amounts(self, partner, product, price_unit, quantity, discount):
+        product_taxes = product.taxes_id._filter_taxes_by_company(self.company_id)
+        taxes = self.fiscal_position_id.map_tax(product_taxes)
+        tax_price_unit = product._get_tax_included_unit_price_from_price(
+            price_unit,
+            product_taxes=product_taxes,
+            fiscal_position=self.fiscal_position_id,
+        )
+        effective_price_unit = tax_price_unit * (1.0 - (discount / 100.0))
+        tax_result = taxes.compute_all(
+            effective_price_unit,
+            currency=self.currency_id,
+            quantity=quantity,
+            product=product,
+            partner=partner,
+        )
+        subtotal = tax_result["total_excluded"]
+        total = tax_result["total_included"]
+        return {
+            "price_unit": tax_price_unit,
+            "subtotal": subtotal,
+            "total": total,
+            "tax_amount": total - subtotal,
+        }
+
+    def _cc_textile_tablet_cart_quantities(self, raw_lines):
+        quantities = defaultdict(float)
+        for raw_line in raw_lines or []:
+            product = self.env["product.product"].browse(int(raw_line.get("product_id") or 0)).exists()
+            if not product:
+                continue
+            quantity = float(raw_line.get("quantity") or 0.0)
+            if product.type == "combo":
+                combo_item = self.env["product.combo.item"].browse(
+                    int(raw_line.get("combo_item_id") or 0)
+                ).exists()
+                if combo_item and combo_item.product_id:
+                    quantities[combo_item.product_id.id] += quantity
+            else:
+                quantities[product.id] += quantity
+        return quantities
+
+    def _cc_textile_tablet_add_regular_product(self, product, quantity):
+        self.ensure_one()
+        values = self._cart_add(product_id=product.id, quantity=quantity, uom_id=product.uom_id.id)
+        if not values.get("quantity"):
+            raise UserError(values.get("warning") or _("The product is not available."))
+        return values
+
+    def _cc_textile_tablet_add_combo_product(self, product, combo_item, quantity):
+        self.ensure_one()
+        values = self.with_context(skip_cart_verification=True)._cart_add(
+            product_id=product.id,
+            quantity=quantity,
+            uom_id=product.uom_id.id,
+        )
+        parent_line = self.order_line.filtered(lambda line: line.id == values.get("line_id"))
+        if not parent_line:
+            raise UserError(values.get("warning") or _("The set could not be added."))
+
+        child_values = self.with_context(skip_cart_verification=True)._cart_add(
+            product_id=combo_item.product_id.id,
+            quantity=quantity,
+            uom_id=combo_item.product_id.uom_id.id,
+            linked_line_id=parent_line.id,
+            combo_item_id=combo_item.id,
+            product_custom_attribute_values=[],
+            no_variant_attribute_value_ids=[],
+        )
+        if not child_values.get("quantity"):
+            warning = child_values.get("warning") or _("The selected set option is not available.")
+            parent_line.unlink()
+            raise UserError(warning)
+
+        self._check_combo_quantities(parent_line)
+        self._verify_cart_after_update()
+        parent_line._check_validity()
+        return values
+
+    def _cc_textile_tablet_product_domain(self, order):
+        domain = Domain.AND([
+            Domain("active", "=", True),
+            Domain("sale_ok", "=", True),
+            Domain("company_id", "in", [False, order.company_id.id]),
+            Domain.OR([
+                Domain("type", "!=", "combo"),
+                Domain("product_tmpl_id.cc_textile_set_id", "!=", False),
+            ]),
+        ])
+        partner = order.partner_id.commercial_partner_id
+        customer_type = partner.cc_textile_customer_type_id
+        if customer_type:
+            domain &= Domain("product_tmpl_id.cc_textile_visible_customer_type_ids", "in", customer_type.id)
+        if partner.state_id:
+            domain &= Domain.OR([
+                Domain("product_tmpl_id.cc_textile_visible_state_ids", "=", False),
+                Domain("product_tmpl_id.cc_textile_visible_state_ids", "in", partner.state_id.id),
+            ])
+        return domain
+
+    def _cc_textile_tablet_prices(self, products):
+        self.ensure_one()
+        if not products:
+            return {}
+        if not self.pricelist_id:
+            return {product.id: product.lst_price for product in products}
+        return self.pricelist_id._get_products_price(
+            products=products,
+            quantity=1.0,
+            currency=self.currency_id,
+            date=self.date_order,
+        )
+
+    def _cc_textile_tablet_price(self, product, quantity=1.0):
+        self.ensure_one()
+        if not product:
+            return 0.0
+        quantity = quantity or 1.0
+        if not self.pricelist_id:
+            return product.lst_price
+        return self.pricelist_id._get_product_price(
+            product,
+            quantity=quantity,
+            currency=self.currency_id,
+            date=self.date_order,
+        )
+
+    def _cc_textile_tablet_product_payload(self, product, prices=None, cart_quantities=None):
+        self.ensure_one()
+        prices = prices or self._cc_textile_tablet_prices(product)
+        price = prices.get(product.id, product.lst_price)
+        stock = self._cc_textile_tablet_stock_payload(product, cart_quantities)
+        textile_set = product.product_tmpl_id.cc_textile_set_id
+        return {
+            "id": product.id,
+            "template_id": product.product_tmpl_id.id,
+            "name": product.with_context(display_default_code=False).display_name,
+            "display_name": product.display_name,
+            "default_code": product.default_code or "",
+            "barcode": product.barcode or "",
+            "category_id": product.categ_id.id,
+            "category": product.categ_id.display_name if product.categ_id else "",
+            "uom": product.uom_id.name,
+            "type": product.type,
+            "is_combo": product.type == "combo",
+            "is_textile_set": bool(textile_set),
+            "set_id": textile_set.id,
+            "set_option_count": len(textile_set.option_ids) if textile_set else 0,
+            "price": price,
+            "price_display": format_amount(self.env, price, self.currency_id),
+            "image_url": product._cc_textile_tablet_image_url(),
+            **stock,
+        }
+
+    def _cc_textile_tablet_combo_options_payload(self, product_id, raw_lines=None):
+        self.ensure_one()
+        product = self.env["product.product"].browse(product_id).exists()
+        if not product or product.type != "combo":
+            return []
+        textile_set = product.product_tmpl_id.cc_textile_set_id
+        if not textile_set:
+            return []
+
+        options = textile_set.option_ids.filtered(lambda option: option.product_id and option.combo_item_id)
+        prices = self._cc_textile_tablet_prices(product)
+        parent_price = prices.get(product.id, 0.0)
+        cart_quantities = self._cc_textile_tablet_cart_quantities(raw_lines or [])
+        rows = []
+        for option in options.sorted(lambda option: (option.sequence, option.display_name)):
+            stock = self._cc_textile_tablet_stock_payload(option.product_id, cart_quantities)
+            option_price = parent_price + option.combo_item_id.extra_price
+            rows.append({
+                "id": option.id,
+                "name": option.display_name,
+                "product_id": option.product_id.id,
+                "product_name": option.product_id.display_name,
+                "combo_item_id": option.combo_item_id.id,
+                "barcode": option.product_id.barcode or "",
+                "price": option_price,
+                "price_display": format_amount(self.env, option_price, self.currency_id),
+                "image_url": option.product_id._cc_textile_tablet_image_url(),
+                **stock,
+            })
+        return rows
+
+    def _cc_textile_tablet_stock_payload(self, product, cart_quantities=None):
+        self.ensure_one()
+        product = product.with_context(warehouse_id=self._get_shop_warehouse_id())
+        free_qty = product.free_qty
+        cart_qty = cart_quantities.get(product.id, 0.0) if cart_quantities is not None else self._get_cart_qty(product.id)
+        max_qty = False
+        if product.is_storable and not product.allow_out_of_stock_order:
+            max_qty = max(free_qty - cart_qty, 0.0)
+        available_qty = max_qty if max_qty is not False else free_qty
+        return {
+            "free_qty": free_qty,
+            "cart_qty": cart_qty,
+            "available_qty": available_qty,
+            "max_qty": max_qty,
+            "is_available": max_qty is False or max_qty > 0,
+            "allow_out_of_stock_order": product.allow_out_of_stock_order,
+            "is_storable": product.is_storable,
+        }
+
+    @api.model
+    def _cc_textile_tablet_default_website(self):
+        return self.env["website"].get_current_website() or self.env["website"].search([], limit=1)
+
+    @api.model
+    def _cc_textile_tablet_partner_payload(self, partner):
+        if not partner:
+            return {}
+        customer_type = partner.cc_textile_customer_type_id
+        mobile = partner.mobile if "mobile" in partner._fields else ""
+        phone = partner.phone or mobile or ""
+        return {
+            "id": partner.id,
+            "name": partner.display_name,
+            "phone": phone,
+            "mobile": mobile,
+            "vat": partner.vat or "",
+            "street": partner.street or "",
+            "state": partner.state_id.display_name if partner.state_id else "",
+            "customer_type": customer_type.display_name if customer_type else "",
+            "customer_type_id": customer_type.id,
+            "pricelist": partner.property_product_pricelist.display_name if partner.property_product_pricelist else "",
+            "approval_state": partner.cc_textile_approval_state,
+        }
+
+    @api.model
+    def _cc_textile_tablet_currency_payload(self, currency):
+        return {
+            "id": currency.id,
+            "name": currency.name,
+            "symbol": currency.symbol,
+            "position": currency.position,
+        }
+
+    @api.model
+    def _cc_textile_tablet_whatsapp_available(self):
+        return bool(
+            self.env["ir.module.module"].sudo().search_count([
+                ("name", "=", "whatsapp_sale"),
+                ("state", "=", "installed"),
+            ])
+            and self.env.registry.get("whatsapp.composer")
+        )
+
+
+class SaleOrderLine(models.Model):
+    _inherit = "sale.order.line"
+
+    def _cc_textile_tablet_line_payload(self):
+        self.ensure_one()
+        price_line = self._cc_textile_tablet_price_line()
+        price_lines = self._get_lines_with_price()
+        subtotal = sum(price_lines.mapped("price_subtotal"))
+        total = sum(price_lines.mapped("price_total"))
+        order = self.order_id
+        stock_product = price_line.product_id if price_line else self.product_id
+        stock = order._cc_textile_tablet_stock_payload(stock_product) if stock_product else {}
+        return {
+            "id": self.id,
+            "product_id": self.product_id.id,
+            "name": self.product_id.with_context(display_default_code=False).display_name,
+            "description": self.name,
+            "default_code": self.product_id.default_code or "",
+            "barcode": self.product_id.barcode or "",
+            "quantity": self.product_uom_qty,
+            "uom": self.product_uom_id.name,
+            "price_unit": price_line.price_unit if price_line else self.price_unit,
+            "price_manually_set": True,
+            "discount": self.discount,
+            "subtotal": subtotal,
+            "total": total,
+            "price_unit_display": format_amount(self.env, price_line.price_unit if price_line else self.price_unit, self.currency_id),
+            "subtotal_display": format_amount(self.env, subtotal, self.currency_id),
+            "total_display": format_amount(self.env, total, self.currency_id),
+            "is_combo": self.product_type == "combo",
+            "image_url": self.product_id._cc_textile_tablet_image_url(),
+            "linked_items": [
+                {
+                    "id": linked_line.id,
+                    "name": linked_line.product_id.with_context(display_default_code=False).display_name,
+                    "quantity": linked_line.product_uom_qty,
+                    "price_unit": linked_line.price_unit,
+                    "price_unit_display": format_amount(self.env, linked_line.price_unit, self.currency_id),
+                    "subtotal_display": format_amount(self.env, linked_line.price_subtotal, self.currency_id),
+                }
+                for linked_line in self.linked_line_ids.filtered("combo_item_id")
+            ],
+            **stock,
+        }
+
+    def _cc_textile_tablet_discount_line_payload(self):
+        self.ensure_one()
+        return {
+            "id": self.id,
+            "name": self.name,
+            "amount": self.price_subtotal,
+            "amount_display": format_amount(self.env, self.price_subtotal, self.currency_id),
+        }
+
+    def _cc_textile_tablet_price_line(self):
+        self.ensure_one()
+        if self.product_type == "combo":
+            return self.linked_line_ids.filtered("combo_item_id")[:1]
+        return self
+
+
+class ProductProduct(models.Model):
+    _inherit = "product.product"
+
+    def _cc_textile_tablet_image_url(self):
+        self.ensure_one()
+        return f"/web/image/product.product/{self.id}/image_128"

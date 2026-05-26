@@ -1,0 +1,389 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="cc_textile_tablet_sales.TabletSalesAction">
+        <div class="o_cc_ts">
+            <div t-if="state.loading" class="o_cc_ts_loading">
+                <i class="fa fa-spinner fa-spin me-2"/>
+                <span>Loading tablet sales...</span>
+            </div>
+            <t t-else="">
+                <nav class="o_cc_ts_steps">
+                    <button t-att-class="{'is-active': state.step === 1, 'is-done': state.step > 1}" t-on-click="() => this.setStep(1)">
+                        <span>1</span>
+                        <div><strong>Customer</strong><small>Select customer</small></div>
+                    </button>
+                    <button t-att-disabled="!hasOrder" t-att-class="{'is-active': state.step === 2, 'is-done': state.step > 2}" t-on-click="() => this.setStep(2)">
+                        <span>2</span>
+                        <div><strong>Products</strong><small>Add products</small></div>
+                    </button>
+                    <button t-att-disabled="!(order.lines || []).length" t-att-class="{'is-active': state.step === 3, 'is-done': state.step > 3}" t-on-click="() => this.setStep(3)">
+                        <span>3</span>
+                        <div><strong>Review</strong><small>Review order</small></div>
+                    </button>
+                    <button t-att-disabled="order.state !== 'sale'" t-att-class="{'is-active': state.step === 4}" t-on-click="() => this.setStep(4)">
+                        <span>4</span>
+                        <div><strong>Confirm</strong><small>Print or share</small></div>
+                    </button>
+                </nav>
+
+                <main class="o_cc_ts_shell" t-att-class="{'is-step-review': state.step === 3, 'is-step-confirm': state.step === 4}">
+                    <section class="o_cc_ts_workspace">
+                        <t t-if="state.step === 1">
+                            <div class="o_cc_ts_panel">
+                                <div class="o_cc_ts_panel_title">
+                                    <span><i class="fa fa-user"/></span>
+                                    <div>
+                                        <h2>Select Customer</h2>
+                                        <p>Select an existing customer or create a new one.</p>
+                                    </div>
+                                </div>
+                                <div class="o_cc_ts_customer_grid">
+                                    <div class="o_cc_ts_customer_list">
+                                        <div class="o_cc_ts_search">
+                                            <i class="fa fa-search"/>
+                                            <input type="search" placeholder="Search customer, mobile, GST" t-model="state.customerQuery" t-on-input="() => this.scheduleCustomerSearch()"/>
+                                        </div>
+                                        <div class="o_cc_ts_customer_cards">
+                                            <button t-foreach="state.customers" t-as="customer" t-key="customer.id" class="o_cc_ts_customer_card" t-on-click="() => this.selectCustomer(customer)">
+                                                <span class="o_cc_ts_round" t-esc="initials(customer.name)"/>
+                                                <div>
+                                                    <strong t-esc="customer.name"/>
+                                                    <small><i class="fa fa-phone me-1"/><t t-esc="customer.phone || '-'"/></small>
+                                                </div>
+                                                <em t-if="customer.customer_type" t-esc="customer.customer_type"/>
+                                            </button>
+                                        </div>
+                                        <button class="o_cc_ts_outline_action" t-on-click="() => this.toggleCustomerForm()">
+                                            <i class="fa fa-user-plus me-2"/>Create New Customer
+                                        </button>
+                                    </div>
+
+                                    <div class="o_cc_ts_customer_create" t-att-class="{'is-open': state.customerFormOpen}">
+                                        <div class="d-flex justify-content-between align-items-center mb-3">
+                                            <h3>Create New Customer</h3>
+                                            <button class="btn btn-light" t-on-click="() => this.toggleCustomerForm()"><i class="fa fa-times"/></button>
+                                        </div>
+                                        <label>Customer Name <span>*</span></label>
+                                        <input class="form-control" t-model="state.newCustomer.name" placeholder="Enter customer name"/>
+                                        <label>Mobile Number</label>
+                                        <input class="form-control" t-model="state.newCustomer.mobile" placeholder="Enter mobile number"/>
+                                        <label>GST / Tax ID</label>
+                                        <input class="form-control" t-model="state.newCustomer.vat" placeholder="Enter GST or Tax ID"/>
+                                        <label>Address</label>
+                                        <input class="form-control" t-model="state.newCustomer.street" placeholder="Enter address"/>
+                                        <label>Customer Type</label>
+                                        <select class="form-select" t-model="state.newCustomer.customer_type_id">
+                                            <option value="">Select type</option>
+                                            <option t-foreach="customerTypes" t-as="customerType" t-key="customerType.id" t-att-value="customerType.id">
+                                                <t t-esc="customerType.name"/>
+                                            </option>
+                                        </select>
+                                        <button class="o_cc_ts_primary w-100 mt-3" t-att-disabled="state.busy" t-on-click="() => this.createCustomer()">
+                                            <i class="fa fa-save me-2"/>Save Customer
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </t>
+
+                        <t t-if="state.step === 2">
+                            <div class="o_cc_ts_panel">
+                                <div class="o_cc_ts_panel_title">
+                                    <span><i class="fa fa-shopping-cart"/></span>
+                                    <div>
+                                        <h2>Add Products</h2>
+                                        <p>Scan a barcode or add products from category/search.</p>
+                                    </div>
+                                </div>
+                                <div class="o_cc_ts_segmented">
+                                    <button t-att-class="{'is-active': state.mode === 'scan'}" t-on-click="() => this.setMode('scan')">
+                                        <i class="fa fa-barcode me-2"/>
+                                        <span>Scan Barcode</span>
+                                        <small>Fast entry</small>
+                                    </button>
+                                    <button t-att-class="{'is-active': state.mode === 'browse'}" t-on-click="() => this.setMode('browse')">
+                                        <i class="fa fa-th-large me-2"/>
+                                        <span>Browse Products</span>
+                                        <small>Search and category</small>
+                                    </button>
+                                </div>
+
+                                <t t-if="state.mode === 'scan'">
+                                    <div class="o_cc_ts_scan_layout">
+                                        <div class="o_cc_ts_scan_box">
+                                            <div class="o_cc_ts_scan_frame">
+                                                <i class="fa fa-barcode"/>
+                                                <strong>Scan Barcode</strong>
+                                                <small>Point camera at barcode or enter it manually.</small>
+                                            </div>
+                                            <button class="o_cc_ts_outline_action" t-if="isBarcodeScannerSupported" t-on-click="() => this.openMobileScanner()">
+                                                <i class="fa fa-camera me-2"/>Open Camera Scanner
+                                            </button>
+                                            <div class="o_cc_ts_barcode_entry">
+                                                <input class="form-control" placeholder="Enter barcode manually" t-model="state.scanBarcodeValue" t-on-keydown="(ev) => this.onBarcodeKeydown(ev)"/>
+                                                <button class="btn btn-secondary" t-on-click="() => this.scanManualBarcode()">Find</button>
+                                            </div>
+                                        </div>
+
+                                        <div class="o_cc_ts_scan_result">
+                                            <t t-if="state.selectedProduct">
+                                                <div class="o_cc_ts_product_focus">
+                                                    <img t-att-src="state.selectedProduct.image_url" alt=""/>
+                                                    <div>
+                                                        <strong t-esc="state.selectedProduct.name"/>
+                                                        <small t-if="state.selectedProduct.default_code">SKU: <t t-esc="state.selectedProduct.default_code"/></small>
+                                                        <small t-if="state.selectedProduct.barcode">Barcode: <t t-esc="state.selectedProduct.barcode"/></small>
+                                                        <div class="o_cc_ts_price" t-esc="state.selectedProduct.price_display"/>
+                                                    </div>
+                                                </div>
+                                                <div class="o_cc_ts_stock_badge" t-att-class="{'is-low': !state.selectedProduct.is_available}">
+                                                    <i class="fa fa-info-circle"/>
+                                                    <span>Free Qty Available:</span>
+                                                    <strong><t t-esc="formatQty(state.selectedProduct.available_qty)"/> <t t-esc="state.selectedProduct.uom"/></strong>
+                                                </div>
+                                                <label class="o_cc_ts_label">Quantity</label>
+                                                <div class="o_cc_ts_qty_box">
+                                                    <button t-on-click="() => state.scanQuantity = Math.max(1, state.scanQuantity - 1)">-</button>
+                                                    <input type="number" min="1" t-model.number="state.scanQuantity"/>
+                                                    <button t-on-click="() => state.scanQuantity = state.scanQuantity + 1">+</button>
+                                                </div>
+                                                <t t-if="state.selectedProduct.is_combo">
+                                                <h3 class="mt-3">Select Set Option</h3>
+                                                    <div t-if="state.comboLoading" class="text-muted py-3">Loading options...</div>
+                                                    <div class="o_cc_ts_option_list">
+                                                        <button t-foreach="state.comboOptions" t-as="option" t-key="option.id" class="o_cc_ts_option_card" t-att-disabled="!option.is_available" t-on-click="() => this.addSelectedProduct(option)">
+                                                            <img t-att-src="option.image_url" alt=""/>
+                                                            <div>
+                                                                <strong t-esc="option.name"/>
+                                                                <small>Free: <t t-esc="formatQty(option.available_qty)"/></small>
+                                                            </div>
+                                                            <span t-esc="option.price_display"/>
+                                                        </button>
+                                                    </div>
+                                                </t>
+                                                <button t-else="" class="o_cc_ts_primary w-100 mt-3" t-att-disabled="!state.selectedProduct.is_available || state.busy" t-on-click="() => this.addSelectedProduct()">
+                                                    <i class="fa fa-plus-circle me-2"/>Add to Order
+                                                </button>
+                                            </t>
+                                            <t t-else="">
+                                                <div class="o_cc_ts_empty_focus">
+                                                    <i class="fa fa-barcode"/>
+                                                    <strong>No product selected</strong>
+                                                    <span>Scan or enter barcode to add product.</span>
+                                                </div>
+                                            </t>
+                                        </div>
+                                    </div>
+                                </t>
+
+                                <t t-if="state.mode === 'browse'">
+                                    <div class="o_cc_ts_search mt-3">
+                                        <i class="fa fa-search"/>
+                                        <input type="search" placeholder="Search product by name, SKU, barcode" t-model="state.productQuery" t-on-input="() => this.scheduleProductSearch()"/>
+                                    </div>
+                                    <div class="o_cc_ts_browse">
+                                        <aside class="o_cc_ts_category_rail">
+                                            <button t-att-class="{'is-active': !state.activeCategoryId}" t-on-click="() => this.setCategory(false)">All</button>
+                                            <button t-foreach="topCategories" t-as="category" t-key="category.id" t-att-class="{'is-active': state.activeCategoryId === category.id}" t-on-click="() => this.setCategory(category.id)">
+                                                <t t-esc="category.short_name"/>
+                                            </button>
+                                        </aside>
+                                        <section class="o_cc_ts_product_area">
+                                            <div t-if="childCategories.length" class="o_cc_ts_chips">
+                                                <button t-foreach="childCategories" t-as="category" t-key="category.id" t-on-click="() => this.setCategory(category.id)">
+                                                    <t t-esc="category.short_name"/>
+                                                </button>
+                                            </div>
+                                            <div class="o_cc_ts_product_scroll">
+                                                <div class="o_cc_ts_product_grid">
+                                                    <article t-foreach="state.products" t-as="product" t-key="product.id" class="o_cc_ts_product_card">
+                                                        <img t-att-src="product.image_url" alt=""/>
+                                                        <div class="o_cc_ts_product_body">
+                                                            <strong t-esc="product.name"/>
+                                                            <small t-if="product.default_code">SKU: <t t-esc="product.default_code"/></small>
+                                                            <span class="o_cc_ts_price" t-esc="product.price_display"/>
+                                                            <span class="o_cc_ts_free" t-att-class="{'is-low': !product.is_available}">
+                                                                Free Qty: <t t-esc="formatQty(product.available_qty)"/>
+                                                            </span>
+                                                        </div>
+                                                        <button t-att-disabled="!product.is_available || state.busy" t-on-click="() => this.addProduct(product)">
+                                                            <t t-if="product.is_combo">Choose</t>
+                                                            <t t-else="">Add</t>
+                                                        </button>
+                                                    </article>
+                                                </div>
+                                            </div>
+                                        </section>
+                                    </div>
+                                </t>
+                            </div>
+                        </t>
+
+                        <t t-if="state.step === 3">
+                            <div class="o_cc_ts_panel">
+                                <div class="o_cc_ts_panel_title">
+                                    <span><i class="fa fa-check-circle"/></span>
+                                    <div>
+                                        <h2>Review Order</h2>
+                                        <p>Adjust quantity, price, and discount before confirming.</p>
+                                    </div>
+                                </div>
+                                <div class="o_cc_ts_review_customer">
+                                    <span class="o_cc_ts_round" t-esc="selectedCustomerInitials"/>
+                                    <div>
+                                        <strong t-esc="order.partner?.name"/>
+                                        <small><i class="fa fa-phone me-1"/><t t-esc="order.partner?.phone || '-'"/></small>
+                                    </div>
+                                    <em t-if="order.partner?.customer_type" t-esc="order.partner.customer_type"/>
+                                </div>
+
+                                <div class="o_cc_ts_review_table_wrap">
+                                    <table class="o_cc_ts_review_table">
+                                        <thead>
+                                            <tr>
+                                                <th>Product</th>
+                                                <th>Free Qty</th>
+                                                <th>Unit Price</th>
+                                                <th>Qty</th>
+                                                <th>Disc. %</th>
+                                                <th class="text-end">Subtotal</th>
+                                                <th></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr t-foreach="order.lines || []" t-as="line" t-key="line.id">
+                                                <td class="o_cc_ts_review_product_cell" data-label="Product">
+                                                    <div class="o_cc_ts_line_product">
+                                                        <img t-att-src="line.image_url" alt=""/>
+                                                        <div>
+                                                            <strong t-esc="line.name"/>
+                                                            <small t-if="line.default_code">SKU: <t t-esc="line.default_code"/></small>
+                                                            <small t-if="line.linked_items.length" t-foreach="line.linked_items" t-as="item" t-key="item.id">
+                                                                <t t-esc="item.name"/> x <t t-esc="formatQty(item.quantity)"/>
+                                                            </small>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td data-label="Free Qty"><span t-att-class="{'text-danger': !line.is_available}"><t t-esc="formatQty(line.available_qty)"/></span></td>
+                                                <td data-label="Unit Price"><input class="form-control" type="number" step="0.01" t-att-value="line.price_unit" t-att-disabled="!canEditOrder" t-on-change="(ev) => this.onLineInput(line, 'price_unit', ev)"/></td>
+                                                <td data-label="Qty">
+                                                    <div class="o_cc_ts_qty_inline">
+                                                        <button t-att-disabled="!canEditOrder" t-on-click="() => this.changeLineQuantity(line, -1)">-</button>
+                                                        <input type="number" min="0" t-att-value="line.quantity" t-att-disabled="!canEditOrder" t-on-change="(ev) => this.onLineInput(line, 'quantity', ev)"/>
+                                                        <button t-att-disabled="!canEditOrder" t-on-click="() => this.changeLineQuantity(line, 1)">+</button>
+                                                    </div>
+                                                </td>
+                                                <td data-label="Disc. %"><input class="form-control" type="number" step="0.01" t-att-value="line.discount" t-att-disabled="!canEditOrder" t-on-change="(ev) => this.onLineInput(line, 'discount', ev)"/></td>
+                                                <td data-label="Subtotal" class="text-end fw-semibold o_cc_ts_review_subtotal" t-esc="line.subtotal_display"/>
+                                                <td class="o_cc_ts_review_remove"><button class="btn btn-link text-danger" t-att-disabled="!canEditOrder" t-on-click="() => this.removeLine(line)"><i class="fa fa-trash"/></button></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="o_cc_ts_discount_box">
+                                    <div class="o_cc_ts_discount_head">
+                                        <h3><i class="fa fa-tag me-2"/>Order Discount</h3>
+                                        <span t-if="order.amount_discount" t-esc="order.amount_discount_display"/>
+                                    </div>
+                                    <div class="o_cc_ts_discount_controls">
+                                        <div class="o_cc_ts_discount_types">
+                                            <button t-att-class="{'is-active': state.discountType === 'percent'}" t-on-click="() => state.discountType = 'percent'">
+                                                <i class="fa fa-percent me-2"/>Percentage
+                                            </button>
+                                            <button t-att-class="{'is-active': state.discountType === 'amount'}" t-on-click="() => state.discountType = 'amount'">
+                                                <i class="fa fa-money me-2"/>Fixed Amount
+                                            </button>
+                                        </div>
+                                        <div class="o_cc_ts_discount_apply">
+                                            <input class="form-control" type="number" step="0.01" t-model.number="state.discountValue" placeholder="Discount value"/>
+                                            <button class="btn btn-primary" t-att-disabled="!canEditOrder" t-on-click="() => this.applyOrderDiscount()">Apply</button>
+                                        </div>
+                                    </div>
+                                    <div t-if="(order.discount_lines || []).length" class="o_cc_ts_discount_lines">
+                                        <span t-foreach="order.discount_lines" t-as="discountLine" t-key="discountLine.id">
+                                            <t t-esc="discountLine.name"/>: <strong t-esc="discountLine.amount_display"/>
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="o_cc_ts_review_totals">
+                                    <div><span>Subtotal</span><strong t-esc="order.amount_untaxed_display"/></div>
+                                    <div><span>Tax</span><strong t-esc="order.amount_tax_display"/></div>
+                                    <div class="is-total"><span>Total</span><strong t-esc="order.amount_total_display"/></div>
+                                </div>
+                                <div class="o_cc_ts_review_actions">
+                                    <button class="o_cc_ts_outline_action" t-att-disabled="state.busy" t-on-click="() => this.setStep(2)">
+                                        <i class="fa fa-arrow-left me-2"/>Back to Products
+                                    </button>
+                                    <button class="o_cc_ts_primary" t-att-disabled="!canConfirmOrder || state.busy" t-on-click="() => this.confirmOrder()">
+                                        <i class="fa fa-check me-2"/>Confirm Sales Order
+                                    </button>
+                                </div>
+                            </div>
+                        </t>
+
+                        <t t-if="state.step === 4">
+                            <div class="o_cc_ts_panel">
+                                <div class="o_cc_ts_confirm">
+                                    <span><i class="fa fa-check"/></span>
+                                    <h2>Sales Order Ready</h2>
+                                    <p><t t-esc="order.name"/> is confirmed. You can print it, open the sale order, or send it on WhatsApp.</p>
+                                    <div class="o_cc_ts_confirm_actions">
+                                        <button class="o_cc_ts_primary" t-on-click="() => this.openOrder()"><i class="fa fa-external-link me-2"/>Open Sale Order</button>
+                                        <button class="o_cc_ts_outline_action" t-on-click="() => this.printOrder()"><i class="fa fa-print me-2"/>Print Order</button>
+                                        <button class="o_cc_ts_outline_action is-whatsapp" t-att-disabled="!order.whatsapp_available" t-on-click="() => this.sendWhatsapp()"><i class="fa fa-whatsapp me-2"/>Send WhatsApp</button>
+                                        <button class="o_cc_ts_outline_action" t-on-click="() => this.createNewOrder()"><i class="fa fa-plus-circle me-2"/>Create New Order</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </t>
+                    </section>
+
+                    <aside class="o_cc_ts_summary">
+                        <div class="o_cc_ts_summary_title">
+                            <i class="fa fa-shopping-cart"/>
+                            <h2>Current Order</h2>
+                        </div>
+                        <t t-if="hasOrder">
+                            <div class="o_cc_ts_summary_customer">
+                                <span class="o_cc_ts_round" t-esc="selectedCustomerInitials"/>
+                                <div>
+                                    <strong t-esc="order.partner?.name"/>
+                                    <small t-esc="order.partner?.phone || '-'"/>
+                                </div>
+                            </div>
+                            <div class="o_cc_ts_summary_lines">
+                                <div t-foreach="order.lines || []" t-as="line" t-key="line.id" class="o_cc_ts_summary_line">
+                                    <img t-att-src="line.image_url" alt=""/>
+                                    <div>
+                                        <strong t-esc="line.name"/>
+                                        <small><t t-esc="formatQty(line.quantity)"/> x <t t-esc="line.price_unit_display"/></small>
+                                    </div>
+                                    <span t-esc="line.subtotal_display"/>
+                                </div>
+                            </div>
+                            <div class="o_cc_ts_totals">
+                                <div><span>Subtotal</span><strong t-esc="order.amount_untaxed_display"/></div>
+                                <div><span>Tax</span><strong t-esc="order.amount_tax_display"/></div>
+                                <div class="is-total"><span>Total</span><strong t-esc="order.amount_total_display"/></div>
+                            </div>
+                            <button t-if="state.step &lt; 3" class="o_cc_ts_primary w-100" t-att-disabled="!(order.lines || []).length" t-on-click="() => this.setStep(3)">
+                                Next: Review Order
+                            </button>
+                            <button t-if="state.step === 3" class="o_cc_ts_primary w-100" t-att-disabled="!canConfirmOrder || state.busy" t-on-click="() => this.confirmOrder()">
+                                Confirm Sales Order
+                            </button>
+                        </t>
+                        <t t-else="">
+                            <div class="o_cc_ts_empty_order">
+                                <i class="fa fa-shopping-basket"/>
+                                <strong>No customer selected</strong>
+                                <span>Select a customer to start the order.</span>
+                            </div>
+                        </t>
+                    </aside>
+                </main>
+            </t>
+        </div>
+    </t>
+</templates>
