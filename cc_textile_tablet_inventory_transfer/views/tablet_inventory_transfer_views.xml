@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_cc_textile_tablet_inventory_transfer" model="ir.actions.client">
+        <field name="name">Tablet Inward Entry</field>
+        <field name="tag">cc_textile_tablet_inventory_transfer.action</field>
+    </record>
+
+    <menuitem
+        id="menu_cc_textile_tablet_inventory_transfer"
+        name="Tablet Inward Entry"
+        parent="stock.menu_stock_warehouse_mgmt"
+        action="action_cc_textile_tablet_inventory_transfer"
+        groups="stock.group_stock_user"
+        sequence="0"
+    />
+</odoo>

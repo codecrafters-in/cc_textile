@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="manual_inward_view_list" model="ir.ui.view">
+        <field name="name">cc.textile.manual.inward.list</field>
+        <field name="model">cc.textile.manual.inward</field>
+        <field name="arch" type="xml">
+            <list
+                string="Manual Inward References"
+                decoration-muted="state == 'cancelled'"
+                decoration-success="state == 'done'"
+                decoration-warning="state in ['submitted', 'mapped']"
+            >
+                <field name="name"/>
+                <field name="date"/>
+                <field name="vendor_id"/>
+                <field name="warehouse_id"/>
+                <field name="source_is_tablet" optional="hide"/>
+                <field name="line_count"/>
+                <field name="source_photo_count"/>
+                <field name="verification_photo_count" optional="hide"/>
+                <field name="purchase_order_id" optional="show"/>
+                <field name="receipt_count" optional="show"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="manual_inward_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.manual.inward.form</field>
+        <field name="model">cc.textile.manual.inward</field>
+        <field name="arch" type="xml">
+            <form string="Manual Inward Reference">
+                <header>
+                    <button
+                        name="action_submit"
+                        string="Submit"
+                        type="object"
+                        class="btn-primary"
+                        invisible="state != 'draft'"
+                    />
+                    <button
+                        name="action_mark_mapped"
+                        string="Mark Mapped"
+                        type="object"
+                        groups="cc_textile_tablet_inventory_transfer.group_manual_inward_office"
+                        invisible="state not in ['draft', 'submitted']"
+                    />
+                    <button
+                        name="action_create_purchase_order"
+                        string="Create RFQ/PO"
+                        type="object"
+                        class="btn-primary"
+                        groups="cc_textile_tablet_inventory_transfer.group_manual_inward_office,purchase.group_purchase_user"
+                        invisible="state not in ['submitted', 'mapped'] or purchase_order_id"
+                    />
+                    <button
+                        name="action_create_direct_receipt"
+                        string="Create Receipt Only"
+                        type="object"
+                        groups="cc_textile_tablet_inventory_transfer.group_manual_inward_office,stock.group_stock_user"
+                        invisible="state not in ['submitted', 'mapped'] or direct_receipt_id"
+                    />
+                    <button
+                        name="action_mark_done"
+                        string="Mark Office Processed"
+                        type="object"
+                        class="btn-primary"
+                        groups="cc_textile_tablet_inventory_transfer.group_manual_inward_office"
+                        invisible="state not in ['po_created', 'receipt_created']"
+                    />
+                    <button
+                        name="action_cancel"
+                        string="Cancel"
+                        type="object"
+                        groups="stock.group_stock_manager"
+                        invisible="state in ['cancelled', 'done']"
+                    />
+                    <field name="state" widget="statusbar" statusbar_visible="draft,submitted,mapped,po_created,receipt_created,done"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Submitted" bg_color="text-bg-warning" invisible="state != 'submitted'"/>
+                    <widget name="web_ribbon" title="Office Processed" bg_color="text-bg-success" invisible="state != 'done'"/>
+                    <widget name="web_ribbon" title="Cancelled" bg_color="text-bg-danger" invisible="state != 'cancelled'"/>
+                    <div class="oe_button_box" name="button_box">
+                        <button
+                            name="action_view_purchase_order"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-shopping-cart"
+                            invisible="not purchase_order_id"
+                        >
+                            <field name="purchase_order_count" widget="statinfo" string="RFQ/PO"/>
+                        </button>
+                        <button
+                            name="action_view_receipts"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-truck"
+                            invisible="receipt_count == 0"
+                        >
+                            <field name="receipt_count" widget="statinfo" string="Receipts"/>
+                        </button>
+                        <button
+                            name="action_view_stock_reference"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-link"
+                            invisible="not stock_reference_id"
+                        >
+                            <div class="o_stat_info">
+                                <span class="o_stat_text">Reference</span>
+                            </div>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="vendor_id" readonly="state not in ['draft', 'submitted']"/>
+                            <field name="warehouse_id" readonly="state not in ['draft', 'submitted']"/>
+                            <field name="company_id"/>
+                            <field name="user_id"/>
+                            <field name="date"/>
+                            <field name="source_is_tablet"/>
+                        </group>
+                        <group>
+                            <field name="stock_reference_id"/>
+                            <field name="purchase_order_id"/>
+                            <field name="direct_receipt_id"/>
+                            <field name="receipt_ids" widget="many2many_tags"/>
+                            <field name="tablet_token" invisible="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Items" name="items">
+                            <field name="line_ids" readonly="state in ['done', 'cancelled']">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field
+                                        name="source_preview_attachment_id"
+                                        string="Tablet Photo"
+                                        widget="image"
+                                        readonly="1"
+                                        options="{'preview_image': 'datas', 'size': [72, 56], 'zoom': True, 'img_class': 'object-fit-cover rounded'}"
+                                    />
+                                    <field name="description"/>
+                                    <field name="quantity"/>
+                                    <field name="unit_text"/>
+                                    <field name="source_photo_count" string="Tablet Photos"/>
+                                    <field
+                                        name="verification_preview_attachment_id"
+                                        string="Office Photo"
+                                        widget="image"
+                                        readonly="1"
+                                        groups="cc_textile_tablet_inventory_transfer.group_manual_inward_office,stock.group_stock_manager"
+                                        optional="hide"
+                                        options="{'preview_image': 'datas', 'size': [72, 56], 'zoom': True, 'img_class': 'object-fit-cover rounded'}"
+                                    />
+                                    <field name="mapped_product_id" groups="cc_textile_tablet_inventory_transfer.group_manual_inward_office,stock.group_stock_manager"/>
+                                    <field name="mapped_quantity" groups="cc_textile_tablet_inventory_transfer.group_manual_inward_office,stock.group_stock_manager"/>
+                                    <field name="mapped_uom_id" groups="cc_textile_tablet_inventory_transfer.group_manual_inward_office,stock.group_stock_manager"/>
+                                    <field name="verification_photo_count" string="Office Photos" groups="cc_textile_tablet_inventory_transfer.group_manual_inward_office,stock.group_stock_manager"/>
+                                    <field name="is_mapped" widget="boolean_toggle" readonly="1" groups="cc_textile_tablet_inventory_transfer.group_manual_inward_office,stock.group_stock_manager"/>
+                                </list>
+                                <form string="Manual Item">
+                                    <group>
+                                        <group string="Tablet Entry">
+                                            <field
+                                                name="source_preview_attachment_id"
+                                                widget="image"
+                                                readonly="1"
+                                                options="{'preview_image': 'datas', 'size': [240, 180], 'zoom': True, 'img_class': 'object-fit-cover rounded'}"
+                                            />
+                                            <field name="description"/>
+                                            <field name="quantity"/>
+                                            <field name="unit_text"/>
+                                            <field name="notes"/>
+                                            <field name="source_attachment_ids" widget="many2many_binary"/>
+                                        </group>
+                                        <group string="Office Mapping" groups="cc_textile_tablet_inventory_transfer.group_manual_inward_office,stock.group_stock_manager">
+                                            <field
+                                                name="verification_preview_attachment_id"
+                                                widget="image"
+                                                readonly="1"
+                                                options="{'preview_image': 'datas', 'size': [240, 180], 'zoom': True, 'img_class': 'object-fit-cover rounded'}"
+                                            />
+                                            <field name="mapped_product_id"/>
+                                            <field name="mapped_quantity"/>
+                                            <field name="mapped_uom_id"/>
+                                            <field name="is_mapped" readonly="1"/>
+                                            <field name="verification_attachment_ids" widget="many2many_binary"/>
+                                            <field name="purchase_line_id"/>
+                                            <field name="stock_move_id"/>
+                                        </group>
+                                    </group>
+                                </form>
+                            </field>
+                        </page>
+                        <page string="Summary" name="summary">
+                            <group>
+                                <group string="Counts">
+                                    <field name="line_count"/>
+                                    <field name="mapped_line_count"/>
+                                    <field name="total_quantity"/>
+                                    <field name="source_photo_count"/>
+                                    <field name="verification_photo_count"/>
+                                </group>
+                                <group string="Office Documents">
+                                    <field name="stock_reference_id"/>
+                                    <field name="purchase_order_id"/>
+                                    <field name="direct_receipt_id"/>
+                                    <field name="receipt_count"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="note" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="manual_inward_view_search" model="ir.ui.view">
+        <field name="name">cc.textile.manual.inward.search</field>
+        <field name="model">cc.textile.manual.inward</field>
+        <field name="arch" type="xml">
+            <search string="Manual Inward References">
+                <field name="name"/>
+                <field name="vendor_id"/>
+                <field name="warehouse_id"/>
+                <filter name="submitted" string="To Process" domain="[('state', 'in', ['submitted', 'mapped'])]"/>
+                <filter name="unmapped" string="Unmapped" domain="[('state', 'in', ['submitted', 'mapped']), ('line_ids.is_mapped', '=', False)]"/>
+                <filter name="tablet_created" string="Tablet Created" domain="[('source_is_tablet', '=', True)]"/>
+                <filter name="done" string="Office Processed" domain="[('state', '=', 'done')]"/>
+                <filter name="cancelled" string="Cancelled" domain="[('state', '=', 'cancelled')]"/>
+                <separator/>
+                <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                <filter name="group_vendor" string="Vendor" context="{'group_by': 'vendor_id'}"/>
+                <filter name="group_warehouse" string="Warehouse" context="{'group_by': 'warehouse_id'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_manual_inward_references" model="ir.actions.act_window">
+        <field name="name">Manual Inward References</field>
+        <field name="res_model">cc.textile.manual.inward</field>
+        <field name="view_mode">list,form,activity</field>
+        <field name="search_view_id" ref="manual_inward_view_search"/>
+        <field name="context">{'search_default_submitted': 1}</field>
+    </record>
+
+    <menuitem
+        id="menu_manual_inward_references"
+        name="Manual Inward References"
+        parent="stock.menu_stock_transfers"
+        action="action_manual_inward_references"
+        groups="stock.group_stock_user"
+        sequence="4"
+    />
+</odoo>

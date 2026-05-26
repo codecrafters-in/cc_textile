@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_manual_inward_stock_user,cc.textile.manual.inward stock user,model_cc_textile_manual_inward,stock.group_stock_user,1,1,1,0
+access_manual_inward_office,cc.textile.manual.inward office,model_cc_textile_manual_inward,cc_textile_tablet_inventory_transfer.group_manual_inward_office,1,1,1,0
+access_manual_inward_manager,cc.textile.manual.inward manager,model_cc_textile_manual_inward,stock.group_stock_manager,1,1,1,1
+access_manual_inward_line_stock_user,cc.textile.manual.inward.line stock user,model_cc_textile_manual_inward_line,stock.group_stock_user,1,1,1,0
+access_manual_inward_line_office,cc.textile.manual.inward.line office,model_cc_textile_manual_inward_line,cc_textile_tablet_inventory_transfer.group_manual_inward_office,1,1,1,0
+access_manual_inward_line_manager,cc.textile.manual.inward.line manager,model_cc_textile_manual_inward_line,stock.group_stock_manager,1,1,1,1

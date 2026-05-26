@@ -1,0 +1,472 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="cc_textile_tablet_inventory_transfer.Action">
+        <div t-attf-class="cc-ti o_action h-100 bg-body text-body #{state.showSummary ? 'cc-ti-summary-open' : ''}">
+            <t t-if="state.loading">
+                <div class="d-flex h-100 align-items-center justify-content-center">
+                    <div class="spinner-border text-primary" role="status"/>
+                </div>
+            </t>
+            <t t-elif="state.loadError">
+                <div class="container py-5">
+                    <div class="alert alert-danger d-flex align-items-start gap-3">
+                        <i class="fa fa-exclamation-triangle mt-1"/>
+                        <div class="flex-grow-1">
+                            <div class="fw-semibold">Could not load tablet inward entry</div>
+                            <div class="small" t-esc="state.loadError"/>
+                            <button class="btn btn-outline-danger btn-sm mt-3" type="button" t-on-click="loadData">Retry</button>
+                        </div>
+                    </div>
+                </div>
+            </t>
+            <t t-else="">
+                <div class="container-fluid py-3 py-lg-4">
+                    <div class="d-flex align-items-center justify-content-between gap-3 mb-3 border-bottom pb-3">
+                        <div class="d-flex align-items-center gap-3 min-w-0">
+                            <span class="cc-ti-icon d-inline-flex align-items-center justify-content-center rounded-3 bg-primary text-white">
+                                <i class="fa fa-clipboard"/>
+                            </span>
+                            <div class="min-w-0">
+                                <h2 class="h4 mb-0 text-truncate">Tablet Inward Entry</h2>
+                                <div class="small text-muted text-truncate" t-esc="state.warehouse.name || state.user.company"/>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 min-w-0">
+                            <span class="cc-ti-user d-inline-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary">
+                                <i class="fa fa-user"/>
+                            </span>
+                            <div class="d-none d-sm-block min-w-0">
+                                <div class="fw-semibold text-truncate" t-esc="state.user.name"/>
+                                <div class="small text-muted text-truncate" t-esc="state.warehouse.name"/>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="cc-ti-stepper d-flex align-items-center gap-2 gap-lg-3 mb-3 mb-lg-4 overflow-auto pb-1">
+                        <t t-foreach="steps" t-as="step" t-key="step.key">
+                            <button
+                                type="button"
+                                t-attf-class="btn p-0 border-0 bg-transparent text-start flex-shrink-0 cc-ti-step #{stepState(step.key)}"
+                                t-on-click="() => this.setStep(step.key)"
+                            >
+                                <span class="cc-ti-step-dot d-inline-flex align-items-center justify-content-center rounded-circle border">
+                                    <t t-if="stepState(step.key) === 'done'"><i class="fa fa-check"/></t>
+                                    <t t-else=""><t t-esc="step_index + 1"/></t>
+                                </span>
+                                <span class="ms-2 align-middle">
+                                    <span class="fw-semibold" t-esc="step.label"/>
+                                    <span class="d-none d-md-block small text-muted" t-esc="step.sublabel"/>
+                                </span>
+                            </button>
+                            <div t-if="step_index + 1 !== steps.length" class="cc-ti-step-line flex-grow-1 d-none d-md-block"/>
+                        </t>
+                    </div>
+
+                    <div class="row g-3 g-xl-4">
+                        <main class="col-12 col-lg-8 col-xl-9">
+                            <section class="card shadow-sm border-0">
+                                <div class="card-body p-3 p-lg-4">
+                                    <t t-if="state.step === 'vendor'">
+                                        <div class="d-flex align-items-start gap-3 mb-3">
+                                            <span class="cc-ti-section-icon d-inline-flex align-items-center justify-content-center rounded-circle bg-primary text-white">
+                                                <i class="fa fa-user-circle"/>
+                                            </span>
+                                            <div>
+                                                <h3 class="h4 mb-1">Select Vendor</h3>
+                                                <p class="text-muted mb-0">Choose the dealer who sent this inventory.</p>
+                                            </div>
+                                        </div>
+                                        <div class="input-group mb-3">
+                                            <span class="input-group-text"><i class="fa fa-search"/></span>
+                                            <input
+                                                class="form-control"
+                                                placeholder="Search vendor by name, phone, or city"
+                                                t-model="state.vendorQuery"
+                                                t-on-keydown="onVendorSearchKeydown"
+                                            />
+                                            <button class="btn btn-outline-primary" type="button" t-on-click="searchVendors">Search</button>
+                                        </div>
+                                        <div class="list-group mb-3">
+                                            <t t-foreach="state.vendors" t-as="vendor" t-key="vendor.id">
+                                                <button
+                                                    type="button"
+                                                    t-attf-class="list-group-item list-group-item-action p-3 #{state.selectedVendor &amp;&amp; state.selectedVendor.id === vendor.id ? 'active' : ''}"
+                                                    t-on-click="() => this.selectVendor(vendor)"
+                                                >
+                                                    <div class="d-flex align-items-center gap-3">
+                                                        <span class="cc-ti-avatar rounded-circle d-inline-flex align-items-center justify-content-center">
+                                                            <t t-esc="vendor.name.slice(0, 2).toUpperCase()"/>
+                                                        </span>
+                                                        <div class="min-w-0 flex-grow-1">
+                                                            <div class="fw-semibold text-truncate" t-esc="vendor.name"/>
+                                                            <div class="small opacity-75 text-truncate">
+                                                                <i class="fa fa-phone me-1"/> <t t-esc="vendor.phone || '-'"/>
+                                                                <span class="mx-2">·</span>
+                                                                <i class="fa fa-map-marker me-1"/> <t t-esc="vendorLocation(vendor)"/>
+                                                            </div>
+                                                        </div>
+                                                        <span class="badge text-bg-success">Vendor</span>
+                                                    </div>
+                                                </button>
+                                            </t>
+                                        </div>
+                                        <button class="btn btn-outline-primary" type="button" t-on-click="() => state.showVendorForm = !state.showVendorForm">
+                                            <i class="fa fa-plus me-2"/>Create Vendor
+                                        </button>
+                                        <div t-if="state.showVendorForm" class="border rounded p-3 mt-3">
+                                            <div class="alert alert-info py-2 small mb-3">
+                                                Use this only when the vendor is not already in the list.
+                                            </div>
+                                            <div class="row g-2">
+                                                <div class="col-12 col-md-6">
+                                                    <label class="form-label">Vendor Name</label>
+                                                    <input class="form-control" t-model="state.newVendor.name"/>
+                                                </div>
+                                                <div class="col-12 col-md-6">
+                                                    <label class="form-label">Phone</label>
+                                                    <input class="form-control" t-model="state.newVendor.phone"/>
+                                                </div>
+                                                <div class="col-12 col-md-6">
+                                                    <label class="form-label">Mobile</label>
+                                                    <input class="form-control" t-model="state.newVendor.mobile"/>
+                                                </div>
+                                                <div class="col-6 col-md-3">
+                                                    <label class="form-label">City</label>
+                                                    <input class="form-control" t-model="state.newVendor.city"/>
+                                                </div>
+                                                <div class="col-6 col-md-3">
+                                                    <label class="form-label">State</label>
+                                                    <input class="form-control" t-model="state.newVendor.state"/>
+                                                </div>
+                                            </div>
+                                            <div class="mt-3 d-flex justify-content-end">
+                                                <button class="btn btn-primary" type="button" t-on-click="createVendor" t-att-disabled="!canCreateVendor">Save Vendor</button>
+                                            </div>
+                                        </div>
+                                    </t>
+
+                                    <t t-if="state.step === 'items'">
+                                        <div class="d-flex align-items-start gap-3 mb-3">
+                                            <span class="cc-ti-section-icon d-inline-flex align-items-center justify-content-center rounded-circle bg-primary text-white">
+                                                <i class="fa fa-list"/>
+                                            </span>
+                                            <div class="min-w-0">
+                                                <h3 class="h4 mb-1">Add Manual Items</h3>
+                                                <p class="text-muted mb-0">Type what was received and attach photos.</p>
+                                            </div>
+                                        </div>
+                                        <div t-if="state.selectedVendor" class="alert alert-success d-flex align-items-center gap-3">
+                                            <span class="cc-ti-avatar rounded-circle d-inline-flex align-items-center justify-content-center">
+                                                <t t-esc="state.selectedVendor.name.slice(0, 2).toUpperCase()"/>
+                                            </span>
+                                            <div class="min-w-0">
+                                                <div class="fw-semibold text-truncate" t-esc="state.selectedVendor.name"/>
+                                                <div class="small text-truncate" t-esc="vendorContact(state.selectedVendor)"/>
+                                            </div>
+                                        </div>
+                                        <div class="border rounded p-3 mb-3">
+                                            <div class="row g-3">
+                                                <div class="col-12 col-xl-4">
+                                                    <div class="border rounded p-2 h-100">
+                                                        <div class="cc-ti-photo-grid mb-2">
+                                                            <t t-foreach="state.item.photos" t-as="photo" t-key="photo_index">
+                                                                <div class="position-relative">
+                                                                    <button class="cc-ti-photo-button p-0 border-0 bg-transparent w-100" type="button" t-on-click="() => this.openPhotoPreview(photo, state.item.description)">
+                                                                        <img class="img-fluid rounded object-fit-cover w-100" t-att-src="photo.preview"/>
+                                                                    </button>
+                                                                    <button class="btn btn-sm btn-light position-absolute top-0 end-0 m-1" type="button" t-on-click="() => this.removePhoto(photo_index)">
+                                                                        <i class="fa fa-times"/>
+                                                                    </button>
+                                                                </div>
+                                                            </t>
+                                                        </div>
+                                                        <div class="d-grid gap-2">
+                                                            <label class="btn btn-outline-primary mb-0">
+                                                                <i class="fa fa-camera me-2"/>Take Photo
+                                                                <input
+                                                                    class="d-none"
+                                                                    type="file"
+                                                                    accept="image/*"
+                                                                    capture="environment"
+                                                                    t-on-change="addPhotosFromInput"
+                                                                />
+                                                            </label>
+                                                            <label class="btn btn-outline-secondary mb-0">
+                                                                <i class="fa fa-upload me-2"/>Upload from Gallery
+                                                                <input
+                                                                    class="d-none"
+                                                                    type="file"
+                                                                    accept="image/*"
+                                                                    multiple="multiple"
+                                                                    t-on-change="addPhotosFromInput"
+                                                                />
+                                                            </label>
+                                                        </div>
+                                                        <div t-if="!state.item.photos.length" class="small text-muted mt-2">
+                                                            Add at least one photo so office can identify the item.
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-12 col-xl-8">
+                                                    <label class="form-label">Item Description</label>
+                                                    <input class="form-control mb-3" placeholder="Type what you received" t-model="state.item.description"/>
+                                                    <label class="form-label">Quantity</label>
+                                                    <div class="input-group mb-3">
+                                                        <button class="btn btn-outline-secondary" type="button" t-on-click="decrementQuantity"><i class="fa fa-minus"/></button>
+                                                        <input class="form-control text-center" type="number" min="1" t-model.number="state.item.quantity"/>
+                                                        <button class="btn btn-outline-secondary" type="button" t-on-click="incrementQuantity"><i class="fa fa-plus"/></button>
+                                                    </div>
+                                                    <label class="form-label">Unit Seen</label>
+                                                    <input class="form-control mb-3" placeholder="bags, boxes, rolls, meters, pieces" t-model="state.item.unit_text"/>
+                                                    <label class="form-label">Notes</label>
+                                                    <textarea class="form-control mb-3" rows="2" placeholder="Brand, size, condition, or other detail" t-model="state.item.notes"/>
+                                                    <button class="btn btn-primary w-100" type="button" t-on-click="addItem" t-att-disabled="!canAddItem">
+                                                        <i class="fa fa-plus-circle me-2"/>Add Item
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <h4 class="h5">Added Items</h4>
+                                        <div class="list-group">
+                                            <t t-foreach="state.lines" t-as="line" t-key="line_index">
+                                                <div class="list-group-item">
+                                                    <div class="d-flex gap-3 align-items-center">
+                                                        <button t-if="line.photos.length" class="cc-ti-photo-button p-0 border-0 bg-transparent" type="button" t-on-click="() => this.openPhotoPreview(line.photos[0], line.description)">
+                                                            <img class="cc-ti-line-thumb rounded object-fit-cover" t-att-src="line.photos[0].preview"/>
+                                                        </button>
+                                                        <div t-else="" class="cc-ti-line-thumb rounded bg-body-secondary d-flex align-items-center justify-content-center"><i class="fa fa-image text-muted"/></div>
+                                                        <div class="min-w-0 flex-grow-1">
+                                                            <div class="fw-semibold text-wrap" t-esc="line.description"/>
+                                                            <div class="small text-muted">
+                                                                <t t-esc="line.quantity"/> <t t-esc="line.unit_text"/> received
+                                                                <span class="mx-1">·</span>
+                                                                <t t-esc="line.photos.length"/> photos
+                                                            </div>
+                                                        </div>
+                                                        <div class="btn-group flex-shrink-0">
+                                                            <button class="btn btn-outline-secondary btn-sm" type="button" t-on-click="() => this.editItem(line_index)"><i class="fa fa-pencil"/></button>
+                                                            <button class="btn btn-outline-danger btn-sm" type="button" t-on-click="() => this.removeItem(line_index)"><i class="fa fa-trash"/></button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </t>
+                                        </div>
+                                    </t>
+
+                                    <t t-if="state.step === 'review'">
+                                        <div class="d-flex align-items-start gap-3 mb-3">
+                                            <span class="cc-ti-section-icon d-inline-flex align-items-center justify-content-center rounded-circle bg-primary text-white">
+                                                <i class="fa fa-check-square-o"/>
+                                            </span>
+                                            <div>
+                                                <h3 class="h4 mb-1">Review Before Sending</h3>
+                                                <p class="text-muted mb-0">Office will map these lines to real products and create the receipt or purchase order.</p>
+                                            </div>
+                                        </div>
+                                        <div t-if="state.selectedVendor" class="border rounded p-3 mb-3">
+                                            <div class="fw-semibold" t-esc="state.selectedVendor.name"/>
+                                            <div class="small text-muted" t-esc="vendorContact(state.selectedVendor)"/>
+                                        </div>
+                                        <div class="list-group mb-3">
+                                            <t t-foreach="state.lines" t-as="line" t-key="line_index">
+                                                <div class="list-group-item">
+                                                    <div class="row g-3 align-items-center">
+                                                        <div class="col-12 col-sm-5 d-flex gap-3 align-items-center">
+                                                            <button t-if="line.photos.length" class="cc-ti-photo-button p-0 border-0 bg-transparent" type="button" t-on-click="() => this.openPhotoPreview(line.photos[0], line.description)">
+                                                                <img class="cc-ti-line-thumb rounded object-fit-cover" t-att-src="line.photos[0].preview"/>
+                                                            </button>
+                                                            <div class="min-w-0">
+                                                                <div class="fw-semibold text-wrap" t-esc="line.description"/>
+                                                                <span class="badge text-bg-warning">Pending office mapping</span>
+                                                            </div>
+                                                        </div>
+                                                        <div class="col-6 col-sm-2">
+                                                            <div class="small text-muted">Quantity</div>
+                                                            <div class="fw-semibold"><t t-esc="line.quantity"/> <t t-esc="line.unit_text"/></div>
+                                                        </div>
+                                                        <div class="col-6 col-sm-2">
+                                                            <div class="small text-muted">Photos</div>
+                                                            <div class="fw-semibold" t-esc="line.photos.length"/>
+                                                        </div>
+                                                        <div class="col-12 col-sm-3 text-sm-end">
+                                                            <button class="btn btn-outline-secondary btn-sm me-1" type="button" t-on-click="() => this.editItem(line_index)">
+                                                                <i class="fa fa-pencil me-1"/>Edit
+                                                            </button>
+                                                            <button class="btn btn-outline-danger btn-sm" type="button" t-on-click="() => this.removeItem(line_index)">
+                                                                <i class="fa fa-trash"/>
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </t>
+                                        </div>
+                                        <label class="form-label">Entry Notes</label>
+                                        <textarea class="form-control" rows="3" placeholder="Any extra detail for office team" t-model="state.note"/>
+                                    </t>
+
+                                    <t t-if="state.step === 'complete'">
+                                        <div class="text-center py-4 py-lg-5">
+                                            <div class="cc-ti-complete rounded-circle bg-success text-white d-inline-flex align-items-center justify-content-center mb-3">
+                                                <i class="fa fa-check"/>
+                                            </div>
+                                            <h3 class="h4">Entry Submitted</h3>
+                                            <p class="text-muted mb-3">Office team will map products and create the real receipt or purchase order.</p>
+                                            <div class="border rounded p-3 mx-auto text-start cc-ti-complete-card">
+                                                <div class="d-flex justify-content-between gap-3 border-bottom py-2">
+                                                    <span class="text-muted flex-shrink-0">Reference</span>
+                                                    <span class="fw-semibold min-w-0 text-break text-end" t-esc="state.submittedEntry.name"/>
+                                                </div>
+                                                <div class="d-flex justify-content-between gap-3 border-bottom py-2">
+                                                    <span class="text-muted flex-shrink-0">Vendor</span>
+                                                    <span class="fw-semibold min-w-0 text-break text-end" t-esc="state.submittedEntry.vendor.name"/>
+                                                </div>
+                                                <div class="d-flex justify-content-between gap-3 border-bottom py-2">
+                                                    <span class="text-muted flex-shrink-0">Total lines</span>
+                                                    <span class="fw-semibold min-w-0 text-break text-end" t-esc="state.submittedEntry.line_count"/>
+                                                </div>
+                                                <div class="d-flex justify-content-between gap-3 py-2">
+                                                    <span class="text-muted flex-shrink-0">Photos</span>
+                                                    <span class="fw-semibold min-w-0 text-break text-end" t-esc="state.submittedEntry.source_photo_count"/>
+                                                </div>
+                                            </div>
+                                            <button class="btn btn-primary mt-4" type="button" t-on-click="startNewEntry">
+                                                <i class="fa fa-plus me-2"/>Start New Entry
+                                            </button>
+                                        </div>
+                                    </t>
+                                </div>
+                            </section>
+                        </main>
+
+                        <aside class="col-lg-4 col-xl-3 d-none d-lg-block">
+                            <t t-call="cc_textile_tablet_inventory_transfer.SummaryPanel"/>
+                        </aside>
+                    </div>
+                </div>
+
+                <div class="cc-ti-mobile-actions d-lg-none bg-body border-top shadow-lg p-2">
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-secondary flex-fill" type="button" t-on-click="() => state.showSummary = true">
+                            <i class="fa fa-list me-2"/>Summary
+                        </button>
+                        <button
+                            t-if="state.step === 'vendor'"
+                            class="btn btn-primary flex-fill"
+                            type="button"
+                            t-on-click="() => this.setStep('items')"
+                            t-att-disabled="!state.selectedVendor"
+                        >Next</button>
+                        <button
+                            t-if="state.step === 'items'"
+                            class="btn btn-primary flex-fill"
+                            type="button"
+                            t-on-click="() => this.setStep('review')"
+                            t-att-disabled="!state.lines.length || hasIncompleteLines"
+                        >Review</button>
+                        <button
+                            t-if="state.step === 'review'"
+                            class="btn btn-primary flex-fill"
+                            type="button"
+                            t-on-click="submitEntry"
+                            t-att-disabled="!canSubmit"
+                        >
+                            <t t-if="state.saving">Submitting...</t>
+                            <t t-else="">Submit</t>
+                        </button>
+                    </div>
+                </div>
+
+                <div t-if="state.showSummary" class="offcanvas-backdrop fade show d-lg-none" t-on-click="() => state.showSummary = false"/>
+                <div t-if="state.showSummary" class="offcanvas offcanvas-bottom show d-lg-none cc-ti-summary-sheet bg-body text-body" tabindex="-1">
+                    <div class="offcanvas-header border-bottom">
+                        <h5 class="offcanvas-title">Current Entry</h5>
+                        <button type="button" class="btn-close" t-on-click="() => state.showSummary = false"/>
+                    </div>
+                    <div class="offcanvas-body overflow-auto">
+                        <t t-call="cc_textile_tablet_inventory_transfer.SummaryPanel"/>
+                    </div>
+                </div>
+
+                <div t-if="state.previewPhoto" class="modal-backdrop fade show" t-on-click="closePhotoPreview"/>
+                <div t-if="state.previewPhoto" class="modal d-block cc-ti-photo-preview" tabindex="-1" role="dialog">
+                    <div class="modal-dialog modal-dialog-centered modal-xl">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title text-truncate" t-esc="state.previewPhoto.name"/>
+                                <button type="button" class="btn-close" t-on-click="closePhotoPreview"/>
+                            </div>
+                            <div class="modal-body text-center">
+                                <img class="img-fluid rounded" t-att-src="state.previewPhoto.src" t-att-alt="state.previewPhoto.name"/>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </t>
+        </div>
+    </t>
+
+    <t t-name="cc_textile_tablet_inventory_transfer.SummaryPanel">
+        <div class="card shadow-sm border-0 cc-ti-summary">
+            <div class="card-body p-3">
+                <h4 class="h5 mb-3"><i class="fa fa-clipboard text-primary me-2"/>Current Entry</h4>
+                <span t-attf-class="badge mb-3 #{entryStatus.className}" t-esc="entryStatus.label"/>
+                <div t-if="state.selectedVendor" class="border rounded p-3 mb-3">
+                    <div class="fw-semibold text-wrap" t-esc="state.selectedVendor.name"/>
+                    <div class="small text-muted text-wrap" t-esc="vendorContact(state.selectedVendor)"/>
+                </div>
+                <div t-else="" class="text-muted border rounded p-3 mb-3">No vendor selected</div>
+
+                <h5 class="small text-uppercase text-muted">Items Added (<t t-esc="state.lines.length"/>)</h5>
+                <div class="cc-ti-summary-list overflow-auto mb-3">
+                    <t t-if="!state.lines.length">
+                        <div class="text-muted small py-3">No items added yet.</div>
+                    </t>
+                    <t t-foreach="state.lines" t-as="line" t-key="line_index">
+                        <div class="d-flex gap-2 py-2 border-bottom">
+                            <button t-if="line.photos.length" class="cc-ti-photo-button p-0 border-0 bg-transparent" type="button" t-on-click="() => this.openPhotoPreview(line.photos[0], line.description)">
+                                <img class="cc-ti-summary-thumb rounded object-fit-cover" t-att-src="line.photos[0].preview"/>
+                            </button>
+                            <div t-else="" class="cc-ti-summary-thumb rounded bg-body-secondary d-flex align-items-center justify-content-center"><i class="fa fa-image text-muted"/></div>
+                            <div class="min-w-0">
+                                <div class="small fw-semibold text-wrap" t-esc="line.description"/>
+                                <div class="small text-muted"><t t-esc="line.quantity"/> <t t-esc="line.unit_text"/> · <t t-esc="line.photos.length"/> photos</div>
+                            </div>
+                        </div>
+                    </t>
+                </div>
+                <div class="border rounded mb-3">
+                    <div class="d-flex justify-content-between p-2 border-bottom">
+                        <span class="text-muted">Total lines</span>
+                        <span class="fw-semibold" t-esc="state.lines.length"/>
+                    </div>
+                    <div class="d-flex justify-content-between p-2 border-bottom">
+                        <span class="text-muted">Total quantity</span>
+                        <span class="fw-semibold" t-esc="totalQuantity"/>
+                    </div>
+                    <div class="d-flex justify-content-between p-2">
+                        <span class="text-muted">Photos attached</span>
+                        <span class="fw-semibold" t-esc="photoCount"/>
+                    </div>
+                </div>
+                <button
+                    t-if="state.step === 'items'"
+                    class="btn btn-primary w-100"
+                    type="button"
+                    t-on-click="() => this.setStep('review')"
+                    t-att-disabled="!state.lines.length || hasIncompleteLines"
+                >Next: Review Entry</button>
+                <button
+                    t-if="state.step === 'review'"
+                    class="btn btn-primary w-100"
+                    type="button"
+                    t-on-click="submitEntry"
+                    t-att-disabled="!canSubmit"
+                >
+                    <i class="fa fa-paper-plane me-2"/>
+                    <t t-if="state.saving">Submitting...</t>
+                    <t t-else="">Submit Draft Entry</t>
+                </button>
+            </div>
+        </div>
+    </t>
+</templates>
