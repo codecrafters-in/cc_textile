@@ -27,14 +27,6 @@ export class TextileTabletSalesAction extends Component {
             bootstrap: {},
             customers: [],
             customerQuery: "",
-            customerFormOpen: false,
-            newCustomer: {
-                name: "",
-                mobile: "",
-                vat: "",
-                street: "",
-                customer_type_id: "",
-            },
             order: null,
             productQuery: "",
             activeCategoryId: false,
@@ -191,30 +183,18 @@ export class TextileTabletSalesAction extends Component {
         }
     }
 
-    toggleCustomerForm() {
-        this.state.customerFormOpen = !this.state.customerFormOpen;
-    }
-
-    async createCustomer() {
-        if (!this.state.newCustomer.name.trim()) {
-            this.notification.add(_t("Enter the customer name."), { type: "warning" });
-            return;
-        }
-        this.state.busy = true;
-        try {
-            const customer = await this.call("cc_textile_tablet_create_customer", [this.state.newCustomer]);
-            await this.selectCustomer(customer);
-            this.state.newCustomer = {
-                name: "",
-                mobile: "",
-                vat: "",
-                street: "",
-                customer_type_id: "",
-            };
-            this.state.customerFormOpen = false;
-        } finally {
-            this.state.busy = false;
-        }
+    openCreateCustomer() {
+        this.dialogs.add(FormViewDialog, {
+            resModel: "res.partner",
+            context: {
+                default_customer_rank: 1,
+                default_is_company: true,
+            },
+            title: _t("New Customer"),
+            onRecordSaved: async (record) => {
+                await this.selectCustomer({ id: record.resId });
+            },
+        });
     }
 
     setStep(step) {

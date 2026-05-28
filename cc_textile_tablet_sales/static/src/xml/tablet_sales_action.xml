@@ -41,52 +41,23 @@
                                         <p>Select an existing customer or create a new one.</p>
                                     </div>
                                 </div>
-                                <div class="o_cc_ts_customer_grid">
-                                    <div class="o_cc_ts_customer_list">
-                                        <div class="o_cc_ts_search">
-                                            <i class="fa fa-search"/>
-                                            <input type="search" placeholder="Search customer, mobile, GST" t-model="state.customerQuery" t-on-input="() => this.scheduleCustomerSearch()"/>
-                                        </div>
-                                        <div class="o_cc_ts_customer_cards">
-                                            <button t-foreach="state.customers" t-as="customer" t-key="customer.id" class="o_cc_ts_customer_card" t-on-click="() => this.selectCustomer(customer)">
-                                                <span class="o_cc_ts_round" t-esc="initials(customer.name)"/>
-                                                <div>
-                                                    <strong t-esc="customer.name"/>
-                                                    <small><i class="fa fa-phone me-1"/><t t-esc="customer.phone || '-'"/></small>
-                                                </div>
-                                                <em t-if="customer.customer_type" t-esc="customer.customer_type"/>
-                                            </button>
-                                        </div>
-                                        <button class="o_cc_ts_outline_action" t-on-click="() => this.toggleCustomerForm()">
-                                            <i class="fa fa-user-plus me-2"/>Create New Customer
-                                        </button>
-                                    </div>
-
-                                    <div class="o_cc_ts_customer_create" t-att-class="{'is-open': state.customerFormOpen}">
-                                        <div class="d-flex justify-content-between align-items-center mb-3">
-                                            <h3>Create New Customer</h3>
-                                            <button class="btn btn-light" t-on-click="() => this.toggleCustomerForm()"><i class="fa fa-times"/></button>
-                                        </div>
-                                        <label>Customer Name <span>*</span></label>
-                                        <input class="form-control" t-model="state.newCustomer.name" placeholder="Enter customer name"/>
-                                        <label>Mobile Number</label>
-                                        <input class="form-control" t-model="state.newCustomer.mobile" placeholder="Enter mobile number"/>
-                                        <label>GST / Tax ID</label>
-                                        <input class="form-control" t-model="state.newCustomer.vat" placeholder="Enter GST or Tax ID"/>
-                                        <label>Address</label>
-                                        <input class="form-control" t-model="state.newCustomer.street" placeholder="Enter address"/>
-                                        <label>Customer Type</label>
-                                        <select class="form-select" t-model="state.newCustomer.customer_type_id">
-                                            <option value="">Select type</option>
-                                            <option t-foreach="customerTypes" t-as="customerType" t-key="customerType.id" t-att-value="customerType.id">
-                                                <t t-esc="customerType.name"/>
-                                            </option>
-                                        </select>
-                                        <button class="o_cc_ts_primary w-100 mt-3" t-att-disabled="state.busy" t-on-click="() => this.createCustomer()">
-                                            <i class="fa fa-save me-2"/>Save Customer
-                                        </button>
-                                    </div>
+                                <div class="o_cc_ts_search mt-2">
+                                    <i class="fa fa-search"/>
+                                    <input type="search" placeholder="Search customer, mobile, GST" t-model="state.customerQuery" t-on-input="() => this.scheduleCustomerSearch()"/>
                                 </div>
+                                <div class="o_cc_ts_customer_cards">
+                                    <button t-foreach="state.customers" t-as="customer" t-key="customer.id" class="o_cc_ts_customer_card" t-on-click="() => this.selectCustomer(customer)">
+                                        <span class="o_cc_ts_round" t-esc="initials(customer.name)"/>
+                                        <div>
+                                            <strong t-esc="customer.name"/>
+                                            <small><i class="fa fa-phone me-1"/><t t-esc="customer.phone || '-'"/></small>
+                                        </div>
+                                        <em t-if="customer.customer_type" t-esc="customer.customer_type"/>
+                                    </button>
+                                </div>
+                                <button class="o_cc_ts_outline_action mt-2" t-on-click="() => this.openCreateCustomer()">
+                                    <i class="fa fa-user-plus me-2"/>New Customer
+                                </button>
                             </div>
                         </t>
 

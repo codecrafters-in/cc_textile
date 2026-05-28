@@ -181,19 +181,7 @@
     color: var(--cc-ts-muted);
 }
 
-.o_cc_ts_customer_grid {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: minmax(280px, 430px) minmax(340px, 1fr);
-    gap: 22px;
-}
-
-.o_cc_ts_customer_list {
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-}
+/* customer_grid and customer_list removed — list now fills the panel directly */
 
 .o_cc_ts_search,
 .o_cc_ts_barcode_entry {
@@ -219,12 +207,14 @@
 
 .o_cc_ts_customer_cards {
     display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     flex: 1 1 auto;
     gap: 12px;
     margin: 16px 0;
     min-height: 0;
     overflow-y: auto;
     padding-right: 4px;
+    align-content: start;
 }
 
 .o_cc_ts_customer_card,
@@ -303,33 +293,17 @@
     opacity: 0.5;
 }
 
-.o_cc_ts_customer_create {
-    border: 1px solid var(--cc-ts-border);
-    border-radius: 8px;
-    padding: 18px;
-    background: #fff;
-    min-height: 0;
-    overflow-y: auto;
-}
-
-.o_cc_ts_customer_create h3,
-.o_cc_ts_discount_box h3,
 .o_cc_ts_scan_result h3 {
     margin: 0;
     font-size: 18px;
     font-weight: 800;
 }
 
-.o_cc_ts_customer_create label,
 .o_cc_ts_label {
     margin-top: 10px;
     display: block;
     font-weight: 700;
     font-size: 13px;
-}
-
-.o_cc_ts_customer_create label span {
-    color: var(--cc-ts-red);
 }
 
 .o_cc_ts_segmented {
@@ -1538,13 +1512,11 @@
     .o_cc_ts_panel,
     .o_cc_ts_scan_box,
     .o_cc_ts_scan_result,
-    .o_cc_ts_customer_create,
     .o_cc_ts_product_scroll,
     .o_cc_ts_review_table_wrap {
         overflow: visible;
     }
 
-    .o_cc_ts_customer_grid,
     .o_cc_ts_browse {
         grid-template-columns: 1fr;
     }
