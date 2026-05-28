@@ -276,7 +276,6 @@
 .o_cc_ts_primary,
 .o_cc_ts_product_card button,
 .o_cc_ts_segmented button,
-.o_cc_ts_discount_controls button,
 .o_cc_ts_category_rail button,
 .o_cc_ts_chips button {
     min-height: 48px;
@@ -525,8 +524,7 @@
 }
 
 .o_cc_ts_category_rail button.is-active,
-.o_cc_ts_chips button:hover,
-.o_cc_ts_discount_controls button.is-active {
+.o_cc_ts_chips button:hover {
     border-color: var(--cc-ts-purple);
     background: #f7f2ff;
     color: var(--cc-ts-purple);
@@ -603,6 +601,17 @@
     background: #fbfffc;
 }
 
+.o_cc_ts_review_customer.is-compact {
+    padding: 8px 14px;
+    margin-bottom: 12px;
+}
+
+.o_cc_ts_review_customer.is-compact .o_cc_ts_round {
+    width: 36px;
+    height: 36px;
+    font-size: 13px;
+}
+
 .o_cc_ts_review_customer > div {
     min-width: 0;
 }
@@ -654,112 +663,102 @@
     color: var(--cc-ts-muted);
 }
 
-.o_cc_ts_review_totals {
+.o_cc_ts_discount_bar {
     flex: 0 0 auto;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-    margin-top: 16px;
-}
-
-.o_cc_ts_review_totals div {
-    border: 1px solid var(--cc-ts-border);
-    border-radius: 8px;
-    padding: 12px 14px;
-    background: #fff;
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    gap: 12px;
-}
-
-.o_cc_ts_review_totals span {
-    color: var(--cc-ts-muted);
-}
-
-.o_cc_ts_review_totals strong {
-    font-size: 17px;
-}
-
-.o_cc_ts_review_totals .is-total {
-    border-color: #c6b6ee;
-    background: #fbf8ff;
-}
-
-.o_cc_ts_review_totals .is-total strong {
-    color: var(--cc-ts-purple);
-    font-size: 22px;
-}
-
-.o_cc_ts_discount_box {
-    flex: 0 0 auto;
-    margin-top: 16px;
-    padding: 16px;
+    gap: 8px;
+    padding: 8px 12px;
     border: 1px solid var(--cc-ts-border);
     border-radius: 8px;
     background: #fbfbff;
+    margin-top: 10px;
 }
 
-.o_cc_ts_discount_head {
+.o_cc_ts_discount_bar_label {
+    font-weight: 700;
+    font-size: 13px;
+    white-space: nowrap;
+    color: #344054;
+}
+
+.o_cc_ts_discount_bar_types {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.o_cc_ts_discount_head span {
-    color: var(--cc-ts-green);
-    font-size: 18px;
-    font-weight: 800;
-}
-
-.o_cc_ts_discount_controls {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 0.55fr);
-    gap: 12px;
-    margin-top: 12px;
-}
-
-.o_cc_ts_discount_types,
-.o_cc_ts_discount_apply {
-    display: grid;
-    gap: 10px;
-}
-
-.o_cc_ts_discount_types {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.o_cc_ts_discount_apply {
-    grid-template-columns: minmax(0, 1fr) 110px;
-}
-
-.o_cc_ts_discount_controls input {
-    min-width: 0;
-}
-
-.o_cc_ts_discount_controls button {
     border: 1px solid var(--cc-ts-border);
-    background: #fff;
+    border-radius: 6px;
+    overflow: hidden;
+    flex: 0 0 auto;
 }
 
-.o_cc_ts_discount_controls .btn-primary {
-    border-color: var(--cc-ts-purple);
+.o_cc_ts_discount_bar_types button {
+    min-height: 34px;
+    padding: 0 14px;
+    border: 0;
+    background: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    color: #344054;
+}
+
+.o_cc_ts_discount_bar_types button.is-active {
     background: var(--cc-ts-purple);
     color: #fff;
 }
 
-.o_cc_ts_discount_lines {
-    margin-top: 10px;
-    color: var(--cc-ts-muted);
+.o_cc_ts_discount_bar input {
+    max-width: 110px;
+    min-height: 34px;
+    height: 34px;
+    padding: 0 10px;
+    font-size: 13px;
+}
+
+.o_cc_ts_discount_bar .btn-primary {
+    min-height: 34px;
+    height: 34px;
+    padding: 0 16px;
+    font-size: 13px;
+    border-color: var(--cc-ts-purple);
+    background: var(--cc-ts-purple);
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+
+.o_cc_ts_discount_bar_applied {
+    font-weight: 800;
+    font-size: 14px;
+    white-space: nowrap;
+    margin-left: auto;
+    color: var(--cc-ts-green);
 }
 
 .o_cc_ts_review_actions {
     flex: 0 0 auto;
     display: grid;
-    grid-template-columns: minmax(180px, 0.45fr) minmax(220px, 1fr);
+    grid-template-columns: auto 1fr auto;
     gap: 12px;
-    margin-top: 16px;
+    margin-top: 12px;
+}
+
+.o_cc_ts_review_total_inline {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+}
+
+.o_cc_ts_review_total_inline span {
+    font-size: 11px;
+    color: var(--cc-ts-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.o_cc_ts_review_total_inline strong {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--cc-ts-purple);
 }
 
 .o_cc_ts_confirm {
@@ -905,6 +904,156 @@
     color: var(--cc-ts-purple);
 }
 
+// ── Attribute Picker Modals (variant + set) ───────────────────────────────
+
+.o_cc_ts_modal_overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 19, 35, 0.45);
+    z-index: 1050;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.o_cc_ts_attr_picker {
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 20px 48px rgba(16, 24, 40, 0.18);
+    width: 100%;
+    max-width: 560px;
+    max-height: 90dvh;
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.o_cc_ts_picker_header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: 0 0 auto;
+}
+
+.o_cc_ts_picker_header strong {
+    font-size: 20px;
+    font-weight: 800;
+}
+
+.o_cc_ts_picker_loading {
+    min-height: 120px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--cc-ts-muted);
+    font-size: 16px;
+}
+
+.o_cc_ts_attr_group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.o_cc_ts_attr_group label {
+    font-weight: 700;
+    font-size: 14px;
+    color: #344054;
+    margin: 0;
+}
+
+.o_cc_ts_attr_pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.o_cc_ts_attr_pill {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1.5px solid var(--cc-ts-border);
+    border-radius: 8px;
+    background: #fff;
+    color: #344054;
+    font-weight: 600;
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.o_cc_ts_attr_pill:hover:not(:disabled) {
+    border-color: var(--cc-ts-purple);
+    color: var(--cc-ts-purple);
+}
+
+.o_cc_ts_attr_pill.is-selected {
+    border-color: var(--cc-ts-purple);
+    background: var(--cc-ts-purple);
+    color: #fff;
+}
+
+.o_cc_ts_attr_pill.is-unavailable,
+.o_cc_ts_attr_pill:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+    text-decoration: line-through;
+}
+
+.o_cc_ts_attr_pill.is-selected.is-unavailable {
+    background: var(--cc-ts-muted);
+    border-color: var(--cc-ts-muted);
+}
+
+.o_cc_ts_color_swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    flex: 0 0 auto;
+}
+
+.o_cc_ts_resolved_variant {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px;
+    border: 1px solid #c6b6ee;
+    border-radius: 10px;
+    background: #fbf8ff;
+}
+
+.o_cc_ts_resolved_variant img {
+    width: 60px;
+    height: 60px;
+    object-fit: cover;
+    border-radius: 8px;
+    background: #f1f3f7;
+}
+
+.o_cc_ts_resolved_variant div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.o_cc_ts_resolved_variant strong {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--cc-ts-purple);
+}
+
+.o_cc_ts_resolved_variant small {
+    color: var(--cc-ts-muted);
+    font-size: 13px;
+}
+
 @media (max-width: 1280px) {
     .o_cc_ts {
         padding: 14px 16px 18px;
@@ -964,10 +1113,6 @@
         flex: 0 0 auto;
         white-space: nowrap;
         text-align: center;
-    }
-
-    .o_cc_ts_discount_controls {
-        grid-template-columns: 1fr;
     }
 
     .o_cc_ts_shell.is-step-review .o_cc_ts_panel {
@@ -1163,11 +1308,12 @@
         grid-template-columns: 1fr;
     }
 
-    .o_cc_ts_discount_types,
-    .o_cc_ts_discount_apply,
-    .o_cc_ts_review_actions,
-    .o_cc_ts_review_totals {
-        grid-template-columns: 1fr;
+    .o_cc_ts_review_actions {
+        grid-template-columns: auto 1fr auto;
+    }
+
+    .o_cc_ts_discount_bar {
+        flex-wrap: wrap;
     }
 
     .o_cc_ts_review_table tr {

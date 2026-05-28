@@ -46,6 +46,19 @@ export class TextileTabletSalesAction extends Component {
             discountValue: 0,
             nextLocalLineId: 1,
             busy: false,
+            variantPickerState: {
+                open: false,
+                templateData: null,
+                selected: {},
+                loading: false,
+            },
+            setPickerState: {
+                open: false,
+                selectorData: null,
+                selected: {},
+                pendingProduct: null,
+                loading: false,
+            },
         });
         onWillStart(async () => {
             await this.load();
@@ -311,8 +324,16 @@ export class TextileTabletSalesAction extends Component {
         }
         this.state.busy = true;
         try {
+            if (product.has_variants && !comboOption) {
+                await this.openVariantPicker(product);
+                return;
+            }
             if (product.is_combo && !comboOption) {
-                await this.selectProduct(product);
+                if (product.is_textile_set) {
+                    await this.openSetPicker(product);
+                } else {
+                    await this.selectProduct(product);
+                }
                 return;
             }
             const comboItemId = comboOption?.combo_item_id || false;
@@ -445,6 +466,183 @@ export class TextileTabletSalesAction extends Component {
         this.state.step = 4;
     }
 
+    // ── Variant Picker ────────────────────────────────────────────────────────
+
+    async openVariantPicker(product) {
+        this.state.variantPickerState.open = true;
+        this.state.variantPickerState.templateData = null;
+        this.state.variantPickerState.selected = {};
+        this.state.variantPickerState.loading = true;
+        try {
+            const data = await this.call("cc_textile_tablet_get_template_variant_data", [
+                this.order.partner.id,
+                product.template_id,
+                this.cartLinesForServer(),
+            ]);
+            this.state.variantPickerState.templateData = data;
+        } finally {
+            this.state.variantPickerState.loading = false;
+        }
+    }
+
+    closeVariantPicker() {
+        this.state.variantPickerState.open = false;
+        this.state.variantPickerState.templateData = null;
+        this.state.variantPickerState.selected = {};
+        this.state.variantPickerState.loading = false;
+    }
+
+    selectVariantValue(attributeId, ptavId) {
+        this.state.variantPickerState.selected = {
+            ...this.state.variantPickerState.selected,
+            [String(attributeId)]: ptavId,
+        };
+    }
+
+    isVariantValueAvailable(attributeId, ptavId) {
+        const data = this.state.variantPickerState.templateData;
+        const selected = this.state.variantPickerState.selected;
+        if (!data) return false;
+        const candidate = { ...selected, [String(attributeId)]: ptavId };
+        return (data.variants || []).some((variant) => {
+            if (!variant.is_available) return false;
+            return Object.entries(candidate).every(
+                ([attrId, valId]) => String(variant.key[attrId]) === String(valId)
+            );
+        });
+    }
+
+    get resolvedVariant() {
+        const data = this.state.variantPickerState.templateData;
+        const selected = this.state.variantPickerState.selected;
+        if (!data) return null;
+        const attrs = data.attributes || [];
+        if (!attrs.every((attr) => selected[String(attr.id)] !== undefined)) return null;
+        return (
+            (data.variants || []).find((variant) =>
+                attrs.every(
+                    (attr) => String(variant.key[String(attr.id)]) === String(selected[String(attr.id)])
+                )
+            ) || null
+        );
+    }
+
+    async confirmVariantSelection() {
+        const variant = this.resolvedVariant;
+        if (!variant || !variant.is_available) return;
+        const quantity = Math.max(1, this.parseNumber(this.state.scanQuantity, 1));
+        const syntheticProduct = {
+            id: variant.id,
+            template_id: this.state.variantPickerState.templateData.template_id,
+            price: variant.price,
+            is_combo: false,
+            is_textile_set: false,
+            has_variants: false,
+        };
+        this.closeVariantPicker();
+        await this.addProduct(syntheticProduct, quantity);
+    }
+
+    // ── Set / Combo Attribute Picker ──────────────────────────────────────────
+
+    async openSetPicker(product) {
+        this.state.setPickerState.pendingProduct = product;
+        this.state.setPickerState.selectorData = null;
+        this.state.setPickerState.selected = {};
+        this.state.setPickerState.open = true;
+        this.state.setPickerState.loading = true;
+        try {
+            const data = await this.call("cc_textile_tablet_get_set_selector_data", [
+                this.order.partner.id,
+                product.id,
+                this.cartLinesForServer(),
+            ]);
+            this.state.setPickerState.selectorData = data;
+            const options = data.options || [];
+            if (options.length === 1) {
+                this.state.setPickerState.selected = { ...options[0].key };
+            }
+        } finally {
+            this.state.setPickerState.loading = false;
+        }
+    }
+
+    closeSetPicker() {
+        this.state.setPickerState.open = false;
+        this.state.setPickerState.selectorData = null;
+        this.state.setPickerState.selected = {};
+        this.state.setPickerState.pendingProduct = null;
+        this.state.setPickerState.loading = false;
+    }
+
+    selectSetValue(attributeId, valueId) {
+        const data = this.state.setPickerState.selectorData;
+        const newSelected = { ...this.state.setPickerState.selected, [String(attributeId)]: valueId };
+        if (data) {
+            const attrs = data.attributes || [];
+            for (const attr of attrs) {
+                const attrIdStr = String(attr.id);
+                if (attrIdStr === String(attributeId)) continue;
+                if (newSelected[attrIdStr] !== undefined) {
+                    const stillValid = (data.options || []).some(
+                        (option) => option.is_available && this._setOptionMatchesSelection(option, attrs, newSelected)
+                    );
+                    if (!stillValid) delete newSelected[attrIdStr];
+                }
+            }
+        }
+        this.state.setPickerState.selected = newSelected;
+    }
+
+    isSetValueAvailable(attributeId, valueId) {
+        const data = this.state.setPickerState.selectorData;
+        const selected = this.state.setPickerState.selected;
+        if (!data) return false;
+        const candidate = { ...selected, [String(attributeId)]: valueId };
+        return (data.options || []).some(
+            (option) => option.is_available && this._setOptionMatchesSelection(option, data.attributes || [], candidate)
+        );
+    }
+
+    _setOptionMatchesSelection(option, attributes, selected) {
+        for (const attr of attributes) {
+            const attrId = String(attr.id);
+            const selVal = selected[attrId];
+            if (selVal === undefined) continue;
+            if (String(option.key[attrId]) !== String(selVal)) return false;
+        }
+        return true;
+    }
+
+    get resolvedSetOption() {
+        const data = this.state.setPickerState.selectorData;
+        const selected = this.state.setPickerState.selected;
+        if (!data) return null;
+        const attrs = data.attributes || [];
+        if (attrs.length === 0) {
+            return (data.options || []).find((option) => option.is_available) || null;
+        }
+        if (!attrs.every((attr) => selected[String(attr.id)] !== undefined)) return null;
+        return (
+            (data.options || []).find((option) => this._setOptionMatchesSelection(option, attrs, selected)) || null
+        );
+    }
+
+    async confirmSetSelection() {
+        const option = this.resolvedSetOption;
+        if (!option || !option.is_available) return;
+        const pendingProduct = this.state.setPickerState.pendingProduct;
+        const quantity = Math.max(1, this.parseNumber(this.state.scanQuantity, 1));
+        const comboOption = {
+            combo_item_id: option.combo_item_id,
+            price: option.final_price,
+        };
+        this.closeSetPicker();
+        await this.addProduct(pendingProduct, quantity, comboOption);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+
     cartLinesForServer() {
         return (this.order.lines || []).map((line) => ({
             local_id: line.local_id || line.id,
@@ -481,6 +679,8 @@ export class TextileTabletSalesAction extends Component {
         this.state.discountType = "percent";
         this.state.discountValue = 0;
         this.state.nextLocalLineId = 1;
+        this.state.variantPickerState = { open: false, templateData: null, selected: {}, loading: false };
+        this.state.setPickerState = { open: false, selectorData: null, selected: {}, pendingProduct: null, loading: false };
         this.searchCustomers();
     }
 

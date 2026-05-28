@@ -156,9 +156,10 @@ class SaleOrder(models.Model):
                 Domain("barcode", "ilike", query),
             ])
 
-        products = self.env["product.product"].search(domain, order="name, default_code", limit=limit)
+        fetch_limit = min(int(limit) * 5, 200)
+        products = self.env["product.product"].search(domain, order="name, default_code", limit=fetch_limit)
         prices = order._cc_textile_tablet_prices(products)
-        return [order._cc_textile_tablet_product_payload(product, prices) for product in products]
+        return order._cc_textile_tablet_group_by_template(products, prices)[:limit]
 
     @api.model
     def cc_textile_tablet_search_products_for_partner(
@@ -180,13 +181,11 @@ class SaleOrder(models.Model):
                 Domain("barcode", "ilike", query),
             ])
 
-        products = self.env["product.product"].search(domain, order="name, default_code", limit=limit)
+        fetch_limit = min(int(limit) * 5, 200)
+        products = self.env["product.product"].search(domain, order="name, default_code", limit=fetch_limit)
         prices = order._cc_textile_tablet_prices(products)
         cart_quantities = order._cc_textile_tablet_cart_quantities(lines or [])
-        return [
-            order._cc_textile_tablet_product_payload(product, prices, cart_quantities)
-            for product in products
-        ]
+        return order._cc_textile_tablet_group_by_template(products, prices, cart_quantities)[:limit]
 
     @api.model
     def cc_textile_tablet_scan_barcode(self, order_id, barcode):
@@ -230,6 +229,118 @@ class SaleOrder(models.Model):
         prices = order._cc_textile_tablet_prices(products)
         cart_quantities = order._cc_textile_tablet_cart_quantities(lines or [])
         return order._cc_textile_tablet_product_payload(products, prices, cart_quantities)
+
+    @api.model
+    def cc_textile_tablet_get_template_variant_data(self, partner_id, product_tmpl_id, lines=None):
+        partner = self.env["res.partner"].browse(partner_id).exists()
+        if not partner:
+            raise UserError(_("Select a customer before loading variant options."))
+
+        order = self._cc_textile_tablet_virtual_order(partner)
+        template = self.env["product.template"].browse(int(product_tmpl_id or 0)).exists()
+        if not template:
+            raise UserError(_("Product not found."))
+
+        domain = self._cc_textile_tablet_product_domain(order) & Domain("product_tmpl_id", "=", template.id)
+        variants = self.env["product.product"].search(domain, order="name")
+        if not variants:
+            raise UserError(_("No variants are available for this product."))
+
+        prices = order._cc_textile_tablet_prices(variants)
+        cart_quantities = order._cc_textile_tablet_cart_quantities(lines or [])
+
+        all_ptavs = variants.mapped("product_template_attribute_value_ids")
+        attribute_records = all_ptavs.mapped("attribute_id").sorted(lambda a: (a.sequence, a.id))
+
+        attributes = []
+        for attribute in attribute_records:
+            attr_ptavs = all_ptavs.filtered(
+                lambda ptav: ptav.attribute_id == attribute
+            ).sorted(lambda ptav: (ptav.product_attribute_value_id.sequence, ptav.id))
+
+            values = []
+            for ptav in attr_ptavs:
+                is_available = any(
+                    order._cc_textile_tablet_stock_payload(v, cart_quantities)["is_available"]
+                    for v in variants
+                    if ptav in v.product_template_attribute_value_ids
+                )
+                values.append({
+                    "id": ptav.id,
+                    "value_id": ptav.product_attribute_value_id.id,
+                    "name": ptav.name,
+                    "html_color": ptav.product_attribute_value_id.html_color or False,
+                    "is_available": is_available,
+                })
+
+            if values:
+                attributes.append({
+                    "id": attribute.id,
+                    "name": attribute.name,
+                    "display_type": attribute.display_type,
+                    "values": values,
+                })
+
+        variant_payloads = []
+        for variant in variants:
+            stock = order._cc_textile_tablet_stock_payload(variant, cart_quantities)
+            price = prices.get(variant.id, variant.lst_price)
+            key = {
+                str(ptav.attribute_id.id): ptav.id
+                for ptav in variant.product_template_attribute_value_ids
+            }
+            variant_payloads.append({
+                "id": variant.id,
+                "key": key,
+                "price": price,
+                "price_display": format_amount(self.env, price, order.currency_id),
+                "image_url": variant._cc_textile_tablet_image_url(),
+                "default_code": variant.default_code or "",
+                "barcode": variant.barcode or "",
+                **stock,
+            })
+
+        return {
+            "template_id": template.id,
+            "template_name": template.with_context(display_default_code=False).name,
+            "attributes": attributes,
+            "variants": variant_payloads,
+        }
+
+    @api.model
+    def cc_textile_tablet_get_set_selector_data(self, partner_id, product_id, lines=None):
+        partner = self.env["res.partner"].browse(partner_id).exists()
+        if not partner:
+            raise UserError(_("Select a customer before choosing set options."))
+
+        order = self._cc_textile_tablet_virtual_order(partner)
+        product = self.env["product.product"].browse(int(product_id or 0)).exists()
+        if not product or product.type != "combo":
+            raise UserError(_("Select a set product first."))
+
+        textile_set = product.product_tmpl_id.cc_textile_set_id
+        if not textile_set:
+            raise UserError(_("This product is not a textile set."))
+
+        data = textile_set._cc_textile_get_website_selector_data()
+        parent_price = order._cc_textile_tablet_price(product)
+        cart_quantities = order._cc_textile_tablet_cart_quantities(lines or [])
+
+        for option in data["options"]:
+            extra_price = option.get("extra_price", 0.0)
+            final_price = parent_price + extra_price
+            option["final_price"] = final_price
+            option["base_price"] = parent_price
+            option["final_price_display"] = format_amount(self.env, final_price, order.currency_id)
+
+            option_product = self.env["product.product"].browse(option["product_id"]).exists()
+            if option_product:
+                stock = order._cc_textile_tablet_stock_payload(option_product, cart_quantities)
+                option["available_qty"] = stock["available_qty"]
+                option["is_available"] = stock["is_available"]
+                option["free_qty"] = stock["free_qty"]
+
+        return data
 
     @api.model
     def cc_textile_tablet_get_combo_options(self, order_id, product_id):
@@ -763,8 +874,43 @@ class SaleOrder(models.Model):
             "price": price,
             "price_display": format_amount(self.env, price, self.currency_id),
             "image_url": product._cc_textile_tablet_image_url(),
+            "has_variants": False,
+            "variant_count": 1,
             **stock,
         }
+
+    def _cc_textile_tablet_group_by_template(self, products, prices, cart_quantities=None):
+        self.ensure_one()
+        if not products:
+            return []
+
+        template_groups = defaultdict(list)
+        for product in products:
+            template_groups[product.product_tmpl_id.id].append(product)
+
+        result = []
+        for variants in template_groups.values():
+            if len(variants) == 1 or variants[0].type == "combo":
+                payload = self._cc_textile_tablet_product_payload(variants[0], prices, cart_quantities)
+                result.append(payload)
+            else:
+                sorted_variants = sorted(variants, key=lambda p: prices.get(p.id, p.lst_price))
+                representative = sorted_variants[0]
+                payload = self._cc_textile_tablet_product_payload(representative, prices, cart_quantities)
+                any_available = any(
+                    self._cc_textile_tablet_stock_payload(v, cart_quantities)["is_available"]
+                    for v in variants
+                )
+                template = representative.product_tmpl_id
+                payload["has_variants"] = True
+                payload["variant_count"] = len(variants)
+                payload["name"] = template.with_context(display_default_code=False).name
+                payload["display_name"] = template.name
+                payload["default_code"] = ""
+                payload["barcode"] = ""
+                payload["is_available"] = any_available
+                result.append(payload)
+        return result
 
     def _cc_textile_tablet_combo_options_payload(self, product_id, raw_lines=None):
         self.ensure_one()

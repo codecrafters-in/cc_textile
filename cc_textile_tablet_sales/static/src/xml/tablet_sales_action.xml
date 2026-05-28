@@ -202,12 +202,13 @@
                                                             <strong t-esc="product.name"/>
                                                             <small t-if="product.default_code">SKU: <t t-esc="product.default_code"/></small>
                                                             <span class="o_cc_ts_price" t-esc="product.price_display"/>
-                                                            <span class="o_cc_ts_free" t-att-class="{'is-low': !product.is_available}">
+                                                            <span t-if="!product.has_variants and !product.is_combo" class="o_cc_ts_free" t-att-class="{'is-low': !product.is_available}">
                                                                 Free Qty: <t t-esc="formatQty(product.available_qty)"/>
                                                             </span>
                                                         </div>
                                                         <button t-att-disabled="!product.is_available || state.busy" t-on-click="() => this.addProduct(product)">
                                                             <t t-if="product.is_combo">Choose</t>
+                                                            <t t-elif="product.has_variants">Select</t>
                                                             <t t-else="">Add</t>
                                                         </button>
                                                     </article>
@@ -228,7 +229,7 @@
                                         <p>Adjust quantity, price, and discount before confirming.</p>
                                     </div>
                                 </div>
-                                <div class="o_cc_ts_review_customer">
+                                <div class="o_cc_ts_review_customer is-compact">
                                     <span class="o_cc_ts_round" t-esc="selectedCustomerInitials"/>
                                     <div>
                                         <strong t-esc="order.partner?.name"/>
@@ -281,42 +282,28 @@
                                     </table>
                                 </div>
 
-                                <div class="o_cc_ts_discount_box">
-                                    <div class="o_cc_ts_discount_head">
-                                        <h3><i class="fa fa-tag me-2"/>Order Discount</h3>
-                                        <span t-if="order.amount_discount" t-esc="order.amount_discount_display"/>
+                                <div class="o_cc_ts_discount_bar">
+                                    <span class="o_cc_ts_discount_bar_label"><i class="fa fa-tag me-1"/>Discount</span>
+                                    <div class="o_cc_ts_discount_bar_types">
+                                        <button t-att-class="{'is-active': state.discountType === 'percent'}" t-on-click="() => state.discountType = 'percent'">%</button>
+                                        <button t-att-class="{'is-active': state.discountType === 'amount'}" t-on-click="() => state.discountType = 'amount'">₹</button>
                                     </div>
-                                    <div class="o_cc_ts_discount_controls">
-                                        <div class="o_cc_ts_discount_types">
-                                            <button t-att-class="{'is-active': state.discountType === 'percent'}" t-on-click="() => state.discountType = 'percent'">
-                                                <i class="fa fa-percent me-2"/>Percentage
-                                            </button>
-                                            <button t-att-class="{'is-active': state.discountType === 'amount'}" t-on-click="() => state.discountType = 'amount'">
-                                                <i class="fa fa-money me-2"/>Fixed Amount
-                                            </button>
-                                        </div>
-                                        <div class="o_cc_ts_discount_apply">
-                                            <input class="form-control" type="number" step="0.01" t-model.number="state.discountValue" placeholder="Discount value"/>
-                                            <button class="btn btn-primary" t-att-disabled="!canEditOrder" t-on-click="() => this.applyOrderDiscount()">Apply</button>
-                                        </div>
-                                    </div>
-                                    <div t-if="(order.discount_lines || []).length" class="o_cc_ts_discount_lines">
-                                        <span t-foreach="order.discount_lines" t-as="discountLine" t-key="discountLine.id">
-                                            <t t-esc="discountLine.name"/>: <strong t-esc="discountLine.amount_display"/>
-                                        </span>
-                                    </div>
-                                </div>
-                                <div class="o_cc_ts_review_totals">
-                                    <div><span>Subtotal</span><strong t-esc="order.amount_untaxed_display"/></div>
-                                    <div><span>Tax</span><strong t-esc="order.amount_tax_display"/></div>
-                                    <div class="is-total"><span>Total</span><strong t-esc="order.amount_total_display"/></div>
+                                    <input class="form-control" type="number" step="0.01" t-model.number="state.discountValue" placeholder="0"/>
+                                    <button class="btn btn-primary" t-att-disabled="!canEditOrder" t-on-click="() => this.applyOrderDiscount()">Apply</button>
+                                    <span t-if="order.amount_discount" class="o_cc_ts_discount_bar_applied">
+                                        −<t t-esc="order.amount_discount_display"/>
+                                    </span>
                                 </div>
                                 <div class="o_cc_ts_review_actions">
                                     <button class="o_cc_ts_outline_action" t-att-disabled="state.busy" t-on-click="() => this.setStep(2)">
-                                        <i class="fa fa-arrow-left me-2"/>Back to Products
+                                        <i class="fa fa-arrow-left me-2"/>Back
                                     </button>
+                                    <div class="o_cc_ts_review_total_inline">
+                                        <span>Total</span>
+                                        <strong t-esc="order.amount_total_display"/>
+                                    </div>
                                     <button class="o_cc_ts_primary" t-att-disabled="!canConfirmOrder || state.busy" t-on-click="() => this.confirmOrder()">
-                                        <i class="fa fa-check me-2"/>Confirm Sales Order
+                                        <i class="fa fa-check me-2"/>Confirm Order
                                     </button>
                                 </div>
                             </div>
@@ -338,6 +325,114 @@
                             </div>
                         </t>
                     </section>
+
+                    <!-- Variant Attribute Picker Modal -->
+                    <t t-if="state.variantPickerState.open">
+                        <div class="o_cc_ts_modal_overlay" t-on-click="() => this.closeVariantPicker()">
+                            <div class="o_cc_ts_attr_picker" t-on-click.stop="">
+                                <t t-if="state.variantPickerState.loading or !state.variantPickerState.templateData">
+                                    <div class="o_cc_ts_picker_loading">
+                                        <i class="fa fa-spinner fa-spin me-2"/>Loading variants...
+                                    </div>
+                                </t>
+                                <t t-else="">
+                                    <div class="o_cc_ts_picker_header">
+                                        <strong t-esc="state.variantPickerState.templateData.template_name"/>
+                                        <button class="btn btn-light" t-on-click="() => this.closeVariantPicker()"><i class="fa fa-times"/></button>
+                                    </div>
+                                    <t t-foreach="state.variantPickerState.templateData.attributes" t-as="attr" t-key="attr.id">
+                                        <div class="o_cc_ts_attr_group">
+                                            <label t-esc="attr.name"/>
+                                            <div class="o_cc_ts_attr_pills">
+                                                <t t-foreach="attr.values" t-as="attrVal" t-key="attrVal.id">
+                                                    <button class="o_cc_ts_attr_pill"
+                                                        t-att-class="{
+                                                            'is-selected': state.variantPickerState.selected[attr.id] === attrVal.id,
+                                                            'is-unavailable': !isVariantValueAvailable(attr.id, attrVal.id),
+                                                        }"
+                                                        t-att-disabled="!isVariantValueAvailable(attr.id, attrVal.id)"
+                                                        t-on-click="() => this.selectVariantValue(attr.id, attrVal.id)">
+                                                        <span t-if="attrVal.html_color" class="o_cc_ts_color_swatch" t-att-style="'background:' + attrVal.html_color"/>
+                                                        <t t-esc="attrVal.name"/>
+                                                    </button>
+                                                </t>
+                                            </div>
+                                        </div>
+                                    </t>
+                                    <t t-if="resolvedVariant">
+                                        <div class="o_cc_ts_resolved_variant">
+                                            <img t-att-src="resolvedVariant.image_url" alt=""/>
+                                            <div>
+                                                <strong t-esc="resolvedVariant.price_display"/>
+                                                <small t-if="resolvedVariant.default_code">SKU: <t t-esc="resolvedVariant.default_code"/></small>
+                                                <small>Free: <t t-esc="formatQty(resolvedVariant.available_qty)"/></small>
+                                            </div>
+                                        </div>
+                                    </t>
+                                    <button class="o_cc_ts_primary w-100 mt-3"
+                                        t-att-disabled="!resolvedVariant or !resolvedVariant.is_available or state.busy"
+                                        t-on-click="() => this.confirmVariantSelection()">
+                                        <i class="fa fa-plus-circle me-2"/>
+                                        <t t-if="resolvedVariant">Add to Order</t>
+                                        <t t-else="">Select all attributes</t>
+                                    </button>
+                                </t>
+                            </div>
+                        </div>
+                    </t>
+
+                    <!-- Set / Combo Attribute Picker Modal -->
+                    <t t-if="state.setPickerState.open">
+                        <div class="o_cc_ts_modal_overlay" t-on-click="() => this.closeSetPicker()">
+                            <div class="o_cc_ts_attr_picker" t-on-click.stop="">
+                                <t t-if="state.setPickerState.loading or !state.setPickerState.selectorData">
+                                    <div class="o_cc_ts_picker_loading">
+                                        <i class="fa fa-spinner fa-spin me-2"/>Loading set options...
+                                    </div>
+                                </t>
+                                <t t-else="">
+                                    <div class="o_cc_ts_picker_header">
+                                        <strong t-esc="state.setPickerState.pendingProduct.name"/>
+                                        <button class="btn btn-light" t-on-click="() => this.closeSetPicker()"><i class="fa fa-times"/></button>
+                                    </div>
+                                    <t t-foreach="state.setPickerState.selectorData.attributes" t-as="attr" t-key="attr.id">
+                                        <div class="o_cc_ts_attr_group">
+                                            <label t-esc="attr.name"/>
+                                            <div class="o_cc_ts_attr_pills">
+                                                <t t-foreach="attr.values" t-as="attrVal" t-key="attrVal.id">
+                                                    <button class="o_cc_ts_attr_pill"
+                                                        t-att-class="{
+                                                            'is-selected': state.setPickerState.selected[attr.id] === attrVal.id,
+                                                            'is-unavailable': !isSetValueAvailable(attr.id, attrVal.id),
+                                                        }"
+                                                        t-att-disabled="!isSetValueAvailable(attr.id, attrVal.id)"
+                                                        t-on-click="() => this.selectSetValue(attr.id, attrVal.id)">
+                                                        <span t-if="attrVal.html_color" class="o_cc_ts_color_swatch" t-att-style="'background:' + attrVal.html_color"/>
+                                                        <t t-esc="attrVal.name"/>
+                                                    </button>
+                                                </t>
+                                            </div>
+                                        </div>
+                                    </t>
+                                    <t t-if="resolvedSetOption">
+                                        <div class="o_cc_ts_resolved_variant">
+                                            <div>
+                                                <strong t-esc="resolvedSetOption.final_price_display"/>
+                                                <small>Free: <t t-esc="formatQty(resolvedSetOption.available_qty)"/></small>
+                                            </div>
+                                        </div>
+                                    </t>
+                                    <button class="o_cc_ts_primary w-100 mt-3"
+                                        t-att-disabled="!resolvedSetOption or !resolvedSetOption.is_available or state.busy"
+                                        t-on-click="() => this.confirmSetSelection()">
+                                        <i class="fa fa-plus-circle me-2"/>
+                                        <t t-if="resolvedSetOption">Add Set to Order</t>
+                                        <t t-else="">Select all options</t>
+                                    </button>
+                                </t>
+                            </div>
+                        </div>
+                    </t>
 
                     <aside class="o_cc_ts_summary">
                         <div class="o_cc_ts_summary_title">
