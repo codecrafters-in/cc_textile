@@ -1371,7 +1371,7 @@
 
     .o_cc_ts_review_table tr {
         display: grid;
-        grid-template-columns: minmax(90px, 0.45fr) minmax(130px, 0.75fr) minmax(160px, 0.85fr) minmax(120px, 0.65fr) minmax(120px, 0.75fr) 44px;
+        grid-template-columns: minmax(90px, 0.45fr) minmax(130px, 0.75fr) minmax(160px, 0.85fr) minmax(120px, 0.65fr) 44px;
         gap: 10px;
         align-items: end;
         border: 1px solid var(--cc-ts-border);
