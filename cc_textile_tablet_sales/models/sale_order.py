@@ -153,7 +153,7 @@ class SaleOrder(models.Model):
         return order._cc_textile_tablet_payload()
 
     @api.model
-    def cc_textile_tablet_search_products(self, order_id, query="", category_id=False, limit=30):
+    def cc_textile_tablet_search_products(self, order_id, query="", category_id=False, limit=30, price_min=False, price_max=False):
         order = self.browse(order_id).exists()
         if not order:
             raise UserError(_("Create or select an order before adding products."))
@@ -172,11 +172,15 @@ class SaleOrder(models.Model):
         fetch_limit = min(int(limit) * 5, 200)
         products = self.env["product.product"].search(domain, order="name, default_code", limit=fetch_limit)
         prices = order._cc_textile_tablet_prices(products)
+        if price_min is not False:
+            products = products.filtered(lambda p: prices.get(p.id, 0) >= float(price_min))
+        if price_max is not False:
+            products = products.filtered(lambda p: prices.get(p.id, 0) <= float(price_max))
         return order._cc_textile_tablet_group_by_template(products, prices)[:limit]
 
     @api.model
     def cc_textile_tablet_search_products_for_partner(
-        self, partner_id, lines=None, query="", category_id=False, limit=30
+        self, partner_id, lines=None, query="", category_id=False, limit=30, price_min=False, price_max=False
     ):
         partner = self.env["res.partner"].browse(partner_id).exists()
         if not partner:
@@ -197,8 +201,29 @@ class SaleOrder(models.Model):
         fetch_limit = min(int(limit) * 5, 200)
         products = self.env["product.product"].search(domain, order="name, default_code", limit=fetch_limit)
         prices = order._cc_textile_tablet_prices(products)
+        if price_min is not False:
+            products = products.filtered(lambda p: prices.get(p.id, 0) >= float(price_min))
+        if price_max is not False:
+            products = products.filtered(lambda p: prices.get(p.id, 0) <= float(price_max))
         cart_quantities = order._cc_textile_tablet_cart_quantities(lines or [])
         return order._cc_textile_tablet_group_by_template(products, prices, cart_quantities)[:limit]
+
+    @api.model
+    def cc_textile_tablet_get_price_range(self, partner_id, category_id=False):
+        from math import ceil, floor
+        partner = self.env["res.partner"].browse(partner_id).exists()
+        if not partner:
+            return {"min_price": 0, "max_price": 0}
+        order = self._cc_textile_tablet_virtual_order(partner)
+        domain = self._cc_textile_tablet_product_domain(order)
+        if category_id:
+            domain &= Domain("categ_id", "child_of", int(category_id))
+        products = self.env["product.product"].search(domain, limit=500)
+        prices = order._cc_textile_tablet_prices(products)
+        values = [v for v in prices.values() if v and v > 0]
+        if not values:
+            return {"min_price": 0, "max_price": 0}
+        return {"min_price": floor(min(values)), "max_price": ceil(max(values))}
 
     @api.model
     def cc_textile_tablet_scan_barcode(self, order_id, barcode):

@@ -20,6 +20,7 @@ export class TextileTabletSalesAction extends Component {
         this.isBarcodeScannerSupported = isBarcodeScannerSupported();
         this.productSearchTimer = null;
         this.customerSearchTimer = null;
+        this.priceFilterTimer = null;
         this.state = useState({
             loading: true,
             step: 1,
@@ -30,6 +31,9 @@ export class TextileTabletSalesAction extends Component {
             order: null,
             productQuery: "",
             activeCategoryId: false,
+            priceRange: { min: 0, max: 0 },
+            priceMin: false,
+            priceMax: false,
             products: [],
             selectedProduct: null,
             comboOptions: [],
@@ -90,17 +94,33 @@ export class TextileTabletSalesAction extends Component {
         return this.state.bootstrap.categories || [];
     }
 
-    get topCategories() {
-        return this.categories.filter((category) => !category.parent_id).slice(0, 8);
+    get categoriesTree() {
+        const all = this.categories;
+        const roots = all.filter((c) => !c.parent_id);
+        const activeId = this.state.activeCategoryId;
+        const activeCategory = all.find((c) => c.id === activeId);
+        const expandedRootId = activeCategory ? (activeCategory.parent_id || activeCategory.id) : false;
+        const result = [];
+        for (const root of roots) {
+            result.push({ ...root, depth: 0 });
+            if (expandedRootId === root.id) {
+                const children = all.filter((c) => c.parent_id === root.id);
+                for (const child of children) {
+                    result.push({ ...child, depth: 1 });
+                }
+            }
+        }
+        return result;
     }
 
-    get childCategories() {
-        if (!this.state.activeCategoryId) {
-            return [];
-        }
-        return this.categories
-            .filter((category) => category.parent_id === this.state.activeCategoryId)
-            .slice(0, 12);
+    get priceSliderStyle() {
+        const { min, max } = this.state.priceRange;
+        if (!max || max <= min) return "";
+        const currentMin = this.state.priceMin !== false ? this.state.priceMin : min;
+        const currentMax = this.state.priceMax !== false ? this.state.priceMax : max;
+        const minPct = ((currentMin - min) / (max - min)) * 100;
+        const maxPct = ((currentMax - min) / (max - min)) * 100;
+        return `background: linear-gradient(to right, var(--cc-ts-border) ${minPct}%, var(--cc-ts-purple) ${minPct}%, var(--cc-ts-purple) ${maxPct}%, var(--cc-ts-border) ${maxPct}%)`;
     }
 
     get selectedCustomerInitials() {
@@ -219,18 +239,56 @@ export class TextileTabletSalesAction extends Component {
     setMode(mode) {
         this.state.mode = mode;
         if (mode === "browse") {
+            this.fetchPriceRange();
             this.searchProducts();
         }
     }
 
     setCategory(categoryId) {
         this.state.activeCategoryId = categoryId || false;
+        this.state.priceMin = false;
+        this.state.priceMax = false;
+        this.fetchPriceRange();
         this.searchProducts();
     }
 
     scheduleProductSearch() {
         clearTimeout(this.productSearchTimer);
         this.productSearchTimer = setTimeout(() => this.searchProducts(), 250);
+    }
+
+    schedulePriceSearch() {
+        clearTimeout(this.priceFilterTimer);
+        this.priceFilterTimer = setTimeout(() => this.searchProducts(), 300);
+    }
+
+    setPriceMin(val) {
+        const { min, max } = this.state.priceRange;
+        const clampedMax = this.state.priceMax !== false ? this.state.priceMax : max;
+        this.state.priceMin = Math.max(min, Math.min(Number(val), clampedMax));
+        this.schedulePriceSearch();
+    }
+
+    setPriceMax(val) {
+        const { min, max } = this.state.priceRange;
+        const clampedMin = this.state.priceMin !== false ? this.state.priceMin : min;
+        this.state.priceMax = Math.max(clampedMin, Math.min(Number(val), max));
+        this.schedulePriceSearch();
+    }
+
+    resetPriceFilter() {
+        this.state.priceMin = false;
+        this.state.priceMax = false;
+        this.searchProducts();
+    }
+
+    async fetchPriceRange() {
+        if (!this.hasOrder) return;
+        const range = await this.call("cc_textile_tablet_get_price_range", [
+            this.order.partner.id,
+            this.state.activeCategoryId || false,
+        ]);
+        this.state.priceRange = { min: range.min_price, max: range.max_price };
     }
 
     async searchProducts() {
@@ -243,6 +301,8 @@ export class TextileTabletSalesAction extends Component {
             this.state.productQuery,
             this.state.activeCategoryId || false,
             36,
+            this.state.priceMin !== false ? this.state.priceMin : false,
+            this.state.priceMax !== false ? this.state.priceMax : false,
         ]);
     }
 

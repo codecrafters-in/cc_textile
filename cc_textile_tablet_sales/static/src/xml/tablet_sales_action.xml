@@ -166,19 +166,52 @@
                                         <i class="fa fa-search"/>
                                         <input type="search" placeholder="Search product by name, SKU, barcode" t-model="state.productQuery" t-on-input="() => this.scheduleProductSearch()"/>
                                     </div>
+                                    <t t-if="state.priceRange.max > 0">
+                                        <div class="o_cc_ts_price_filter">
+                                            <span class="o_cc_ts_price_filter_label">
+                                                <i class="fa fa-tag me-1"/>Price Range
+                                            </span>
+                                            <div class="o_cc_ts_price_inputs">
+                                                <input type="number" class="o_cc_ts_price_input"
+                                                    t-att-value="state.priceMin !== false ? state.priceMin : state.priceRange.min"
+                                                    t-att-min="state.priceRange.min"
+                                                    t-att-max="state.priceRange.max"
+                                                    t-on-change="(e) => this.setPriceMin(e.target.value)"/>
+                                                <div class="o_cc_ts_range_track" t-att-style="priceSliderStyle">
+                                                    <input type="range" class="o_cc_ts_range_slider o_cc_ts_range_min"
+                                                        t-att-min="state.priceRange.min"
+                                                        t-att-max="state.priceRange.max"
+                                                        t-att-value="state.priceMin !== false ? state.priceMin : state.priceRange.min"
+                                                        t-on-input="(e) => this.setPriceMin(e.target.value)"/>
+                                                    <input type="range" class="o_cc_ts_range_slider o_cc_ts_range_max"
+                                                        t-att-min="state.priceRange.min"
+                                                        t-att-max="state.priceRange.max"
+                                                        t-att-value="state.priceMax !== false ? state.priceMax : state.priceRange.max"
+                                                        t-on-input="(e) => this.setPriceMax(e.target.value)"/>
+                                                </div>
+                                                <input type="number" class="o_cc_ts_price_input"
+                                                    t-att-value="state.priceMax !== false ? state.priceMax : state.priceRange.max"
+                                                    t-att-min="state.priceRange.min"
+                                                    t-att-max="state.priceRange.max"
+                                                    t-on-change="(e) => this.setPriceMax(e.target.value)"/>
+                                                <button t-if="state.priceMin !== false || state.priceMax !== false"
+                                                    class="o_cc_ts_price_reset" t-on-click="() => this.resetPriceFilter()">
+                                                    <i class="fa fa-times"/>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </t>
                                     <div class="o_cc_ts_browse">
                                         <aside class="o_cc_ts_category_rail">
                                             <button t-att-class="{'is-active': !state.activeCategoryId}" t-on-click="() => this.setCategory(false)">All</button>
-                                            <button t-foreach="topCategories" t-as="category" t-key="category.id" t-att-class="{'is-active': state.activeCategoryId === category.id}" t-on-click="() => this.setCategory(category.id)">
-                                                <t t-esc="category.short_name"/>
-                                            </button>
-                                        </aside>
-                                        <section class="o_cc_ts_product_area">
-                                            <div t-if="childCategories.length" class="o_cc_ts_chips">
-                                                <button t-foreach="childCategories" t-as="category" t-key="category.id" t-on-click="() => this.setCategory(category.id)">
+                                            <t t-foreach="categoriesTree" t-as="category" t-key="category.id">
+                                                <button t-att-class="{'is-active': state.activeCategoryId === category.id, 'is-child': category.depth === 1}" t-on-click="() => this.setCategory(category.id)">
+                                                    <t t-if="category.depth === 1"><span class="o_cc_ts_cat_indent">↳</span></t>
                                                     <t t-esc="category.short_name"/>
                                                 </button>
-                                            </div>
+                                            </t>
+                                        </aside>
+                                        <section class="o_cc_ts_product_area">
                                             <div class="o_cc_ts_product_scroll">
                                                 <div class="o_cc_ts_product_grid">
                                                     <article t-foreach="state.products" t-as="product" t-key="product.id" class="o_cc_ts_product_card">
