@@ -32,7 +32,7 @@
         </field>
     </record>
 
-    <!-- Partner form — add is_transport toggle (visible on all contacts) -->
+    <!-- Partner form — add transport toggle + alt phone + business card -->
     <record id="view_partner_form_transport" model="ir.ui.view">
         <field name="name">res.partner.form.cc.textile.transport</field>
         <field name="model">res.partner</field>
@@ -40,6 +40,21 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='website']" position="after">
                 <field name="is_transport" widget="boolean_toggle"/>
+                <field name="cc_textile_alt_phone" placeholder="Alternative contact number"/>
+            </xpath>
+            <!-- Business Card tab — after Contacts, before Sales & Purchase -->
+            <xpath expr="//page[@name='sales_purchases']" position="before">
+                <page string="Business Card" name="cc_textile_business_card_tab">
+                    <group>
+                        <group string="Business Card Image">
+                            <field name="cc_textile_business_card"
+                                   widget="image"
+                                   string="Business Card"
+                                   options="{'size': [260, 165], 'img_class': 'rounded border', 'zoom': true, 'zoom_delay': 200}"/>
+                            <field name="cc_textile_business_card_filename" invisible="1"/>
+                        </group>
+                    </group>
+                </page>
             </xpath>
         </field>
     </record>
