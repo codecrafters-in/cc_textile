@@ -2,6 +2,11 @@
 <odoo>
     <!-- 1. Shop product tile: hide price block and pre-computed price fallback -->
     <template id="products_item_agent_price" inherit_id="website_sale.products_item" name="Agent: Hide Tile Price">
+        <!-- Guard the get_product_prices() call so it is never invoked for agents
+             (the function is absent on some pages like wishlist, causing KeyError) -->
+        <xpath expr="//t[@t-set='template_price_vals'][@t-value='get_product_prices(product)']" position="attributes">
+            <attribute name="t-if">not website.cc_textile_is_current_user_agent()</attribute>
+        </xpath>
         <xpath expr="//div[hasclass('product_price')]" position="attributes">
             <attribute name="t-if">not website.cc_textile_is_current_user_agent()</attribute>
         </xpath>
@@ -62,8 +67,8 @@
         </xpath>
     </template>
 
-    <!-- 9. Product detail page: hide Add to Cart section -->
-    <template id="product_add_to_cart_agent" inherit_id="website_sale.product" name="Agent: Hide Product Detail Add to Cart">
+    <!-- 9. CTA wrapper: hide Add to Cart div (used on product detail page) -->
+    <template id="cta_wrapper_agent_add_to_cart" inherit_id="website_sale.cta_wrapper" name="Agent: Hide Add to Cart">
         <xpath expr="//div[@id='add_to_cart_wrap']" position="attributes">
             <attribute name="t-if">not website.cc_textile_is_current_user_agent()</attribute>
         </xpath>
