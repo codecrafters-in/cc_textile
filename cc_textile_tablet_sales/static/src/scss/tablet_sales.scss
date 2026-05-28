@@ -83,7 +83,7 @@
 .o_cc_ts_steps {
     flex: 0 0 auto;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     gap: 18px;
     padding: 18px 0;
 }
@@ -904,6 +904,150 @@
     color: var(--cc-ts-purple);
 }
 
+// ── Logistics & Dispatch Step ─────────────────────────────────────────────
+
+.o_cc_ts_logistics_grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 4px;
+    overflow-y: auto;
+    padding-right: 2px;
+    -webkit-overflow-scrolling: touch;
+}
+
+.o_cc_ts_logistics_section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: #fff;
+    border: 1px solid var(--cc-ts-border);
+    border-radius: 10px;
+    padding: 14px 16px;
+}
+
+.o_cc_ts_logistics_section h4 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--cc-ts-purple);
+}
+
+.o_cc_ts_logistics_section label {
+    font-weight: 600;
+    font-size: 13px;
+    color: #344054;
+    margin: 0;
+}
+
+.o_cc_ts_logistics_full {
+    grid-column: 1 / -1;
+}
+
+.o_cc_ts_logistics_search_wrap {
+    position: relative;
+}
+
+.o_cc_ts_logistics_dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 200;
+    background: #fff;
+    border: 1px solid var(--cc-ts-border);
+    border-radius: 8px;
+    box-shadow: 0 8px 20px rgba(16, 24, 40, 0.1);
+    display: grid;
+    gap: 0;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.o_cc_ts_logistics_dropdown button {
+    border: 0;
+    border-bottom: 1px solid var(--cc-ts-border);
+    background: #fff;
+    padding: 10px 14px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 0;
+}
+
+.o_cc_ts_logistics_dropdown button:last-child {
+    border-bottom: 0;
+}
+
+.o_cc_ts_logistics_create_btn {
+    flex-direction: row !important;
+    align-items: center;
+    gap: 6px;
+    color: var(--cc-ts-purple) !important;
+    font-style: italic;
+    font-size: 13px;
+}
+
+.o_cc_ts_logistics_dropdown button:hover {
+    background: #f7f2ff;
+}
+
+.o_cc_ts_logistics_dropdown button strong {
+    font-size: 14px;
+}
+
+.o_cc_ts_logistics_dropdown button small {
+    color: var(--cc-ts-muted);
+    font-size: 12px;
+}
+
+.o_cc_ts_logistics_selected {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border: 1px solid #c6b6ee;
+    border-radius: 8px;
+    background: #fbf8ff;
+}
+
+.o_cc_ts_logistics_selected div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.o_cc_ts_logistics_selected strong {
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.o_cc_ts_logistics_selected small {
+    color: var(--cc-ts-muted);
+    font-size: 12px;
+}
+
+.o_cc_ts_logistics_actions {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.o_cc_ts_logistics_actions .o_cc_ts_primary {
+    justify-self: end;
+}
+
 // ── Attribute Picker Modals (variant + set) ───────────────────────────────
 
 .o_cc_ts_modal_overlay {
@@ -1115,7 +1259,8 @@
         text-align: center;
     }
 
-    .o_cc_ts_shell.is-step-review .o_cc_ts_panel {
+    .o_cc_ts_shell.is-step-review .o_cc_ts_panel,
+    .o_cc_ts_shell.is-step-logistics .o_cc_ts_panel {
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
     }
@@ -1189,14 +1334,11 @@
         font-size: 17px;
     }
 
-    .o_cc_ts_shell.is-step-review {
+    .o_cc_ts_shell.is-step-review,
+    .o_cc_ts_shell.is-step-logistics {
         grid-template-columns: 1fr;
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
-    }
-
-    .o_cc_ts_shell.is-step-review .o_cc_ts_summary {
-        display: none;
     }
 }
 
@@ -1240,6 +1382,14 @@
         min-height: 0;
         overflow: visible;
     }
+
+    .o_cc_ts_discount_bar {
+        flex-wrap: wrap;
+    }
+
+    .o_cc_ts_logistics_grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 @media (max-width: 760px) {
@@ -1275,7 +1425,39 @@
     }
 
     .o_cc_ts_steps {
-        grid-template-columns: repeat(2, 1fr);
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 0;
+        padding: 10px 0;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+
+    .o_cc_ts_steps::-webkit-scrollbar {
+        display: none;
+    }
+
+    .o_cc_ts_steps button {
+        flex: 0 0 auto;
+        min-height: 48px;
+        gap: 8px;
+        padding: 0 12px 0 0;
+    }
+
+    .o_cc_ts_steps button span {
+        width: 32px;
+        height: 32px;
+        flex: 0 0 32px;
+        font-size: 13px;
+    }
+
+    .o_cc_ts_steps button strong {
+        font-size: 12px;
+    }
+
+    .o_cc_ts_steps button small {
+        display: none;
     }
 
     .o_cc_ts_panel,
@@ -1316,6 +1498,16 @@
         flex-wrap: wrap;
     }
 
+    .o_cc_ts_logistics_grid {
+        grid-template-columns: 1fr;
+        overflow-y: visible;
+    }
+
+    .o_cc_ts_logistics_actions {
+        grid-template-columns: auto auto;
+        justify-content: space-between;
+    }
+
     .o_cc_ts_review_table tr {
         grid-template-columns: 1fr;
         align-items: stretch;
@@ -1345,5 +1537,18 @@
     .o_cc_ts_summary_lines {
         max-height: none;
         overflow: visible;
+    }
+
+    .o_cc_ts_review_actions,
+    .o_cc_ts_logistics_actions {
+        grid-template-columns: 1fr;
+    }
+
+    .o_cc_ts_logistics_actions .o_cc_ts_primary {
+        justify-self: stretch;
+    }
+
+    .o_cc_ts_review_total_inline {
+        display: none;
     }
 }

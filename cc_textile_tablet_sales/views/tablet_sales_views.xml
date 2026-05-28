@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!-- ── Tablet Sales action ───────────────────────────────────────────── -->
     <record id="action_cc_textile_tablet_sales" model="ir.actions.client">
         <field name="name">Tablet Sales</field>
         <field name="tag">cc_textile_tablet_sales.action</field>
@@ -12,4 +13,84 @@
         action="action_cc_textile_tablet_sales"
         sequence="2"
         groups="sales_team.group_sale_salesman"/>
+
+    <!-- ── Transport Partners ────────────────────────────────────────────── -->
+
+    <!-- List view for transport partners -->
+    <record id="view_transport_partner_list" model="ir.ui.view">
+        <field name="name">res.partner.list.transport</field>
+        <field name="model">res.partner</field>
+        <field name="arch" type="xml">
+            <list string="Transport Partners">
+                <field name="name"/>
+                <field name="phone"/>
+                <field name="city"/>
+                <field name="state_id"/>
+                <field name="country_id" optional="hide"/>
+                <field name="is_transport" column_invisible="True"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Partner form — add is_transport toggle (visible on all contacts) -->
+    <record id="view_partner_form_transport" model="ir.ui.view">
+        <field name="name">res.partner.form.cc.textile.transport</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='website']" position="after">
+                <field name="is_transport" widget="boolean_toggle"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Partner search — add Transport Partners filter -->
+    <record id="view_partner_search_transport" model="ir.ui.view">
+        <field name="name">res.partner.search.cc.textile.transport</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_res_partner_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <filter string="Transport Partners" name="cc_textile_transport"
+                        domain="[('is_transport', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Action: Transport Partners (pre-filtered, default is_transport=True on new) -->
+    <record id="action_transport_partners" model="ir.actions.act_window">
+        <field name="name">Transport Partners</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('is_transport', '=', True)]</field>
+        <field name="context">{'default_is_transport': True, 'search_default_cc_textile_transport': 1}</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_transport_partner_list')}),
+        ]"/>
+    </record>
+
+    <!-- Menu: Transport Partners under Sales > Orders -->
+    <menuitem
+        id="menu_transport_partners"
+        name="Transport Partners"
+        parent="sale.sale_order_menu"
+        action="action_transport_partners"
+        sequence="50"
+        groups="sales_team.group_sale_salesman"/>
+
+    <!-- ── Sale Order — show transport on form ───────────────────────────── -->
+    <record id="view_sale_order_form_transport" model="ir.ui.view">
+        <field name="name">sale.order.form.cc.textile.transport</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <!-- Add Transport field inside the Shipping group in Other Info tab -->
+            <xpath expr="//group[@name='sale_shipping']" position="inside">
+                <field name="cc_textile_transport_id"
+                       string="Transport Partner"
+                       domain="[('is_transport', '=', True)]"
+                       options="{'no_create_edit': False}"/>
+            </xpath>
+        </field>
+    </record>
 </odoo>

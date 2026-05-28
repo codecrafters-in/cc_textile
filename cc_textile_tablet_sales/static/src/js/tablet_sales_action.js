@@ -5,6 +5,7 @@ import { isBarcodeScannerSupported } from "@web/core/barcode/barcode_video_scann
 import { Component, onWillStart, useState } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 import { standardActionServiceProps } from "@web/webclient/actions/action_service";
+import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 
 
 export class TextileTabletSalesAction extends Component {
@@ -15,6 +16,7 @@ export class TextileTabletSalesAction extends Component {
         this.orm = useService("orm");
         this.action = useService("action");
         this.notification = useService("notification");
+        this.dialogs = useService("dialog");
         this.isBarcodeScannerSupported = isBarcodeScannerSupported();
         this.productSearchTimer = null;
         this.customerSearchTimer = null;
@@ -59,6 +61,21 @@ export class TextileTabletSalesAction extends Component {
                 pendingProduct: null,
                 loading: false,
             },
+            logistics: {
+                transport_id: null,
+                transport_name: "",
+                transport_phone: "",
+                agent_id: null,
+                agent_name: "",
+                agent_mobile: "",
+                delivery_date: "",
+                payment_term_id: null,
+                remarks: "",
+            },
+            logisticsTransportQuery: "",
+            logisticsTransportResults: [],
+            logisticsAgentQuery: "",
+            logisticsAgentResults: [],
         });
         onWillStart(async () => {
             await this.load();
@@ -105,6 +122,10 @@ export class TextileTabletSalesAction extends Component {
 
     get canEditOrder() {
         return this.hasOrder && this.order.can_edit;
+    }
+
+    get paymentTerms() {
+        return this.state.bootstrap.payment_terms || [];
     }
 
     get canConfirmOrder() {
@@ -166,6 +187,7 @@ export class TextileTabletSalesAction extends Component {
         this.state.busy = true;
         try {
             this.state.order = await this.call("cc_textile_tablet_start_order", [customer.id]);
+            this.initLogisticsFromOrder(this.state.order);
             this.state.step = 2;
             await this.searchProducts();
         } finally {
@@ -458,12 +480,13 @@ export class TextileTabletSalesAction extends Component {
                     this.cartLinesForServer(),
                     this.state.discountType === "amount" ? "amount" : "percent",
                     this.parseNumber(this.state.discountValue, 0),
+                    this.logisticsForServer(),
                 ]);
             }
         } finally {
             this.state.busy = false;
         }
-        this.state.step = 4;
+        this.state.step = 5;
     }
 
     // ── Variant Picker ────────────────────────────────────────────────────────
@@ -641,6 +664,129 @@ export class TextileTabletSalesAction extends Component {
         await this.addProduct(pendingProduct, quantity, comboOption);
     }
 
+    // ── Logistics ─────────────────────────────────────────────────────────────
+
+    initLogisticsFromOrder(order) {
+        const defaults = order.logistics_defaults || {};
+        this.state.logistics.agent_id = defaults.agent_id || null;
+        this.state.logistics.agent_name = defaults.agent_name || "";
+        this.state.logistics.agent_mobile = defaults.agent_mobile || "";
+        this.state.logistics.payment_term_id = defaults.payment_term_id || null;
+        if (defaults.agent_name) {
+            this.state.logisticsAgentQuery = defaults.agent_name;
+        }
+    }
+
+    scheduleLogisticsTransportSearch() {
+        clearTimeout(this._transportSearchTimer);
+        this._transportSearchTimer = setTimeout(() => this.searchLogisticsTransports(), 250);
+    }
+
+    async searchLogisticsTransports() {
+        const query = this.state.logisticsTransportQuery.trim();
+        this.state.logisticsTransportResults = await this.call(
+            "cc_textile_tablet_search_transports",
+            [query, 8]
+        );
+    }
+
+    selectLogisticsTransport(transport) {
+        this.state.logistics.transport_id = transport.id;
+        this.state.logistics.transport_name = transport.name;
+        this.state.logistics.transport_phone = transport.phone;
+        this.state.logisticsTransportQuery = transport.name;
+        this.state.logisticsTransportResults = [];
+    }
+
+    clearLogisticsTransport() {
+        this.state.logistics.transport_id = null;
+        this.state.logistics.transport_name = "";
+        this.state.logistics.transport_phone = "";
+        this.state.logisticsTransportQuery = "";
+        this.state.logisticsTransportResults = [];
+    }
+
+    scheduleLogisticsAgentSearch() {
+        clearTimeout(this._agentSearchTimer);
+        this._agentSearchTimer = setTimeout(() => this.searchLogisticsAgents(), 250);
+    }
+
+    async searchLogisticsAgents() {
+        const query = this.state.logisticsAgentQuery.trim();
+        this.state.logisticsAgentResults = await this.call(
+            "cc_textile_tablet_search_agents",
+            [query, 8]
+        );
+    }
+
+    selectLogisticsAgent(agent) {
+        this.state.logistics.agent_id = agent.id;
+        this.state.logistics.agent_name = agent.name;
+        this.state.logistics.agent_mobile = agent.mobile;
+        this.state.logisticsAgentQuery = agent.name;
+        this.state.logisticsAgentResults = [];
+    }
+
+    clearLogisticsAgent() {
+        this.state.logistics.agent_id = null;
+        this.state.logistics.agent_name = "";
+        this.state.logistics.agent_mobile = "";
+        this.state.logisticsAgentQuery = "";
+        this.state.logisticsAgentResults = [];
+    }
+
+    onLogisticsPaymentTermChange(ev) {
+        const val = parseInt(ev.target.value);
+        this.state.logistics.payment_term_id = Number.isFinite(val) ? val : null;
+    }
+
+    openCreateTransport() {
+        this.dialogs.add(FormViewDialog, {
+            resModel: "res.partner",
+            context: {
+                default_is_transport: true,
+                default_name: this.state.logisticsTransportQuery || "",
+            },
+            title: _t("Create Transport Partner"),
+            onRecordSaved: async (record) => {
+                const partner = {
+                    id: record.resId,
+                    name: record.data.name,
+                    phone: record.data.phone || "",
+                };
+                this.selectLogisticsTransport(partner);
+                await this.searchLogisticsTransports();
+            },
+        });
+    }
+
+    openCreateAgent() {
+        this.dialogs.add(FormViewDialog, {
+            resModel: "res.partner",
+            context: {
+                default_name: this.state.logisticsAgentQuery || "",
+            },
+            title: _t("Create Agent Contact"),
+            onRecordSaved: async (record) => {
+                await this.searchLogisticsAgents();
+                this.notification.add(
+                    _t("Contact created. Please set up the agent record in Agent Commissions, then search again."),
+                    { type: "info" }
+                );
+            },
+        });
+    }
+
+    logisticsForServer() {
+        return {
+            transport_id: this.state.logistics.transport_id || null,
+            agent_id: this.state.logistics.agent_id || null,
+            delivery_date: this.state.logistics.delivery_date || "",
+            payment_term_id: this.state.logistics.payment_term_id || null,
+            remarks: this.state.logistics.remarks || "",
+        };
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
 
     cartLinesForServer() {
@@ -681,6 +827,11 @@ export class TextileTabletSalesAction extends Component {
         this.state.nextLocalLineId = 1;
         this.state.variantPickerState = { open: false, templateData: null, selected: {}, loading: false };
         this.state.setPickerState = { open: false, selectorData: null, selected: {}, pendingProduct: null, loading: false };
+        this.state.logistics = { transport_id: null, transport_name: "", transport_phone: "", agent_id: null, agent_name: "", agent_mobile: "", delivery_date: "", payment_term_id: null, remarks: "" };
+        this.state.logisticsTransportQuery = "";
+        this.state.logisticsTransportResults = [];
+        this.state.logisticsAgentQuery = "";
+        this.state.logisticsAgentResults = [];
         this.searchCustomers();
     }
 

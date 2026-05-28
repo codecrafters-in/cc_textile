@@ -9,6 +9,13 @@ from odoo.tools import format_amount
 class SaleOrder(models.Model):
     _inherit = "sale.order"
 
+    cc_textile_transport_id = fields.Many2one(
+        "res.partner",
+        string="Transport Partner",
+        domain="[('is_transport', '=', True)]",
+        copy=False,
+    )
+
     @api.model
     def cc_textile_tablet_bootstrap(self):
         customer_types = self.env["cc.textile.customer.type"].search([("active", "=", True)])
@@ -43,6 +50,12 @@ class SaleOrder(models.Model):
                 "warehouse": website.warehouse_id.display_name if website and website.warehouse_id else "",
             },
             "whatsapp_available": self._cc_textile_tablet_whatsapp_available(),
+            "payment_terms": [
+                {"id": pt.id, "name": pt.name}
+                for pt in self.env["account.payment.term"].search(
+                    [("active", "=", True)], order="name", limit=50
+                )
+            ],
         }
 
     @api.model
@@ -382,7 +395,7 @@ class SaleOrder(models.Model):
 
     @api.model
     def cc_textile_tablet_confirm_order_from_tablet(
-        self, partner_id, lines=None, discount_type=False, value=0.0
+        self, partner_id, lines=None, discount_type=False, value=0.0, logistics=None
     ):
         partner = self.env["res.partner"].browse(partner_id).exists()
         if not partner:
@@ -414,9 +427,29 @@ class SaleOrder(models.Model):
             })
 
         self._cc_textile_tablet_apply_discount_to_order(order, discount_type, value)
+        if logistics:
+            self._cc_textile_tablet_apply_logistics(order, logistics)
         if order.state in ("draft", "sent"):
             order.action_confirm()
         return order._cc_textile_tablet_payload()
+
+    def _cc_textile_tablet_apply_logistics(self, order, logistics):
+        vals = {}
+        transport_id = int(logistics.get("transport_id") or 0)
+        if transport_id:
+            vals["cc_textile_transport_id"] = transport_id
+        if logistics.get("delivery_date"):
+            try:
+                vals["commitment_date"] = fields.Datetime.from_string(logistics["delivery_date"])
+            except (ValueError, TypeError):
+                pass
+        payment_term_id = int(logistics.get("payment_term_id") or 0)
+        if payment_term_id:
+            vals["payment_term_id"] = payment_term_id
+        if logistics.get("remarks"):
+            vals["client_order_ref"] = str(logistics["remarks"]).strip()
+        if vals:
+            order.write(vals)
 
     @api.model
     def cc_textile_tablet_update_line(self, line_id, quantity=None, price_unit=None, discount=None):
@@ -641,7 +674,51 @@ class SaleOrder(models.Model):
             "amount_discount_display": format_amount(self.env, discount_amount, order.currency_id),
             "can_edit": True,
             "whatsapp_available": False,
+            "logistics_defaults": self._cc_textile_tablet_logistics_defaults(partner, order),
         }
+
+    @api.model
+    def _cc_textile_tablet_logistics_defaults(self, partner, order):
+        agent = partner.cc_textile_agent_id
+        return {
+            "agent_id": agent.id if agent else False,
+            "agent_name": agent.partner_id.name if agent else "",
+            "agent_mobile": agent.partner_id.phone or "" if agent else "",
+            "payment_term_id": order.payment_term_id.id if order.payment_term_id else False,
+            "payment_term_name": order.payment_term_id.name if order.payment_term_id else "",
+        }
+
+    @api.model
+    def cc_textile_tablet_search_transports(self, query="", limit=12):
+        domain = Domain("is_transport", "=", True) & Domain("active", "=", True)
+        query = (query or "").strip()
+        if query:
+            domain &= Domain("name", "ilike", query)
+        partners = self.env["res.partner"].search(domain, order="name", limit=limit)
+        return [
+            {
+                "id": partner.id,
+                "name": partner.display_name,
+                "phone": partner.phone or "",
+            }
+            for partner in partners
+        ]
+
+    @api.model
+    def cc_textile_tablet_search_agents(self, query="", limit=12):
+        domain = Domain("active", "=", True)
+        query = (query or "").strip()
+        if query:
+            domain &= Domain("partner_id.name", "ilike", query)
+        agents = self.env["cc.textile.agent"].search(domain, order="partner_id", limit=limit)
+        return [
+            {
+                "id": agent.id,
+                "name": agent.partner_id.name,
+                "mobile": agent.partner_id.phone or "",
+            }
+            for agent in agents
+        ]
 
     def _cc_textile_tablet_draft_discount_amount(self, amount_untaxed, discount_type, value):
         value = float(value or 0.0)

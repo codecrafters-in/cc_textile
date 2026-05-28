@@ -20,13 +20,17 @@
                         <span>3</span>
                         <div><strong>Review</strong><small>Review order</small></div>
                     </button>
-                    <button t-att-disabled="order.state !== 'sale'" t-att-class="{'is-active': state.step === 4}" t-on-click="() => this.setStep(4)">
+                    <button t-att-disabled="!(order.lines || []).length" t-att-class="{'is-active': state.step === 4, 'is-done': state.step > 4}" t-on-click="() => this.setStep(4)">
                         <span>4</span>
+                        <div><strong>Logistics</strong><small>Transport &amp; dispatch</small></div>
+                    </button>
+                    <button t-att-disabled="order.state !== 'sale'" t-att-class="{'is-active': state.step === 5}" t-on-click="() => this.setStep(5)">
+                        <span>5</span>
                         <div><strong>Confirm</strong><small>Print or share</small></div>
                     </button>
                 </nav>
 
-                <main class="o_cc_ts_shell" t-att-class="{'is-step-review': state.step === 3, 'is-step-confirm': state.step === 4}">
+                <main class="o_cc_ts_shell" t-att-class="{'is-step-review': state.step === 3, 'is-step-logistics': state.step === 4, 'is-step-confirm': state.step === 5}">
                     <section class="o_cc_ts_workspace">
                         <t t-if="state.step === 1">
                             <div class="o_cc_ts_panel">
@@ -302,14 +306,126 @@
                                         <span>Total</span>
                                         <strong t-esc="order.amount_total_display"/>
                                     </div>
-                                    <button class="o_cc_ts_primary" t-att-disabled="!canConfirmOrder || state.busy" t-on-click="() => this.confirmOrder()">
-                                        <i class="fa fa-check me-2"/>Confirm Order
+                                    <button class="o_cc_ts_primary" t-att-disabled="!canConfirmOrder || state.busy" t-on-click="() => this.setStep(4)">
+                                        Logistics <i class="fa fa-arrow-right ms-2"/>
                                     </button>
                                 </div>
                             </div>
                         </t>
 
                         <t t-if="state.step === 4">
+                            <div class="o_cc_ts_panel">
+                                <div class="o_cc_ts_panel_title">
+                                    <span><i class="fa fa-truck"/></span>
+                                    <div>
+                                        <h2>Logistics &amp; Dispatch</h2>
+                                        <p>Set transport, agent, delivery date, and payment details.</p>
+                                    </div>
+                                </div>
+                                <div class="o_cc_ts_logistics_grid">
+                                    <!-- Transport -->
+                                    <div class="o_cc_ts_logistics_section">
+                                        <h4><i class="fa fa-truck me-2"/>Transport</h4>
+                                        <label>Transport Partner</label>
+                                        <div class="o_cc_ts_logistics_search_wrap">
+                                            <input class="form-control" type="search" placeholder="Search transport..."
+                                                t-model="state.logisticsTransportQuery"
+                                                t-on-input="() => this.scheduleLogisticsTransportSearch()"
+                                                t-on-focus="() => this.searchLogisticsTransports()"/>
+                                            <div t-if="state.logisticsTransportResults.length or (state.logisticsTransportQuery and !state.logistics.transport_id)" class="o_cc_ts_logistics_dropdown">
+                                                <button t-foreach="state.logisticsTransportResults" t-as="tp" t-key="tp.id"
+                                                    t-on-click="() => this.selectLogisticsTransport(tp)">
+                                                    <strong t-esc="tp.name"/>
+                                                    <small t-if="tp.phone" t-esc="tp.phone"/>
+                                                </button>
+                                                <button t-if="!state.logisticsTransportResults.length and state.logisticsTransportQuery"
+                                                    class="o_cc_ts_logistics_create_btn"
+                                                    t-on-click="() => this.openCreateTransport()">
+                                                    <i class="fa fa-plus me-2"/>Create "<t t-esc="state.logisticsTransportQuery"/>" as Transport Partner
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div t-if="state.logistics.transport_id" class="o_cc_ts_logistics_selected">
+                                            <div>
+                                                <strong t-esc="state.logistics.transport_name"/>
+                                                <small t-if="state.logistics.transport_phone" t-esc="state.logistics.transport_phone"/>
+                                            </div>
+                                            <button class="btn btn-sm btn-light" t-on-click="() => this.clearLogisticsTransport()"><i class="fa fa-times"/></button>
+                                        </div>
+                                    </div>
+
+                                    <!-- Agent -->
+                                    <div class="o_cc_ts_logistics_section">
+                                        <h4><i class="fa fa-user-circle me-2"/>Agent</h4>
+                                        <label>Sales Agent</label>
+                                        <div class="o_cc_ts_logistics_search_wrap">
+                                            <input class="form-control" type="search" placeholder="Search agent..."
+                                                t-model="state.logisticsAgentQuery"
+                                                t-on-input="() => this.scheduleLogisticsAgentSearch()"
+                                                t-on-focus="() => this.searchLogisticsAgents()"/>
+                                            <div t-if="state.logisticsAgentResults.length or (state.logisticsAgentQuery and !state.logistics.agent_id)" class="o_cc_ts_logistics_dropdown">
+                                                <button t-foreach="state.logisticsAgentResults" t-as="ag" t-key="ag.id"
+                                                    t-on-click="() => this.selectLogisticsAgent(ag)">
+                                                    <strong t-esc="ag.name"/>
+                                                    <small t-if="ag.mobile" t-esc="ag.mobile"/>
+                                                </button>
+                                                <button t-if="!state.logisticsAgentResults.length and state.logisticsAgentQuery"
+                                                    class="o_cc_ts_logistics_create_btn"
+                                                    t-on-click="() => this.openCreateAgent()">
+                                                    <i class="fa fa-plus me-2"/>Create "<t t-esc="state.logisticsAgentQuery"/>" as Agent
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div t-if="state.logistics.agent_id" class="o_cc_ts_logistics_selected">
+                                            <div>
+                                                <strong t-esc="state.logistics.agent_name"/>
+                                                <small t-if="state.logistics.agent_mobile" t-esc="state.logistics.agent_mobile"/>
+                                            </div>
+                                            <button class="btn btn-sm btn-light" t-on-click="() => this.clearLogisticsAgent()"><i class="fa fa-times"/></button>
+                                        </div>
+                                    </div>
+
+                                    <!-- Delivery Date -->
+                                    <div class="o_cc_ts_logistics_section">
+                                        <h4><i class="fa fa-calendar me-2"/>Delivery</h4>
+                                        <label>Delivery Date</label>
+                                        <input class="form-control" type="date" t-model="state.logistics.delivery_date"/>
+                                    </div>
+
+                                    <!-- Payment Terms -->
+                                    <div class="o_cc_ts_logistics_section">
+                                        <h4><i class="fa fa-credit-card me-2"/>Payment</h4>
+                                        <label>Payment Terms</label>
+                                        <select class="form-select" t-on-change="(ev) => this.onLogisticsPaymentTermChange(ev)">
+                                            <option value="">-- Select payment terms --</option>
+                                            <option t-foreach="paymentTerms" t-as="pt" t-key="pt.id"
+                                                t-att-value="pt.id"
+                                                t-att-selected="state.logistics.payment_term_id === pt.id">
+                                                <t t-esc="pt.name"/>
+                                            </option>
+                                        </select>
+                                    </div>
+
+                                    <!-- Remarks (full width) -->
+                                    <div class="o_cc_ts_logistics_section o_cc_ts_logistics_full">
+                                        <label><i class="fa fa-comment me-1"/>Remarks / Customer Reference</label>
+                                        <textarea class="form-control" rows="2" placeholder="Add remarks or customer reference..."
+                                            t-model="state.logistics.remarks"/>
+                                    </div>
+                                </div>
+
+                                <div class="o_cc_ts_logistics_actions">
+                                    <button class="o_cc_ts_outline_action" t-att-disabled="state.busy" t-on-click="() => this.setStep(3)">
+                                        <i class="fa fa-arrow-left me-2"/>Back to Review
+                                    </button>
+                                    <button class="o_cc_ts_primary" t-att-disabled="!canConfirmOrder || state.busy" t-on-click="() => this.confirmOrder()">
+                                        <i class="fa fa-check me-2"/>Confirm Sales Order
+                                    </button>
+                                </div>
+                            </div>
+                        </t>
+
+                        <t t-if="state.step === 5">
                             <div class="o_cc_ts_panel">
                                 <div class="o_cc_ts_confirm">
                                     <span><i class="fa fa-check"/></span>
@@ -465,7 +581,10 @@
                             <button t-if="state.step &lt; 3" class="o_cc_ts_primary w-100" t-att-disabled="!(order.lines || []).length" t-on-click="() => this.setStep(3)">
                                 Next: Review Order
                             </button>
-                            <button t-if="state.step === 3" class="o_cc_ts_primary w-100" t-att-disabled="!canConfirmOrder || state.busy" t-on-click="() => this.confirmOrder()">
+                            <button t-if="state.step === 3" class="o_cc_ts_primary w-100" t-att-disabled="!canConfirmOrder || state.busy" t-on-click="() => this.setStep(4)">
+                                Next: Logistics
+                            </button>
+                            <button t-if="state.step === 4" class="o_cc_ts_primary w-100" t-att-disabled="!canConfirmOrder || state.busy" t-on-click="() => this.confirmOrder()">
                                 Confirm Sales Order
                             </button>
                         </t>
