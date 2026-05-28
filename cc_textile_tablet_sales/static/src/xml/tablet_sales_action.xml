@@ -7,6 +7,18 @@
                 <span>Loading tablet sales...</span>
             </div>
             <t t-else="">
+                <div class="o_cc_ts_top_nav">
+                    <button class="o_cc_ts_nav_tab" t-att-class="{'is-active': state.appSection === 'new_order'}" t-on-click="() => this.setAppSection('new_order')">
+                        <i class="fa fa-plus-circle"/>
+                        <span>New Order</span>
+                    </button>
+                    <button class="o_cc_ts_nav_tab" t-att-class="{'is-active': state.appSection === 'orders'}" t-on-click="() => this.setAppSection('orders')">
+                        <i class="fa fa-list-alt"/>
+                        <span>Orders</span>
+                    </button>
+                </div>
+
+                <t t-if="state.appSection === 'new_order'">
                 <nav class="o_cc_ts_steps">
                     <button t-att-class="{'is-active': state.step === 1, 'is-done': state.step > 1}" t-on-click="() => this.setStep(1)">
                         <span>1</span>
@@ -24,7 +36,7 @@
                         <span>4</span>
                         <div><strong>Logistics</strong><small>Transport &amp; dispatch</small></div>
                     </button>
-                    <button t-att-disabled="order.state !== 'sale'" t-att-class="{'is-active': state.step === 5}" t-on-click="() => this.setStep(5)">
+                    <button t-att-disabled="!order.requires_approval and order.state !== 'sale'" t-att-class="{'is-active': state.step === 5}" t-on-click="() => this.setStep(5)">
                         <span>5</span>
                         <div><strong>Confirm</strong><small>Print or share</small></div>
                     </button>
@@ -79,6 +91,13 @@
                                         <h2>Add Products</h2>
                                         <p>Scan a barcode or add products from category/search.</p>
                                     </div>
+                                    <t t-if="isConfirmedOrder">
+                                        <button class="o_cc_ts_edit_chip" t-on-click="() => this.setStep(3)">
+                                            <i class="fa fa-pencil me-1"/>
+                                            <span t-esc="order.name"/>
+                                            <i class="fa fa-arrow-right ms-2"/>
+                                        </button>
+                                    </t>
                                 </div>
                                 <div class="o_cc_ts_segmented">
                                     <button t-att-class="{'is-active': state.mode === 'scan'}" t-on-click="() => this.setMode('scan')">
@@ -445,7 +464,12 @@
                                     <button class="o_cc_ts_outline_action" t-att-disabled="state.busy" t-on-click="() => this.setStep(3)">
                                         <i class="fa fa-arrow-left me-2"/>Back to Review
                                     </button>
-                                    <button class="o_cc_ts_primary" t-att-disabled="!canConfirmOrder || state.busy" t-on-click="() => this.confirmOrder()">
+                                    <button t-if="order.requires_approval and order.approval_state === 'pending'"
+                                            class="o_cc_ts_primary" t-on-click="() => this.confirmOrder()">
+                                        <i class="fa fa-clock-o me-2"/>View Approval Status
+                                    </button>
+                                    <button t-else=""
+                                            class="o_cc_ts_primary" t-att-disabled="!canConfirmOrder || state.busy" t-on-click="() => this.confirmOrder()">
                                         <i class="fa fa-check me-2"/>Confirm Sales Order
                                     </button>
                                 </div>
@@ -455,9 +479,9 @@
                         <t t-if="state.step === 5">
                             <div class="o_cc_ts_panel">
                                 <div class="o_cc_ts_confirm">
-                                    <span><i class="fa fa-check"/></span>
-                                    <h2>Sales Order Ready</h2>
-                                    <p><t t-esc="order.name"/> is confirmed. You can print it, open the sale order, or send it on WhatsApp.</p>
+                                    <span><i class="fa fa-clock-o"/></span>
+                                    <h2>Waiting for Approval</h2>
+                                    <p><t t-esc="order.name"/> has been submitted and is waiting for approval. Stock has been reserved.</p>
                                     <div class="o_cc_ts_confirm_actions">
                                         <button class="o_cc_ts_primary" t-on-click="() => this.openOrder()"><i class="fa fa-external-link me-2"/>Open Sale Order</button>
                                         <button class="o_cc_ts_outline_action" t-on-click="() => this.printOrder()"><i class="fa fa-print me-2"/>Print Order</button>
@@ -564,7 +588,7 @@
                         </div>
                     </t>
 
-                    <aside class="o_cc_ts_summary">
+                    <aside class="o_cc_ts_summary" t-if="state.appSection === 'new_order'">
                         <div class="o_cc_ts_summary_title">
                             <i class="fa fa-shopping-cart"/>
                             <h2>Current Order</h2>
@@ -598,7 +622,11 @@
                             <button t-if="state.step === 3" class="o_cc_ts_primary w-100" t-att-disabled="!canConfirmOrder || state.busy" t-on-click="() => this.setStep(4)">
                                 Next: Logistics
                             </button>
-                            <button t-if="state.step === 4" class="o_cc_ts_primary w-100" t-att-disabled="!canConfirmOrder || state.busy" t-on-click="() => this.confirmOrder()">
+                            <button t-if="state.step === 4 and order.requires_approval and order.approval_state === 'pending'"
+                                    class="o_cc_ts_primary w-100" t-on-click="() => this.confirmOrder()">
+                                <i class="fa fa-clock-o me-2"/>View Approval Status
+                            </button>
+                            <button t-elif="state.step === 4" class="o_cc_ts_primary w-100" t-att-disabled="!canConfirmOrder || state.busy" t-on-click="() => this.confirmOrder()">
                                 Confirm Sales Order
                             </button>
                         </t>
@@ -611,7 +639,164 @@
                         </t>
                     </aside>
                 </main>
-            </t>
+                </t><!-- end appSection === 'new_order' -->
+
+                <!-- ── Orders Section ── -->
+                <t t-else="">
+                    <div class="o_cc_ts_orders_section">
+                    <t t-if="state.viewingOrder">
+                        <!-- Order Detail -->
+                        <div class="o_cc_ts_order_detail">
+                            <div class="o_cc_ts_order_detail_header">
+                                <button class="o_cc_ts_back_btn" t-on-click="() => this.closeViewingOrder()">
+                                    <i class="fa fa-arrow-left me-1"/>Orders
+                                </button>
+                                <span class="o_cc_ts_order_name" t-esc="state.viewingOrder.name"/>
+                                <span t-att-class="'o_cc_ts_status_badge ' + orderStatusClass(state.viewingOrder)" t-esc="orderStatusLabel(state.viewingOrder)"/>
+                            </div>
+                            <div class="o_cc_ts_order_detail_info">
+                                <strong t-esc="state.viewingOrder.partner?.name"/>
+                                <span>
+                                    <t t-esc="state.viewingOrder.name"/>
+                                    <span class="mx-1">·</span>
+                                    <t t-esc="(state.viewingOrder.lines || []).length"/> items
+                                    <span class="mx-1">·</span>
+                                    <strong t-esc="state.viewingOrder.amount_total_display"/>
+                                </span>
+                            </div>
+                            <div class="o_cc_ts_order_detail_actions">
+                                <button t-if="state.viewingOrder.can_edit" class="o_cc_ts_detail_action" t-att-disabled="state.busy" t-on-click="() => this.loadOrderIntoFlow(state.viewingOrder)">
+                                    <i class="fa fa-pencil me-1"/>Edit Order
+                                </button>
+                                <button class="o_cc_ts_detail_action" t-att-disabled="state.busy" t-on-click="() => this.openCopyModal(state.viewingOrder)">
+                                    <i class="fa fa-copy me-1"/>Copy
+                                </button>
+                                <button t-if="state.viewingOrder.can_edit" class="o_cc_ts_detail_action is-danger" t-att-disabled="state.busy" t-on-click="() => this.cancelViewingOrder()">
+                                    <i class="fa fa-times me-1"/>Cancel
+                                </button>
+                                <button t-if="state.viewingOrder.state === 'draft' or state.viewingOrder.state === 'sent'" class="o_cc_ts_detail_action is-confirm" t-att-disabled="state.busy" t-on-click="() => this.confirmViewingOrder()">
+                                    <i class="fa fa-check me-1"/>
+                                    <t t-if="state.viewingOrder.requires_approval and state.viewingOrder.approval_state === 'pending'">Approve &amp; Confirm</t>
+                                    <t t-else="">Confirm</t>
+                                </button>
+                            </div>
+                            <div class="o_cc_ts_order_lines">
+                                <div t-foreach="state.viewingOrder.lines || []" t-as="line" t-key="line.id" class="o_cc_ts_order_line_card">
+                                    <img t-att-src="line.image_url" alt=""/>
+                                    <div class="o_cc_ts_order_line_info">
+                                        <strong t-esc="line.name"/>
+                                        <small t-if="line.default_code">SKU: <t t-esc="line.default_code"/></small>
+                                        <span>Qty: <t t-esc="line.quantity"/> · <t t-esc="line.price_unit_display"/></span>
+                                    </div>
+                                    <span class="o_cc_ts_order_line_total" t-esc="line.subtotal_display"/>
+                                </div>
+                            </div>
+                            <div class="o_cc_ts_order_detail_total">
+                                <span>Total</span>
+                                <strong t-esc="state.viewingOrder.amount_total_display"/>
+                            </div>
+                        </div>
+                    </t>
+                    <t t-else="">
+                        <!-- KPI Cards -->
+                        <div class="o_cc_ts_kpi_row">
+                            <button class="o_cc_ts_kpi_card is-total" t-att-class="{'is-active': !state.ordersList.statusFilter}" t-on-click="() => this.setOrderStatusFilter(false)">
+                                <span class="o_cc_ts_kpi_count" t-esc="state.ordersList.kpis.total"/>
+                                <span class="o_cc_ts_kpi_label">Total</span>
+                            </button>
+                            <button class="o_cc_ts_kpi_card is-pending" t-att-class="{'is-active': state.ordersList.statusFilter === 'pending'}" t-on-click="() => this.setOrderStatusFilter('pending')">
+                                <span class="o_cc_ts_kpi_count" t-esc="state.ordersList.kpis.pending"/>
+                                <span class="o_cc_ts_kpi_label">Pending</span>
+                            </button>
+                            <button class="o_cc_ts_kpi_card is-confirmed" t-att-class="{'is-active': state.ordersList.statusFilter === 'confirmed'}" t-on-click="() => this.setOrderStatusFilter('confirmed')">
+                                <span class="o_cc_ts_kpi_count" t-esc="state.ordersList.kpis.confirmed"/>
+                                <span class="o_cc_ts_kpi_label">Confirmed</span>
+                            </button>
+                            <button class="o_cc_ts_kpi_card is-cancel" t-att-class="{'is-active': state.ordersList.statusFilter === 'cancel'}" t-on-click="() => this.setOrderStatusFilter('cancel')">
+                                <span class="o_cc_ts_kpi_count" t-esc="state.ordersList.kpis.cancel"/>
+                                <span class="o_cc_ts_kpi_label">Cancelled</span>
+                            </button>
+                        </div>
+                        <!-- Search -->
+                        <div class="o_cc_ts_search mt-2">
+                            <i class="fa fa-search"/>
+                            <input type="search" placeholder="Search by order number or customer..." t-model="state.ordersList.query" t-on-input="() => this.scheduleOrderSearch()"/>
+                        </div>
+                        <!-- Orders List -->
+                        <div class="o_cc_ts_orders_list">
+                            <div t-if="state.ordersList.loading" class="o_cc_ts_orders_loading">
+                                <i class="fa fa-spinner fa-spin me-2"/>Loading orders...
+                            </div>
+                            <t t-elif="state.ordersList.orders.length">
+                                <div t-foreach="state.ordersList.orders" t-as="ord" t-key="ord.id" class="o_cc_ts_order_card" t-on-click="() => this.openViewingOrder(ord.id)">
+                                    <div class="o_cc_ts_order_card_top">
+                                        <strong t-esc="ord.partner_name"/>
+                                        <span t-att-class="'o_cc_ts_status_badge ' + orderStatusClass(ord)" t-esc="orderStatusLabel(ord)"/>
+                                    </div>
+                                    <div class="o_cc_ts_order_card_mid">
+                                        <span t-esc="ord.name"/>
+                                        <span class="mx-1">·</span>
+                                        <span t-esc="ord.amount_total_display"/>
+                                        <span class="mx-1">·</span>
+                                        <span><t t-esc="ord.line_count"/> items</span>
+                                    </div>
+                                    <small t-esc="ord.date_order"/>
+                                </div>
+                                <div t-if="state.ordersList.page > 1 or state.ordersList.hasMore" class="o_cc_ts_pagination">
+                                    <button class="o_cc_ts_page_btn" t-att-disabled="state.ordersList.page &lt;= 1 || state.ordersList.loading" t-on-click="() => this.goToPage(state.ordersList.page - 1)">
+                                        <i class="fa fa-chevron-left"/>
+                                    </button>
+                                    <span class="o_cc_ts_page_label">Page <strong t-esc="state.ordersList.page"/></span>
+                                    <button class="o_cc_ts_page_btn" t-att-disabled="!state.ordersList.hasMore || state.ordersList.loading" t-on-click="() => this.goToPage(state.ordersList.page + 1)">
+                                        <i class="fa fa-chevron-right"/>
+                                    </button>
+                                </div>
+                            </t>
+                            <div t-else="" class="o_cc_ts_orders_empty">
+                                <i class="fa fa-inbox"/>
+                                <span>No orders found.</span>
+                            </div>
+                        </div>
+                    </t>
+                    </div><!-- end o_cc_ts_orders_section -->
+                </t>
+
+                <!-- ── Copy Modal ── -->
+                <t t-if="state.copyModalOrder">
+                    <div class="o_cc_ts_modal_overlay" t-on-click="() => this.closeCopyModal()">
+                        <div class="o_cc_ts_copy_modal" t-on-click.stop="">
+                            <div class="o_cc_ts_picker_header">
+                                <strong>Copy Order: <t t-esc="state.copyModalOrder.name"/></strong>
+                                <button class="btn btn-light" t-on-click="() => this.closeCopyModal()"><i class="fa fa-times"/></button>
+                            </div>
+                            <div class="o_cc_ts_copy_options">
+                                <button class="o_cc_ts_copy_option" t-att-disabled="state.busy" t-on-click="() => this.copyOrder(false)">
+                                    <i class="fa fa-user me-2"/>
+                                    <div>
+                                        <strong>Same customer</strong>
+                                        <small t-esc="state.copyModalOrder.partner?.name or state.copyModalOrder.partner_name"/>
+                                    </div>
+                                </button>
+                                <div class="o_cc_ts_copy_divider">or search for another customer</div>
+                                <div class="o_cc_ts_search">
+                                    <i class="fa fa-search"/>
+                                    <input type="search" placeholder="Search customer..." t-model="state.customerQuery" t-on-input="() => this.scheduleCustomerSearch()"/>
+                                </div>
+                                <div t-if="state.customers.length" class="o_cc_ts_customer_cards">
+                                    <button t-foreach="state.customers" t-as="customer" t-key="customer.id" class="o_cc_ts_customer_card" t-att-disabled="state.busy" t-on-click="() => this.copyOrderForCustomer(customer)">
+                                        <span class="o_cc_ts_round" t-esc="initials(customer.name)"/>
+                                        <div class="o_cc_ts_customer_info">
+                                            <strong t-esc="customer.name"/>
+                                            <small t-esc="customer.phone || customer.mobile || '-'"/>
+                                        </div>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+
+            </t><!-- end t-else (not loading) -->
         </div>
     </t>
 </templates>

@@ -21,7 +21,22 @@ export class TextileTabletSalesAction extends Component {
         this.productSearchTimer = null;
         this.customerSearchTimer = null;
         this.priceFilterTimer = null;
+        this.orderSearchTimer = null;
         this.state = useState({
+            appSection: "new_order",
+            ordersList: {
+                orders: [],
+                query: "",
+                statusFilter: false,
+                kpis: { total: 0, pending: 0, confirmed: 0, cancel: 0 },
+                kpisLoading: false,
+                loading: false,
+                page: 1,
+                hasMore: false,
+            },
+            viewingOrder: null,
+            addingToOrderId: false,
+            copyModalOrder: null,
             loading: true,
             step: 1,
             mode: "scan",
@@ -285,21 +300,27 @@ export class TextileTabletSalesAction extends Component {
     }
 
     async fetchPriceRange() {
-        if (!this.hasOrder) return;
+        const partnerId = this.state.addingToOrderId
+            ? (this.state.viewingOrder?.partner?.id || false)
+            : (this.hasOrder ? this.order.partner.id : false);
+        if (!partnerId) return;
         const range = await this.call("cc_textile_tablet_get_price_range", [
-            this.order.partner.id,
+            partnerId,
             this.state.activeCategoryId || false,
         ]);
         this.state.priceRange = { min: range.min_price, max: range.max_price };
     }
 
     async searchProducts() {
-        if (!this.hasOrder) {
+        const partnerId = this.state.addingToOrderId
+            ? (this.state.viewingOrder?.partner?.id || false)
+            : (this.hasOrder ? this.order.partner.id : false);
+        if (!partnerId) {
             return;
         }
         this.state.products = await this.call("cc_textile_tablet_search_products_for_partner", [
-            this.order.partner.id,
-            this.cartLinesForServer(),
+            partnerId,
+            this.state.addingToOrderId ? [] : this.cartLinesForServer(),
             this.state.productQuery,
             this.state.activeCategoryId || false,
             36,
@@ -388,6 +409,10 @@ export class TextileTabletSalesAction extends Component {
     }
 
     async addProduct(product, quantity = 1, comboOption = null) {
+        if (this.state.addingToOrderId || this.isConfirmedOrder) {
+            await this.addProductToExistingOrder(product, quantity, comboOption);
+            return;
+        }
         if (!this.canEditOrder) {
             return;
         }
@@ -514,6 +539,11 @@ export class TextileTabletSalesAction extends Component {
     }
 
     async confirmOrder() {
+        // Already submitted — just show the status screen
+        if (this.order.requires_approval && this.order.approval_state === "pending") {
+            this.state.step = 5;
+            return;
+        }
         if (!this.canConfirmOrder) {
             return;
         }
@@ -547,7 +577,11 @@ export class TextileTabletSalesAction extends Component {
             : 'cc_textile_tablet_get_set_selector_data';
         const arg = mode === 'variant' ? product.template_id : product.id;
         try {
-            const data = await this.call(rpc, [this.order.partner.id, arg, this.cartLinesForServer()]);
+            const partnerId = this.state.addingToOrderId
+            ? this.state.viewingOrder?.partner?.id
+            : this.order.partner.id;
+        const lines = this.state.addingToOrderId ? [] : this.cartLinesForServer();
+        const data = await this.call(rpc, [partnerId, arg, lines]);
             this.state.quickAddState.data = data;
         } finally {
             this.state.quickAddState.loading = false;
@@ -622,6 +656,35 @@ export class TextileTabletSalesAction extends Component {
         const allRows = mode === 'variant' ? (data.variants || []) : (data.options || []);
         const toAdd = allRows.filter((row) => (quantities[row.id] || 0) > 0);
         if (!toAdd.length) { this.closeQuickAdd(); return; }
+
+        // When editing a real order, push each item to the server directly
+        if (this.isConfirmedOrder || this.state.addingToOrderId) {
+            this.state.busy = true;
+            this.closeQuickAdd();
+            try {
+                const orderId = this.state.addingToOrderId || this.order.id;
+                let lastPayload = null;
+                for (const row of toAdd) {
+                    const qty = quantities[row.id];
+                    const variantId = mode === 'variant' ? row.id : product.id;
+                    const comboItemId = mode === 'set' ? (row.combo_item_id || false) : false;
+                    lastPayload = await this.call("cc_textile_tablet_add_product_to_order", [
+                        orderId, variantId, qty, comboItemId,
+                    ]);
+                }
+                if (lastPayload) {
+                    if (this.state.addingToOrderId) {
+                        this.state.viewingOrder = lastPayload;
+                    } else {
+                        this.state.order = lastPayload;
+                    }
+                }
+                await this.searchProducts();
+            } finally {
+                this.state.busy = false;
+            }
+            return;
+        }
 
         const draftLines = [...(this.order.lines || [])];
         for (const row of toAdd) {
@@ -820,6 +883,205 @@ export class TextileTabletSalesAction extends Component {
         this.state.logisticsAgentQuery = "";
         this.state.logisticsAgentResults = [];
         this.searchCustomers();
+    }
+
+    orderStatusLabel(order) {
+        if (order.state === "cancel") return _t("Cancelled");
+        if (order.state === "sale" || order.state === "done") return _t("Confirmed");
+        return _t("Pending");
+    }
+
+    orderStatusClass(order) {
+        if (order.state === "cancel") return "is-cancel";
+        if (order.state === "sale" || order.state === "done") return "is-confirmed";
+        return "is-pending";
+    }
+
+    // ── Orders Section ───────────────────────────────────────────────────────
+
+    async setAppSection(section) {
+        this.state.appSection = section;
+        if (section === "orders") {
+            await Promise.all([this.loadOrderKpis(), this.loadOrders()]);
+        }
+    }
+
+    async loadOrders(page = 1) {
+        this.state.ordersList.loading = true;
+        this.state.ordersList.page = page;
+        try {
+            const result = await this.call("cc_textile_tablet_search_orders", [
+                this.state.ordersList.query || "",
+                this.state.ordersList.statusFilter || false,
+                25,
+                (page - 1) * 25,
+            ]);
+            this.state.ordersList.orders = result.orders;
+            this.state.ordersList.hasMore = result.has_more;
+        } finally {
+            this.state.ordersList.loading = false;
+        }
+    }
+
+    async loadOrderKpis() {
+        this.state.ordersList.kpisLoading = true;
+        try {
+            this.state.ordersList.kpis = await this.call("cc_textile_tablet_get_order_kpis");
+        } finally {
+            this.state.ordersList.kpisLoading = false;
+        }
+    }
+
+    scheduleOrderSearch() {
+        clearTimeout(this.orderSearchTimer);
+        this.orderSearchTimer = setTimeout(() => this.loadOrders(1), 300);
+    }
+
+    async setOrderStatusFilter(filter) {
+        this.state.ordersList.statusFilter = filter;
+        await this.loadOrders(1);
+    }
+
+    async goToPage(page) {
+        if (page < 1) return;
+        if (page > this.state.ordersList.page && !this.state.ordersList.hasMore) return;
+        await this.loadOrders(page);
+    }
+
+    async openViewingOrder(orderId) {
+        this.state.viewingOrder = await this.call("cc_textile_tablet_get_order", [orderId]);
+    }
+
+    closeViewingOrder() {
+        this.state.viewingOrder = null;
+        this.state.addingToOrderId = false;
+    }
+
+    async loadOrderIntoFlow(order) {
+        this.state.busy = true;
+        try {
+            const full = order.lines !== undefined
+                ? order
+                : await this.call("cc_textile_tablet_get_order", [order.id]);
+            this.state.order = full;
+            this.state.logistics = {
+                transport_id: full.transport_id || null,
+                transport_name: full.transport_name || "",
+                transport_phone: full.transport_phone || "",
+                agent_id: null,
+                agent_name: "",
+                agent_mobile: "",
+                delivery_date: full.commitment_date || "",
+                payment_term_id: full.payment_term_id || null,
+                remarks: full.client_order_ref || "",
+            };
+            this.state.logisticsTransportQuery = full.transport_name || "";
+            this.state.logisticsTransportResults = [];
+            this.state.discountType = "percent";
+            this.state.discountValue = 0;
+            this.state.productQuery = "";
+            this.state.activeCategoryId = false;
+            this.state.priceMin = false;
+            this.state.priceMax = false;
+            this.state.viewingOrder = null;
+            this.state.addingToOrderId = false;
+            this.state.appSection = "new_order";
+            this.state.step = 2;
+            this.state.mode = "browse";
+            this.fetchPriceRange();
+            await this.searchProducts();
+        } finally {
+            this.state.busy = false;
+        }
+    }
+
+    async addProductToExistingOrder(product, quantity = 1, comboOption = null) {
+        this.state.busy = true;
+        try {
+            if (product.has_variants && !comboOption) {
+                await this.openQuickAdd(product, "variant");
+                return;
+            }
+            if (product.is_combo && !comboOption) {
+                if (product.is_textile_set) {
+                    await this.openQuickAdd(product, "set");
+                } else {
+                    await this.selectProduct(product);
+                }
+                return;
+            }
+            const comboItemId = comboOption?.combo_item_id || false;
+            const orderId = this.state.addingToOrderId || this.order.id;
+            const updated = await this.call("cc_textile_tablet_add_product_to_order", [
+                orderId, product.id, quantity, comboItemId,
+            ]);
+            // Route result to the right state slot
+            if (this.state.addingToOrderId) {
+                this.state.viewingOrder = updated;
+            } else {
+                this.state.order = updated;
+            }
+            this.notification.add(_t("Product added."), { type: "success" });
+            await this.searchProducts();
+        } finally {
+            this.state.busy = false;
+        }
+    }
+
+    async confirmViewingOrder() {
+        if (!this.state.viewingOrder) return;
+        this.state.busy = true;
+        try {
+            this.state.viewingOrder = await this.call("cc_textile_tablet_approve_order", [
+                this.state.viewingOrder.id,
+            ]);
+            await this.loadOrderKpis();
+            await this.loadOrders();
+        } finally {
+            this.state.busy = false;
+        }
+    }
+
+    async cancelViewingOrder() {
+        if (!this.state.viewingOrder) return;
+        this.state.busy = true;
+        try {
+            this.state.viewingOrder = await this.call("cc_textile_tablet_cancel_order", [
+                this.state.viewingOrder.id,
+            ]);
+            await this.loadOrderKpis();
+            await this.loadOrders();
+        } finally {
+            this.state.busy = false;
+        }
+    }
+
+    openCopyModal(order) {
+        this.state.copyModalOrder = order;
+    }
+
+    closeCopyModal() {
+        this.state.copyModalOrder = null;
+    }
+
+    async copyOrder(partnerId = false) {
+        if (!this.state.copyModalOrder) return;
+        this.state.busy = true;
+        try {
+            const newOrder = await this.call("cc_textile_tablet_copy_order", [
+                this.state.copyModalOrder.id,
+                partnerId || false,
+            ]);
+            this.state.copyModalOrder = null;
+            this.notification.add(_t("Order copied. You can now edit and confirm it."), { type: "success" });
+            await this.loadOrderIntoFlow(newOrder);
+        } finally {
+            this.state.busy = false;
+        }
+    }
+
+    async copyOrderForCustomer(customer) {
+        await this.copyOrder(customer.id);
     }
 
     async openOrder() {

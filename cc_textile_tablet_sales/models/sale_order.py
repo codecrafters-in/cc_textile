@@ -226,6 +226,119 @@ class SaleOrder(models.Model):
         return {"min_price": floor(min(values)), "max_price": ceil(max(values))}
 
     @api.model
+    def cc_textile_tablet_search_orders(self, query="", status_filter=False, limit=25, offset=0):
+        base_domain = Domain("id", "!=", 0)  # no origin filter — show all accessible orders
+        query = (query or "").strip()
+        if query:
+            base_domain &= Domain.OR([
+                Domain("name", "ilike", query),
+                Domain("partner_id.name", "ilike", query),
+            ])
+        if status_filter == "pending":
+            base_domain &= Domain("state", "in", ["draft", "sent"])
+        elif status_filter == "confirmed":
+            base_domain &= Domain("state", "in", ["sale", "done"])
+        elif status_filter == "cancel":
+            base_domain &= Domain("state", "=", "cancel")
+        limit = int(limit)
+        offset = int(offset)
+        # Fetch one extra to know if more pages exist
+        orders = self.search(base_domain, order="date_order desc", limit=limit + 1, offset=offset)
+        has_more = len(orders) > limit
+        return {
+            "orders": [self._cc_textile_tablet_order_summary(order) for order in orders[:limit]],
+            "has_more": has_more,
+            "offset": offset,
+        }
+
+    def _cc_textile_tablet_order_summary(self, order):
+        return {
+            "id": order.id,
+            "name": order.name,
+            "date_order": fields.Datetime.to_string(order.date_order),
+            "partner_id": order.partner_id.id,
+            "partner_name": order.partner_id.name,
+            "amount_total": order.amount_total,
+            "amount_total_display": format_amount(self.env, order.amount_total, order.currency_id),
+            "state": order.state,
+            "state_label": dict(self._fields["state"].selection).get(order.state, order.state),
+            "approval_state": order.cc_textile_order_now_approval_state or False,
+            "requires_approval": order.cc_textile_order_now_requires_approval,
+            "line_count": len(order.order_line.filtered(
+                lambda l: not l.display_type and not l._is_global_discount()
+            )),
+            "can_edit": order.state not in ("cancel", "done"),
+        }
+
+    @api.model
+    def cc_textile_tablet_get_order_kpis(self):
+        return {
+            "total": self.search_count([]),
+            "pending": self.search_count([("state", "in", ["draft", "sent"])]),
+            "confirmed": self.search_count([("state", "in", ["sale", "done"])]),
+            "cancel": self.search_count([("state", "=", "cancel")]),
+        }
+
+    @api.model
+    def cc_textile_tablet_copy_order(self, order_id, partner_id=False):
+        order = self.browse(order_id).exists()
+        if not order:
+            raise UserError(_("Order not found."))
+        default = {"origin": _("Tablet Sales")}
+        if partner_id:
+            partner = self.env["res.partner"].browse(partner_id).exists()
+            if partner:
+                default["partner_id"] = partner.id
+                pricelist = self._cc_textile_tablet_partner_pricelist(partner)
+                if pricelist:
+                    default["pricelist_id"] = pricelist.id
+        new_order = order.copy(default=default)
+        return new_order._cc_textile_tablet_payload()
+
+    @api.model
+    def cc_textile_tablet_cancel_order(self, order_id):
+        order = self.browse(order_id).exists()
+        if not order:
+            raise UserError(_("Order not found."))
+        if order.state not in ("cancel", "done"):
+            order.action_cancel()
+        return order._cc_textile_tablet_payload()
+
+    @api.model
+    def cc_textile_tablet_add_product_to_order(self, order_id, product_id, quantity, combo_item_id=False):
+        order = self.browse(order_id).exists()
+        if not order or order.state in ("cancel", "done"):
+            raise UserError(_("Cannot add products to this order."))
+        product = self.env["product.product"].browse(product_id).exists()
+        if not product:
+            raise UserError(_("Product not found."))
+        if product.type == "combo":
+            combo_item = self.env["product.combo.item"].browse(combo_item_id or 0).exists()
+            order._cc_textile_tablet_add_combo_product(product, combo_item, quantity)
+        else:
+            order._cc_textile_tablet_add_regular_product(product, quantity)
+        if order.cc_textile_order_now_requires_approval:
+            pending_pickings = order.picking_ids.filtered(lambda p: p.state not in ("done", "cancel"))
+            if pending_pickings:
+                warehouse = order.cc_textile_order_now_stock_warehouse_id or order.warehouse_id
+                existing_product_ids = pending_pickings.move_ids.mapped("product_id").ids
+                new_lines = order._cc_textile_order_now_stock_lines()
+                for line in new_lines.filtered(lambda l: l.product_id.id not in existing_product_ids):
+                    pending_pickings[0].write({"move_ids": [(0, 0, {
+                        "description_picking": line.product_id.display_name,
+                        "product_id": line.product_id.id,
+                        "product_uom_qty": line.product_uom_qty,
+                        "product_uom": line.product_uom_id.id,
+                        "location_id": warehouse.lot_stock_id.id,
+                        "location_dest_id": order.partner_shipping_id.property_stock_customer.id,
+                        "sale_line_id": line.id,
+                        "company_id": warehouse.company_id.id,
+                        "picking_type_id": warehouse.out_type_id.id,
+                    })]})
+                pending_pickings.action_assign()
+        return order._cc_textile_tablet_payload()
+
+    @api.model
     def cc_textile_tablet_scan_barcode(self, order_id, barcode):
         order = self.browse(order_id).exists()
         barcode = (barcode or "").strip()
@@ -461,8 +574,8 @@ class SaleOrder(models.Model):
         self._cc_textile_tablet_apply_discount_to_order(order, discount_type, value)
         if logistics:
             self._cc_textile_tablet_apply_logistics(order, logistics)
-        if order.state in ("draft", "sent"):
-            order.action_confirm()
+        self._cc_textile_tablet_ensure_warehouse(order)
+        order._cc_textile_mark_order_now_pending()
         return order._cc_textile_tablet_payload()
 
     def _cc_textile_tablet_apply_logistics(self, order, logistics):
@@ -558,8 +671,36 @@ class SaleOrder(models.Model):
             raise UserError(_("Add at least one product before confirming the order."))
         if order.state not in ("draft", "sent"):
             return order._cc_textile_tablet_payload()
-        order.action_confirm()
+        self._cc_textile_tablet_ensure_warehouse(order)
+        order._cc_textile_mark_order_now_pending()
         return order._cc_textile_tablet_payload()
+
+    @api.model
+    def cc_textile_tablet_approve_order(self, order_id):
+        order = self.browse(order_id).exists()
+        if not order:
+            raise UserError(_("The tablet sales order was not found."))
+        if order.state == "cancel":
+            raise UserError(_("Cannot confirm a cancelled order."))
+        # Already confirmed — nothing to do
+        if order.state in ("sale", "done"):
+            return order._cc_textile_tablet_payload()
+        self._cc_textile_tablet_ensure_warehouse(order)
+        if order.cc_textile_order_now_requires_approval and order.cc_textile_order_now_approval_state == "pending":
+            # Approve the pending website order — sudo to bypass Sales Manager group check
+            order.sudo().action_cc_textile_approve_order_now()
+        else:
+            # Normal draft order — confirm directly
+            order.with_context(skip_procurement=True).action_confirm()
+        return order._cc_textile_tablet_payload()
+
+    def _cc_textile_tablet_ensure_warehouse(self, order):
+        if not order.warehouse_id:
+            warehouse = self.env["stock.warehouse"].search(
+                [("company_id", "=", order.company_id.id)], limit=1
+            )
+            if warehouse:
+                order.write({"warehouse_id": warehouse.id})
 
     @api.model
     def cc_textile_tablet_open_order(self, order_id):
@@ -635,7 +776,15 @@ class SaleOrder(models.Model):
             "amount_tax_display": format_amount(self.env, self.amount_tax, self.currency_id),
             "amount_total_display": format_amount(self.env, self.amount_total, self.currency_id),
             "amount_discount_display": format_amount(self.env, amount_discount, self.currency_id),
-            "can_edit": self.state in ("draft", "sent"),
+            "can_edit": self.state not in ("cancel", "done"),
+            "approval_state": self.cc_textile_order_now_approval_state or False,
+            "requires_approval": self.cc_textile_order_now_requires_approval,
+            "transport_id": self.cc_textile_transport_id.id if self.cc_textile_transport_id else False,
+            "transport_name": self.cc_textile_transport_id.name if self.cc_textile_transport_id else "",
+            "transport_phone": self.cc_textile_transport_id.phone if self.cc_textile_transport_id else "",
+            "commitment_date": self.commitment_date.strftime("%Y-%m-%d") if self.commitment_date else "",
+            "payment_term_id": self.payment_term_id.id if self.payment_term_id else False,
+            "client_order_ref": self.client_order_ref or "",
             "whatsapp_available": self._cc_textile_tablet_whatsapp_available(),
         }
 
@@ -916,6 +1065,8 @@ class SaleOrder(models.Model):
             Domain("active", "=", True),
             Domain("sale_ok", "=", True),
             Domain("company_id", "in", [False, order.company_id.id]),
+            # Only show set combo products, not individual kit variant products
+            Domain("product_tmpl_id.cc_textile_set_option_id", "=", False),
             Domain.OR([
                 Domain("type", "!=", "combo"),
                 Domain("product_tmpl_id.cc_textile_set_id", "!=", False),
