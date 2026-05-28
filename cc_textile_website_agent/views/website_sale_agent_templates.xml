@@ -54,4 +54,18 @@
             <attribute name="t-if">not website.cc_textile_is_current_user_agent()</attribute>
         </xpath>
     </template>
+
+    <!-- 8. Shop tile: hide Add to Cart / action buttons -->
+    <template id="products_item_agent_actions" inherit_id="website_sale.products_item" name="Agent: Hide Tile Add to Cart">
+        <xpath expr="//div[hasclass('o_wsale_product_btn')]" position="attributes">
+            <attribute name="t-if">not website.cc_textile_is_current_user_agent()</attribute>
+        </xpath>
+    </template>
+
+    <!-- 9. Product detail page: hide Add to Cart section -->
+    <template id="product_add_to_cart_agent" inherit_id="website_sale.product" name="Agent: Hide Product Detail Add to Cart">
+        <xpath expr="//div[@id='add_to_cart_wrap']" position="attributes">
+            <attribute name="t-if">not website.cc_textile_is_current_user_agent()</attribute>
+        </xpath>
+    </template>
 </odoo>
