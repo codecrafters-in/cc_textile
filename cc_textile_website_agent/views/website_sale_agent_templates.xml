@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 1. Shop product tile: hide price block and pre-computed price fallback -->
+    <template id="products_item_agent_price" inherit_id="website_sale.products_item" name="Agent: Hide Tile Price">
+        <xpath expr="//div[hasclass('product_price')]" position="attributes">
+            <attribute name="t-if">not website.cc_textile_is_current_user_agent()</attribute>
+        </xpath>
+        <xpath expr="//t[@t-if='product_price'][@t-out='product_price']" position="attributes">
+            <attribute name="t-if">product_price and not website.cc_textile_is_current_user_agent()</attribute>
+        </xpath>
+    </template>
+
+    <!-- 2. Product detail page: hide price div -->
+    <template id="product_price_agent" inherit_id="website_sale.product_price" name="Agent: Hide Product Detail Price">
+        <xpath expr="//div[@name='product_price']" position="attributes">
+            <attribute name="t-if">not website.cc_textile_is_current_user_agent()</attribute>
+        </xpath>
+    </template>
+
+    <!-- 3. Variant extra price badge: hide price difference on variant options -->
+    <template id="badge_extra_price_agent" inherit_id="website_sale.badge_extra_price" name="Agent: Hide Variant Extra Price">
+        <xpath expr="//span[@t-if='price_extra']" position="attributes">
+            <attribute name="t-if">price_extra and not website.cc_textile_is_current_user_agent()</attribute>
+        </xpath>
+    </template>
+
+    <!-- 4. Cart line price: hide line total and base unit price -->
+    <template id="cart_lines_price_agent" inherit_id="website_sale.cart_lines_price" name="Agent: Hide Cart Line Price">
+        <xpath expr="//h6[@name='website_sale_cart_line_price']" position="attributes">
+            <attribute name="t-if">not website.cc_textile_is_current_user_agent()</attribute>
+        </xpath>
+        <xpath expr="//small[hasclass('cart_product_base_unit_price')]" position="attributes">
+            <attribute name="t-if">not website.cc_textile_is_current_user_agent() and line._is_sellable() and line.env['res.groups']._is_feature_enabled('website_sale.group_show_uom_price') and line.product_id.base_unit_price</attribute>
+        </xpath>
+    </template>
+
+    <!-- 5. Price range filter: hide the entire filter sidebar section -->
+    <template id="filter_products_price_agent" inherit_id="website_sale.filter_products_price" name="Agent: Hide Price Range Filter">
+        <xpath expr="//div[@id='o_wsale_price_range_option']" position="attributes">
+            <attribute name="t-if">not website.cc_textile_is_current_user_agent()</attribute>
+        </xpath>
+    </template>
+
+    <!-- 6. Suggested products on cart: hide price column -->
+    <template id="suggested_products_list_agent" inherit_id="website_sale.suggested_products_list" name="Agent: Hide Suggested Product Price">
+        <xpath expr="//h6[@name='suggested_product_price_container']" position="attributes">
+            <attribute name="t-if">not website.cc_textile_is_current_user_agent()</attribute>
+        </xpath>
+    </template>
+
+    <!-- 7. Quick reorder sidebar: hide per-item price -->
+    <template id="quick_reorder_history_agent" inherit_id="website_sale.quick_reorder_history" name="Agent: Hide Quick Reorder Price">
+        <xpath expr="//small[hasclass('o_wsale_quick_reorder_product_price')]" position="attributes">
+            <attribute name="t-if">not website.cc_textile_is_current_user_agent()</attribute>
+        </xpath>
+    </template>
+</odoo>

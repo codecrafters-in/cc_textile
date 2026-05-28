@@ -203,13 +203,28 @@
                                     </t>
                                     <div class="o_cc_ts_browse">
                                         <aside class="o_cc_ts_category_rail">
-                                            <button t-att-class="{'is-active': !state.activeCategoryId}" t-on-click="() => this.setCategory(false)">All</button>
-                                            <t t-foreach="categoriesTree" t-as="category" t-key="category.id">
-                                                <button t-att-class="{'is-active': state.activeCategoryId === category.id, 'is-child': category.depth === 1}" t-on-click="() => this.setCategory(category.id)">
-                                                    <t t-if="category.depth === 1"><span class="o_cc_ts_cat_indent">↳</span></t>
-                                                    <t t-esc="category.short_name"/>
+                                            <button class="o_cc_ts_cat_all"
+                                                    t-att-class="{'is-active': !state.activeCategoryId}"
+                                                    t-on-click="() => this.setCategory(false)">
+                                                <i class="fa fa-th-large"/>
+                                                <span>All Products</span>
+                                            </button>
+                                            <div class="o_cc_ts_cat_divider"/>
+                                            <div t-foreach="categoryGroups" t-as="group" t-key="group.id"
+                                                 class="o_cc_ts_cat_group">
+                                                <button t-att-class="{'is-active': state.activeCategoryId === group.id, 'is-expanded': group.isExpanded}"
+                                                        t-on-click="() => this.setCategory(group.id)">
+                                                    <span t-esc="group.short_name"/>
+                                                    <i t-if="group.hasChildren" class="o_cc_ts_cat_chevron fa fa-chevron-right"/>
                                                 </button>
-                                            </t>
+                                                <div t-if="group.isExpanded and group.hasChildren" class="o_cc_ts_cat_children">
+                                                    <button t-foreach="group.children" t-as="child" t-key="child.id"
+                                                            t-att-class="{'is-active': state.activeCategoryId === child.id}"
+                                                            t-on-click="() => this.setCategory(child.id)">
+                                                        <t t-esc="child.short_name"/>
+                                                    </button>
+                                                </div>
+                                            </div>
                                         </aside>
                                         <section class="o_cc_ts_product_area">
                                             <div class="o_cc_ts_product_scroll">

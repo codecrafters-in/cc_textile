@@ -94,23 +94,23 @@ export class TextileTabletSalesAction extends Component {
         return this.state.bootstrap.categories || [];
     }
 
-    get categoriesTree() {
+    get categoryGroups() {
         const all = this.categories;
         const roots = all.filter((c) => !c.parent_id);
         const activeId = this.state.activeCategoryId;
         const activeCategory = all.find((c) => c.id === activeId);
-        const expandedRootId = activeCategory ? (activeCategory.parent_id || activeCategory.id) : false;
-        const result = [];
-        for (const root of roots) {
-            result.push({ ...root, depth: 0 });
-            if (expandedRootId === root.id) {
-                const children = all.filter((c) => c.parent_id === root.id);
-                for (const child of children) {
-                    result.push({ ...child, depth: 1 });
-                }
-            }
-        }
-        return result;
+        const expandedRootId = activeCategory
+            ? (activeCategory.parent_id || activeCategory.id)
+            : false;
+        return roots.map((root) => {
+            const children = all.filter((c) => c.parent_id === root.id);
+            return {
+                ...root,
+                hasChildren: children.length > 0,
+                isExpanded: expandedRootId === root.id,
+                children,
+            };
+        });
     }
 
     get priceSliderStyle() {
@@ -245,7 +245,9 @@ export class TextileTabletSalesAction extends Component {
     }
 
     setCategory(categoryId) {
-        this.state.activeCategoryId = categoryId || false;
+        // clicking an already-active root collapses it and returns to All
+        const newId = categoryId && this.state.activeCategoryId === categoryId ? false : (categoryId || false);
+        this.state.activeCategoryId = newId;
         this.state.priceMin = false;
         this.state.priceMax = false;
         this.fetchPriceRange();
