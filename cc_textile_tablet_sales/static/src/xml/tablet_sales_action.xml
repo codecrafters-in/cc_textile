@@ -43,17 +43,27 @@
                                 </div>
                                 <div class="o_cc_ts_search mt-2">
                                     <i class="fa fa-search"/>
-                                    <input type="search" placeholder="Search customer, mobile, GST" t-model="state.customerQuery" t-on-input="() => this.scheduleCustomerSearch()"/>
+                                    <input type="search" placeholder="Search by name or phone number" t-model="state.customerQuery" t-on-input="() => this.scheduleCustomerSearch()"/>
                                 </div>
                                 <div class="o_cc_ts_customer_cards">
                                     <button t-foreach="state.customers" t-as="customer" t-key="customer.id" class="o_cc_ts_customer_card" t-on-click="() => this.selectCustomer(customer)">
                                         <span class="o_cc_ts_round" t-esc="initials(customer.name)"/>
-                                        <div>
+                                        <div class="o_cc_ts_customer_info">
                                             <strong t-esc="customer.name"/>
-                                            <small><i class="fa fa-phone me-1"/><t t-esc="customer.phone || '-'"/></small>
+                                            <span class="o_cc_ts_customer_meta">
+                                                <span t-if="customer.phone"><i class="fa fa-phone me-1"/><t t-esc="customer.phone"/></span>
+                                                <span t-if="customer.city or customer.state"><i class="fa fa-map-marker me-1"/><t t-esc="[customer.city, customer.state].filter(v => v).join(', ')"/></span>
+                                            </span>
                                         </div>
-                                        <em t-if="customer.customer_type" t-esc="customer.customer_type"/>
                                     </button>
+                                </div>
+                                <div t-if="!state.customers.length" class="o_cc_ts_customer_hint">
+                                    <t t-if="(state.customerQuery || '').trim().length &lt; 3">
+                                        <i class="fa fa-search me-2"/>Type at least 3 characters to search
+                                    </t>
+                                    <t t-else="">
+                                        <i class="fa fa-user-times me-2"/>No customers found for "<t t-esc="state.customerQuery"/>"
+                                    </t>
                                 </div>
                                 <button class="o_cc_ts_outline_action mt-2" t-on-click="() => this.openCreateCustomer()">
                                     <i class="fa fa-user-plus me-2"/>New Customer

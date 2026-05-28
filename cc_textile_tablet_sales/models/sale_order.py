@@ -1065,6 +1065,7 @@ class SaleOrder(models.Model):
             "mobile": mobile,
             "vat": partner.vat or "",
             "street": partner.street or "",
+            "city": partner.city or "",
             "state": partner.state_id.display_name if partner.state_id else "",
             "customer_type": customer_type.display_name if customer_type else "",
             "customer_type_id": customer_type.id,

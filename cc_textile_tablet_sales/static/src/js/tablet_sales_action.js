@@ -160,11 +160,20 @@ export class TextileTabletSalesAction extends Component {
     }
 
     scheduleCustomerSearch() {
+        if ((this.state.customerQuery || "").trim().length < 3) {
+            this.state.customers = [];
+            clearTimeout(this.customerSearchTimer);
+            return;
+        }
         clearTimeout(this.customerSearchTimer);
         this.customerSearchTimer = setTimeout(() => this.searchCustomers(), 250);
     }
 
     async searchCustomers() {
+        if ((this.state.customerQuery || "").trim().length < 3) {
+            this.state.customers = [];
+            return;
+        }
         this.state.customers = await this.call("cc_textile_tablet_search_customers", [
             this.state.customerQuery,
             14,

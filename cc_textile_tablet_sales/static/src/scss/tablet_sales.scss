@@ -231,14 +231,11 @@
     text-align: left;
 }
 
-.o_cc_ts_customer_card strong,
-.o_cc_ts_customer_card small,
 .o_cc_ts_product_body strong,
 .o_cc_ts_product_body small {
     display: block;
 }
 
-.o_cc_ts_customer_card em,
 .o_cc_ts_review_customer em {
     margin-left: auto;
     border-radius: 6px;
@@ -247,6 +244,41 @@
     color: #a65300;
     font-style: normal;
     font-size: 12px;
+}
+
+.o_cc_ts_customer_info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.o_cc_ts_customer_info strong {
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.o_cc_ts_customer_meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    font-size: 12px;
+    color: var(--cc-ts-muted);
+}
+
+.o_cc_ts_customer_hint {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 16px;
+    color: var(--cc-ts-muted);
+    font-size: 14px;
+    text-align: center;
 }
 
 .o_cc_ts_round {
