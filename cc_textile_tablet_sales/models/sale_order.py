@@ -302,8 +302,15 @@ class SaleOrder(models.Model):
                 str(ptav.attribute_id.id): ptav.id
                 for ptav in variant.product_template_attribute_value_ids
             }
+            variant_name = " / ".join(
+                f"{ptav.attribute_id.name}: {ptav.name}"
+                for ptav in variant.product_template_attribute_value_ids.sorted(
+                    lambda ptav: (ptav.attribute_id.sequence, ptav.attribute_id.id)
+                )
+            ) or variant.with_context(display_default_code=False).display_name
             variant_payloads.append({
                 "id": variant.id,
+                "name": variant_name,
                 "key": key,
                 "price": price,
                 "price_display": format_amount(self.env, price, order.currency_id),
