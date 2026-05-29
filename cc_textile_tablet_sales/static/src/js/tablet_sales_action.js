@@ -83,6 +83,7 @@ export class TextileTabletSalesAction extends Component {
             logisticsTransportResults: [],
             logisticsAgentQuery: "",
             logisticsAgentResults: [],
+            cartDrawerOpen: false,
         });
         onWillStart(async () => {
             await this.load();
@@ -249,6 +250,11 @@ export class TextileTabletSalesAction extends Component {
             return;
         }
         this.state.step = step;
+        this.state.cartDrawerOpen = false;
+    }
+
+    toggleCartDrawer() {
+        this.state.cartDrawerOpen = !this.state.cartDrawerOpen;
     }
 
     setMode(mode) {

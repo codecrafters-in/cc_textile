@@ -298,8 +298,6 @@
 .o_cc_ts_outline_action,
 .o_cc_ts_primary,
 .o_cc_ts_product_card button,
-.o_cc_ts_segmented button,
-.o_cc_ts_category_rail button,
 .o_cc_ts_chips button {
     min-height: 48px;
     border-radius: 8px;
@@ -372,21 +370,98 @@
     text-align: center;
 }
 
-.o_cc_ts_scan_layout {
-    flex: 1 1 auto;
-    min-height: 380px;
-    display: grid;
-    grid-template-columns: minmax(250px, 0.8fr) minmax(320px, 1fr);
-    gap: 18px;
+// ── Step 2: products / filter two-column layout ───────────────────────────
+
+.o_cc_ts_step2_panel {
+    padding-bottom: 0;
 }
 
-.o_cc_ts_scan_box,
+.o_cc_ts_step2_body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: row;
+    gap: 0;
+}
+
+.o_cc_ts_step2_main {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: visible; // allow cat_row to h-scroll freely; product_scroll handles y-scroll
+}
+
+.o_cc_ts_step2_filters {
+    flex: 0 0 216px;
+    width: 216px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    border-left: 1px solid var(--cc-ts-border);
+    padding: 0 0 12px 14px;
+    margin-left: 14px;
+}
+
+// ── Mode toggle (Scan / Browse) ───────────────────────────────────────────
+
+.o_cc_ts_mode_toggle {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 6px;
+    padding-top: 2px;
+
+    button {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 8px 6px;
+        border-radius: 8px;
+        border: 1px solid var(--cc-ts-border);
+        background: #f6f7fb;
+        color: var(--cc-ts-muted);
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s, color 0.15s, border-color 0.15s;
+
+        i { font-size: 16px; }
+
+        &.is-active {
+            background: var(--cc-ts-purple);
+            border-color: var(--cc-ts-purple);
+            color: #fff;
+        }
+
+        &:hover:not(.is-active) {
+            background: #f0ebff;
+            border-color: var(--cc-ts-purple);
+            color: var(--cc-ts-purple);
+        }
+    }
+}
+
+// ── Scan box (now lives inside filter panel) ──────────────────────────────
+
+.o_cc_ts_scan_box {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
 .o_cc_ts_scan_result {
+    flex: 1 1 auto;
+    min-height: 0;
     border: 1px solid var(--cc-ts-border);
     border-radius: 8px;
-    padding: 18px;
-    min-height: 380px;
-    overflow: hidden;
+    padding: 16px;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
 }
@@ -501,24 +576,82 @@
     font-weight: 800;
 }
 
-.o_cc_ts_browse {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: 200px minmax(0, 1fr);
-    gap: 18px;
-    margin-top: 18px;
+// ── Category chip rows above products ────────────────────────────────────
+
+.o_cc_ts_cat_row {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 2px 2px 8px;
+    margin-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+
+    &::-webkit-scrollbar { display: none; }
+
+    &.is-sub {
+        padding-top: 0;
+        padding-bottom: 6px;
+        border-top: 1px dashed var(--cc-ts-border);
+        padding-top: 6px;
+    }
 }
 
-.o_cc_ts_category_rail {
+.o_cc_ts_cat_chip {
+    flex: 0 0 auto;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 20px;
     border: 1px solid var(--cc-ts-border);
-    border-radius: 8px;
-    padding: 8px;
-    display: grid;
-    align-content: start;
-    gap: 6px;
-    min-height: 0;
-    overflow-y: auto;
+    background: #fff;
+    color: #344054;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+
+    &.is-active {
+        background: var(--cc-ts-purple);
+        border-color: var(--cc-ts-purple);
+        color: #fff;
+    }
+
+    &:hover:not(.is-active) {
+        background: #f0ebff;
+        border-color: var(--cc-ts-purple);
+        color: var(--cc-ts-purple);
+    }
+
+    &.is-sub {
+        height: 26px;
+        font-size: 11px;
+        background: #f6f7fb;
+    }
+}
+
+.o_cc_ts_cat_chip_arrow {
+    font-size: 9px;
+    transition: transform 0.15s;
+    &.is-open { transform: rotate(180deg); }
+}
+
+.o_cc_ts_filter_section_label {
+    flex: 0 0 auto;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--cc-ts-muted);
+    padding-bottom: 2px;
+    border-bottom: 1px solid var(--cc-ts-border);
 }
 
 .o_cc_ts_chips button {
@@ -663,21 +796,31 @@
 .o_cc_ts_price_filter {
     flex: 0 0 auto;
     display: flex;
-    align-items: center;
-    gap: 12px;
-    background: #fff;
+    flex-direction: column;
+    gap: 8px;
+    background: #f6f7fb;
     border: 1px solid var(--cc-ts-border);
     border-radius: 8px;
-    padding: 10px 14px;
-    margin-top: 10px;
+    padding: 10px 12px;
 }
 
 .o_cc_ts_price_filter_label {
-    flex: 0 0 auto;
-    font-size: 13px;
-    font-weight: 600;
+    display: flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     color: var(--cc-ts-muted);
-    white-space: nowrap;
+    gap: 4px;
+}
+
+.o_cc_ts_price_minmax {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    span { font-size: 12px; color: var(--cc-ts-muted); }
 }
 
 .o_cc_ts_price_inputs {
@@ -689,9 +832,9 @@
 }
 
 .o_cc_ts_price_input {
-    flex: 0 0 80px;
-    width: 80px;
-    height: 34px;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 32px;
     border: 1px solid var(--cc-ts-border);
     border-radius: 6px;
     padding: 0 8px;
@@ -758,22 +901,17 @@
 
 .o_cc_ts_price_reset {
     flex: 0 0 auto;
-    width: 28px;
-    height: 28px;
-    border: 1px solid var(--cc-ts-border);
-    border-radius: 50%;
-    background: #f6f7fb;
+    border: none;
+    background: transparent;
     color: var(--cc-ts-muted);
-    font-size: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 0;
     display: flex;
     align-items: center;
-    justify-content: center;
-    padding: 0;
-    &:hover {
-        background: #fee2e2;
-        border-color: var(--cc-ts-red);
-        color: var(--cc-ts-red);
-    }
+    gap: 2px;
+    cursor: pointer;
+    &:hover { color: var(--cc-ts-red); }
 }
 
 .o_cc_ts_chips {
@@ -784,25 +922,18 @@
     margin-bottom: 12px;
 }
 
-.o_cc_ts_product_area {
-    min-width: 0;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-
 .o_cc_ts_product_scroll {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    padding-right: 4px;
+    padding-right: 6px;
 }
 
 .o_cc_ts_product_grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
     gap: 12px;
+    padding-bottom: 12px;
 }
 
 .o_cc_ts_product_card {
@@ -1519,6 +1650,10 @@
     font-size: 13px;
 }
 
+// Mobile-only elements — hidden on desktop
+.o_cc_ts_mobile_bar,
+.o_cc_ts_cart_drawer { display: none; }
+
 @media (max-width: 1280px) {
     .o_cc_ts {
         padding: 14px 16px 18px;
@@ -1543,41 +1678,9 @@
         font-size: 26px;
     }
 
-    .o_cc_ts_product_grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .o_cc_ts_scan_layout {
-        grid-template-columns: minmax(230px, 0.8fr) minmax(280px, 1fr);
-        gap: 14px;
-    }
-
-    .o_cc_ts_scan_box,
-    .o_cc_ts_scan_result {
-        min-height: 360px;
-    }
-
-    .o_cc_ts_scan_frame {
-        min-height: 170px;
-    }
-
-    .o_cc_ts_browse {
-        grid-template-columns: 1fr;
-        gap: 12px;
-    }
-
-    .o_cc_ts_category_rail {
-        display: flex;
-        min-height: auto;
-        overflow-x: auto;
-        overflow-y: hidden;
-        -webkit-overflow-scrolling: touch;
-    }
-
-    .o_cc_ts_category_rail button {
-        flex: 0 0 auto;
-        white-space: nowrap;
-        text-align: center;
+    .o_cc_ts_step2_filters {
+        flex: 0 0 190px;
+        width: 190px;
     }
 
     .o_cc_ts_shell.is-step-review .o_cc_ts_panel,
@@ -1606,7 +1709,7 @@
 
     .o_cc_ts_review_table tbody {
         display: grid;
-        gap: 12px;
+        gap: 8px;
     }
 
     .o_cc_ts_review_table tr {
@@ -1664,68 +1767,346 @@
 }
 
 @media (max-width: 900px) {
-    .o_cc_ts {
-        height: auto;
-        min-height: calc(100dvh - 46px);
-        overflow: visible;
-    }
+    // ── Shell: switch from grid to flex-column so mobile bar can anchor ──
 
+    // o_cc_ts keeps its fixed height from desktop — DO NOT change it
+    // Shell becomes flex column: workspace fills remaining, mobile bar pins at bottom
     .o_cc_ts_shell {
-        grid-template-columns: 1fr;
-        overflow: visible;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        // grid-template-columns is ignored when display:flex
     }
 
-    .o_cc_ts_workspace,
+    .o_cc_ts_workspace {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    // Sidebar hidden — all CTAs handled by mobile bar
+    .o_cc_ts_summary { display: none; }
+
+    // ── Hide panel headers: step indicator already shows location ────────
+
+    .o_cc_ts_panel_title { display: none; }
+
+    // ── ONE scroll container for everything — the panel ───────────────────
+    // All steps scroll naturally. No nested independent scrollers.
+
     .o_cc_ts_panel {
-        min-height: 0;
-        height: auto;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 72px; // clears the mobile bar at bottom
     }
 
-    .o_cc_ts_summary {
-        position: static;
-        height: auto;
-        max-height: none;
-        overflow: visible;
+    // Step 2: same — panel scrolls everything (filters + products together)
+    .o_cc_ts_step2_panel {
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 10px 14px 72px; // top/side + bottom clearance for mobile bar
     }
 
-    .o_cc_ts_summary_lines {
-        max-height: 320px;
-        flex: 0 1 auto;
+    .o_cc_ts_step2_body {
+        flex-direction: column;
+        overflow: visible; // panel handles scroll, not body
     }
 
-    .o_cc_ts_scan_layout {
-        grid-template-columns: 1fr;
-        min-height: 0;
-    }
-
-    .o_cc_ts_scan_box,
-    .o_cc_ts_scan_result {
-        min-height: 0;
-        overflow: visible;
-    }
-
-    .o_cc_ts_discount_bar {
+    // Filters visually first (HTML order has main first, filters second)
+    .o_cc_ts_step2_filters {
+        order: -1;
+        flex: 0 0 auto;
+        width: 100%;
+        border-left: none;
+        border-bottom: 1px solid var(--cc-ts-border);
+        padding: 6px 0 10px;
+        margin: 0 0 4px;
+        flex-direction: row;
         flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        background: #fff;
     }
 
+    // Toggle always full-width
+    .o_cc_ts_mode_toggle {
+        flex: 0 0 100%;
+        width: 100%;
+    }
+
+    // Search full-width
+    .o_cc_ts_step2_filters .o_cc_ts_search {
+        flex: 0 0 100%;
+        min-height: 42px;
+    }
+
+    // Price range full-width
+    .o_cc_ts_price_filter { flex: 0 0 100%; }
+
+    // Product area flows naturally — no independent scroll
+    .o_cc_ts_step2_main {
+        overflow: visible;
+    }
+
+    // Product scroll container also flows naturally (panel handles it)
+    .o_cc_ts_product_scroll {
+        overflow: visible;
+    }
+
+    // ── Mode toggle: full-width pill tabs ─────────────────────────────────
+
+    .o_cc_ts_mode_toggle {
+        flex-direction: row;
+        background: #f0ebff;
+        border-radius: 10px;
+        padding: 4px;
+        gap: 4px;
+    }
+
+    // Specificity bump needed to override desktop button border/background
+    .o_cc_ts_mode_toggle button {
+        flex: 1 1 auto;
+        flex-direction: row;
+        justify-content: center;
+        gap: 6px;
+        padding: 9px 8px;
+        border-radius: 7px;
+        border: none !important;
+        background: transparent !important;
+        font-size: 12px;
+        min-height: 0;
+        i { font-size: 14px; }
+
+        &.is-active {
+            background: var(--cc-ts-purple) !important;
+            color: #fff;
+            box-shadow: 0 1px 4px rgba(107, 59, 181, 0.3);
+        }
+    }
+
+    // Scan box fills full filter-panel width
+    .o_cc_ts_scan_box {
+        flex: 0 0 100%;
+        gap: 8px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    // Scan frame: minimal — just icon row, no tall placeholder box
+    .o_cc_ts_scan_frame {
+        flex-direction: row;
+        gap: 10px;
+        min-height: 0;
+        padding: 8px 12px;
+        border-radius: 8px;
+        text-align: left;
+        align-items: center;
+        justify-content: flex-start;
+        i { font-size: 22px; flex: 0 0 auto; }
+        strong { font-size: 13px; }
+        small { font-size: 11px; display: block; }
+    }
+
+    // Camera button full-width
+    .o_cc_ts_scan_box .o_cc_ts_outline_action {
+        width: 100%;
+        justify-content: center;
+        min-height: 42px;
+    }
+
+    // Barcode entry row — input stretches, Find stays compact
+    .o_cc_ts_scan_box .o_cc_ts_barcode_entry {
+        min-height: 42px;
+        border-radius: 8px;
+        gap: 8px;
+
+        input { flex: 1 1 auto; min-width: 0; height: 40px; font-size: 14px; }
+        button { flex: 0 0 auto; white-space: nowrap; min-height: 40px; padding: 0 16px; }
+    }
+    .o_cc_ts_step2_main .o_cc_ts_scan_result .o_cc_ts_empty_focus { display: none; }
+    .o_cc_ts_scan_result {
+        border: none; padding: 0; min-height: 0;
+        &:has(.o_cc_ts_product_focus) {
+            border: 1px solid var(--cc-ts-border);
+            border-radius: 8px;
+            padding: 14px;
+            margin-top: 8px;
+        }
+    }
+
+    // Hide logistics action buttons — mobile bar already has Back/Confirm
+    .o_cc_ts_logistics_actions { display: none; }
+
+    // ── Cart drawer — slides up between workspace and mobile bar ─────────
+
+    .o_cc_ts_cart_drawer {
+        display: block; // override the global display:none
+        flex: 0 0 auto;
+        max-height: 0;
+        overflow: hidden;
+        transition: max-height 0.28s ease-out;
+        border-top: 1px solid var(--cc-ts-border);
+        background: #fff;
+
+        &.is-open {
+            max-height: 45vh;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+    }
+
+    .o_cc_ts_drawer_header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 16px 8px;
+        font-weight: 700;
+        font-size: 14px;
+        border-bottom: 1px solid var(--cc-ts-border);
+        position: sticky;
+        top: 0;
+        background: #fff;
+        z-index: 1;
+
+        button {
+            background: none;
+            border: none;
+            color: var(--cc-ts-muted);
+            font-size: 16px;
+            padding: 4px 8px;
+        }
+    }
+
+    .o_cc_ts_drawer_line {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--cc-ts-border);
+        font-size: 13px;
+
+        &_name {
+            flex: 1 1 auto;
+            min-width: 0;
+            span { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            small { color: var(--cc-ts-muted); font-size: 11px; }
+        }
+
+        &_qty {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+
+            button {
+                width: 28px;
+                height: 28px;
+                border-radius: 50%;
+                border: 1px solid var(--cc-ts-border);
+                background: #f6f7fb;
+                font-size: 16px;
+                font-weight: 700;
+                line-height: 1;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            span {
+                min-width: 22px;
+                text-align: center;
+                font-weight: 700;
+                font-size: 14px;
+            }
+        }
+
+        &_total {
+            flex: 0 0 auto;
+            font-weight: 700;
+            font-size: 13px;
+            color: #101323;
+        }
+    }
+
+    .o_cc_ts_drawer_subtotal {
+        padding: 12px 16px;
+        display: flex;
+        justify-content: space-between;
+        font-size: 15px;
+        font-weight: 700;
+        background: #f6f7fb;
+        color: var(--cc-ts-purple);
+    }
+
+    // ── Mobile bottom bar ─────────────────────────────────────────────────
+
+    .o_cc_ts_mobile_bar {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 10px;
+        background: #fff;
+        border-top: 2px solid var(--cc-ts-border);
+        padding: 8px 14px;
+        box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.08);
+
+        .o_cc_ts_mobile_bar_total {
+            flex: 1 1 auto;
+            cursor: pointer;
+            small { display: block; font-size: 11px; color: var(--cc-ts-muted); }
+            strong { font-size: 16px; font-weight: 800; color: #101323; }
+        }
+
+        button {
+            flex: 0 0 auto;
+            padding: 9px 16px;
+            min-height: 42px;
+            font-size: 13px;
+            border-radius: 10px;
+        }
+    }
+
+    .o_cc_ts_mobile_bar_toggle,
+    .o_cc_ts_mobile_bar_back {
+        flex: 0 0 auto;
+        background: none;
+        border: 1px solid var(--cc-ts-border);
+        border-radius: 50%;
+        width: 34px;
+        height: 34px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--cc-ts-muted);
+        font-size: 13px;
+        transition: transform 0.25s, background 0.15s;
+        cursor: pointer;
+    }
+
+    .o_cc_ts_mobile_bar_toggle.is-open {
+        transform: rotate(180deg);
+        background: #f0ebff;
+        color: var(--cc-ts-purple);
+        border-color: var(--cc-ts-purple);
+    }
+
+    .o_cc_ts_price_filter { flex: 0 0 100%; }
+    .o_cc_ts_filter_section_label { display: none; }
+    .o_cc_ts_discount_bar { flex-wrap: wrap; }
     .o_cc_ts_logistics_grid {
         grid-template-columns: 1fr;
+        flex: 0 0 auto;      // don't expand — only take content height
+        overflow-y: visible; // panel handles scroll, not this grid
     }
 }
 
 @media (max-width: 760px) {
     .o_cc_ts {
-        height: calc(100dvh - 46px);
-        min-height: 0;
-        overflow-x: hidden;
-        overflow-y: auto;
-        -webkit-overflow-scrolling: touch;
-        padding: 12px;
+        padding: 10px;
     }
 
-    .o_cc_ts_shell {
-        flex: 0 0 auto;
-        overflow: visible;
+    .o_cc_ts_mobile_bar {
+        margin: 0 -10px; // match reduced padding
     }
 
     .o_cc_ts_header,
@@ -1781,32 +2162,19 @@
         display: none;
     }
 
-    .o_cc_ts_panel,
-    .o_cc_ts_scan_box,
-    .o_cc_ts_scan_result,
-    .o_cc_ts_product_scroll,
-    .o_cc_ts_review_table_wrap {
-        overflow: visible;
-    }
+    // product_scroll is inside step2_main which already scrolls — no own overflow needed
+    .o_cc_ts_product_scroll { overflow: visible; }
 
-    .o_cc_ts_browse {
-        grid-template-columns: 1fr;
-    }
-
-    .o_cc_ts_category_rail {
-        display: flex;
-        overflow-x: auto;
-        overflow-y: hidden;
-        -webkit-overflow-scrolling: touch;
-    }
-
-    .o_cc_ts_category_rail button {
-        flex: 0 0 auto;
-        white-space: nowrap;
-    }
-
+    // 2 columns on small phones
     .o_cc_ts_product_grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    // Category chips slightly smaller on phone
+    .o_cc_ts_cat_chip {
+        height: 28px;
+        padding: 0 10px;
+        font-size: 11px;
     }
 
     .o_cc_ts_review_actions {
@@ -1827,31 +2195,181 @@
         justify-content: space-between;
     }
 
+    // ── Compact card: 2 rows ──────────────────────────────────────────────
+    // Row 1: [img + name]                              [🗑]
+    // Row 2: [₹price(big) / Free:N(small)] [−qty+] [subtotal]
+    //         col 1                          col 2   col 3
+
     .o_cc_ts_review_table tr {
-        grid-template-columns: 1fr;
-        align-items: stretch;
+        grid-template-columns: minmax(65px, auto) 1fr auto 28px;
+        grid-template-rows: auto auto auto;
+        gap: 4px 10px;
+        padding: 10px;
+        align-items: start;
+    }
+
+    // Row 1: product (cols 1-3) + delete (col 4)
+    .o_cc_ts_review_table .o_cc_ts_review_product_cell {
+        grid-column: 1 / 4;
+        grid-row: 1;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--cc-ts-border);
+        display: flex;
+        flex-direction: column;
+        grid-template-columns: unset;
+    }
+
+    .o_cc_ts_review_table .o_cc_ts_review_remove {
+        grid-column: 4;
+        grid-row: 1;
+        align-self: start;
+        display: flex;
+        justify-content: flex-end;
+        grid-template-columns: unset;
+        padding-top: 2px;
+
+        .btn {
+            padding: 0;
+            font-size: 15px;
+            color: var(--cc-ts-muted);
+            background: none;
+            border: none;
+            text-decoration: none;
+            line-height: 1;
+            &:hover { color: var(--cc-ts-red); }
+        }
     }
 
     .o_cc_ts_review_table td {
-        grid-template-columns: 96px minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 0;
+        border: 0;
+        align-items: flex-start;
+    }
+
+    .o_cc_ts_review_table td::before { display: none; }
+
+    // Col 1, row 2: Unit Price — label + ₹ + big bold input
+    .o_cc_ts_review_table td[data-label="Unit Price"] {
+        grid-column: 1;
+        grid-row: 2;
+        align-self: end;
+
+        &::before {
+            display: block;
+            content: "Unit Price";
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--cc-ts-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            margin-bottom: 2px;
+        }
+    }
+
+    .o_cc_ts_price_input_wrap {
+        display: flex;
         align-items: center;
+        gap: 1px;
     }
 
-    .o_cc_ts_review_table .o_cc_ts_review_product_cell,
-    .o_cc_ts_review_table .o_cc_ts_review_remove {
-        grid-template-columns: 1fr;
+    .o_cc_ts_currency_sign {
+        font-size: 14px;
+        font-weight: 800;
+        color: var(--cc-ts-purple);
+        line-height: 1;
     }
 
-    .o_cc_ts_review_remove .btn {
-        width: 100%;
-        border: 1px solid #ffd5d8;
-        background: #fff7f8;
-        text-decoration: none;
+    .o_cc_ts_price_input_wrap input {
+        border: none;
+        border-bottom: 1px dashed var(--cc-ts-border);
+        border-radius: 0;
+        background: transparent;
+        padding: 0 0 2px;
+        min-width: 40px;
+        max-width: 70px;
+        width: auto;
+        font-size: 16px;
+        font-weight: 800;
+        color: var(--cc-ts-purple);
+        text-align: left;
+        &:focus { outline: none; border-bottom-color: var(--cc-ts-purple); }
     }
 
-    .o_cc_ts_review_table_wrap {
-        overflow: visible;
+    // Col 1, row 3: Free Qty — small muted text below price
+    .o_cc_ts_review_table td[data-label="Free Qty"] {
+        grid-column: 1;
+        grid-row: 3;
+        align-self: start;
+
+        span {
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--cc-ts-muted);
+
+            &.text-danger { color: var(--cc-ts-red); }
+            &::before { content: "Free: "; }
+        }
     }
+
+    // Col 2, rows 2-3: Qty stepper — vertically centered
+    .o_cc_ts_review_table td[data-label="Qty"] {
+        grid-column: 2;
+        grid-row: 2 / 4;
+        align-self: center;
+        align-items: center;
+
+        .o_cc_ts_qty_inline {
+            grid-template-columns: 28px 34px 28px;
+            gap: 3px;
+
+            button {
+                width: 28px; height: 28px;
+                border-radius: 50%;
+                border: 1px solid var(--cc-ts-border);
+                background: #f6f7fb;
+                font-size: 15px; font-weight: 700; line-height: 1;
+                min-height: 0;
+            }
+
+            input {
+                width: 34px; height: 28px;
+                font-size: 13px; font-weight: 700;
+                text-align: center;
+                border: 1px solid var(--cc-ts-border);
+                border-radius: 6px;
+                padding: 0;
+                min-height: 0;
+            }
+        }
+    }
+
+    // Col 3, rows 2-3: Subtotal — bold right-aligned, vertically centered
+    .o_cc_ts_review_table td[data-label="Subtotal"] {
+        grid-column: 3;
+        grid-row: 2 / 4;
+        align-self: center;
+        align-items: flex-end;
+        text-align: right !important;
+        font-size: 15px;
+        font-weight: 800;
+        color: #101323;
+    }
+
+    // Product cell: image + name side by side
+    .o_cc_ts_line_product {
+        flex-direction: row;
+        gap: 8px;
+        align-items: center;
+        img { width: 38px; height: 38px; border-radius: 6px; object-fit: cover; flex: 0 0 38px; }
+        div { min-width: 0; }
+        strong { font-size: 13px; font-weight: 700; }
+        small { font-size: 11px; color: var(--cc-ts-muted); display: block; }
+    }
+
+    .o_cc_ts_review_table_wrap { overflow: visible; }
 
     .o_cc_ts_summary_lines {
         max-height: none;
