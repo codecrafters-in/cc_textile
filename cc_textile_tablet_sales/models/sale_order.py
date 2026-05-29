@@ -284,15 +284,37 @@ class SaleOrder(models.Model):
         order = self.browse(order_id).exists()
         if not order:
             raise UserError(_("Order not found."))
-        default = {"origin": _("Tablet Sales")}
+
+        # Determine target partner
         if partner_id:
-            partner = self.env["res.partner"].browse(partner_id).exists()
-            if partner:
-                default["partner_id"] = partner.id
-                pricelist = self._cc_textile_tablet_partner_pricelist(partner)
-                if pricelist:
-                    default["pricelist_id"] = pricelist.id
-        new_order = order.copy(default=default)
+            partner = self.env["res.partner"].browse(partner_id).exists() or order.partner_id
+        else:
+            partner = order.partner_id
+
+        # Create a fresh order rather than calling order.copy().
+        # order.copy() fails on combo products because sale.order.line.linked_line_id
+        # has copy=False — child lines are copied with combo_item_id set but no
+        # linked_line_id, which trips the _check_combo_item_id constraint.
+        new_order = self.create(self._cc_textile_tablet_order_values(partner))
+
+        # Rebuild lines in sequence — skip combo child lines (they are created by
+        # _cc_textile_tablet_add_combo_product together with the parent line).
+        visible_lines = order.order_line.filtered(
+            lambda l: not l.display_type and not l.combo_item_id and not l._is_global_discount()
+        ).sorted("sequence")
+
+        for line in visible_lines:
+            if line.product_type == "combo":
+                combo_child = line.linked_line_ids.filtered("combo_item_id")[:1]
+                if combo_child and combo_child.combo_item_id:
+                    new_order._cc_textile_tablet_add_combo_product(
+                        line.product_id, combo_child.combo_item_id, line.product_uom_qty
+                    )
+                else:
+                    new_order._cc_textile_tablet_add_regular_product(line.product_id, line.product_uom_qty)
+            else:
+                new_order._cc_textile_tablet_add_regular_product(line.product_id, line.product_uom_qty)
+
         return new_order._cc_textile_tablet_payload()
 
     @api.model
