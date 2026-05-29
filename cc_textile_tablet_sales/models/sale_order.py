@@ -15,6 +15,7 @@ class SaleOrder(models.Model):
         domain="[('is_transport', '=', True)]",
         copy=False,
     )
+    cc_textile_tablet_notes = fields.Text(string="Tablet Notes")
 
     @api.model
     def cc_textile_tablet_bootstrap(self):
@@ -572,7 +573,7 @@ class SaleOrder(models.Model):
 
     @api.model
     def cc_textile_tablet_confirm_order_from_tablet(
-        self, partner_id, lines=None, discount_type=False, value=0.0, logistics=None
+        self, partner_id, lines=None, logistics=None, notes_data=None
     ):
         partner = self.env["res.partner"].browse(partner_id).exists()
         if not partner:
@@ -603,9 +604,10 @@ class SaleOrder(models.Model):
                 "discount": line_data["discount"],
             })
 
-        self._cc_textile_tablet_apply_discount_to_order(order, discount_type, value)
         if logistics:
             self._cc_textile_tablet_apply_logistics(order, logistics)
+        if notes_data:
+            self._cc_textile_tablet_apply_notes(order, notes_data)
         self._cc_textile_tablet_ensure_warehouse(order)
         order._cc_textile_mark_order_now_pending()
         return order._cc_textile_tablet_payload()
@@ -623,10 +625,36 @@ class SaleOrder(models.Model):
         payment_term_id = int(logistics.get("payment_term_id") or 0)
         if payment_term_id:
             vals["payment_term_id"] = payment_term_id
-        if logistics.get("remarks"):
-            vals["client_order_ref"] = str(logistics["remarks"]).strip()
         if vals:
             order.write(vals)
+
+    def _cc_textile_tablet_apply_notes(self, order, notes_data):
+        discount_type = notes_data.get("discount_type", "percent")
+        discount_value = float(notes_data.get("discount_value") or 0)
+        remarks = str(notes_data.get("remarks") or "").strip()
+        parts = []
+        if discount_value:
+            symbol = order.currency_id.symbol or ""
+            if discount_type == "percent":
+                parts.append(_("Discount: %(value)s%%", value=discount_value))
+            elif order.currency_id.position == "before":
+                parts.append(_("Discount: %(symbol)s%(value)s", symbol=symbol, value=discount_value))
+            else:
+                parts.append(_("Discount: %(value)s %(symbol)s", value=discount_value, symbol=symbol))
+        if remarks:
+            parts.append(_("Remarks: %(remarks)s", remarks=remarks))
+        vals = {"cc_textile_tablet_notes": "\n".join(parts) or False}
+        if remarks:
+            vals["client_order_ref"] = remarks
+        order.write(vals)
+
+    @api.model
+    def cc_textile_tablet_save_notes(self, order_id, notes_data):
+        order = self.browse(order_id).exists()
+        if not order:
+            raise UserError(_("Order not found."))
+        self._cc_textile_tablet_apply_notes(order, notes_data or {})
+        return order._cc_textile_tablet_payload()
 
     @api.model
     def cc_textile_tablet_update_line(self, line_id, quantity=None, price_unit=None, discount=None):
@@ -818,6 +846,8 @@ class SaleOrder(models.Model):
             "payment_term_id": self.payment_term_id.id if self.payment_term_id else False,
             "client_order_ref": self.client_order_ref or "",
             "whatsapp_available": self._cc_textile_tablet_whatsapp_available(),
+            "notes": self.cc_textile_tablet_notes or "",
+            "remarks": self.client_order_ref or "",
         }
 
     @api.model

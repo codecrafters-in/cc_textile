@@ -93,7 +93,7 @@
         sequence="50"
         groups="sales_team.group_sale_salesman"/>
 
-    <!-- ── Sale Order — show transport on form ───────────────────────────── -->
+    <!-- ── Sale Order — show transport + tablet notes on form ──────────── -->
     <record id="view_sale_order_form_transport" model="ir.ui.view">
         <field name="name">sale.order.form.cc.textile.transport</field>
         <field name="model">sale.order</field>
@@ -105,6 +105,15 @@
                        string="Transport Partner"
                        domain="[('is_transport', '=', True)]"
                        options="{'no_create_edit': False}"/>
+            </xpath>
+            <!-- Dedicated Tablet Notes tab -->
+            <xpath expr="//page[@name='other_information']" position="after">
+                <page string="Tablet Notes" name="cc_textile_tablet_notes_page"
+                      invisible="not cc_textile_tablet_notes">
+                    <field name="cc_textile_tablet_notes"
+                           string="Notes"
+                           nolabel="1"/>
+                </page>
             </xpath>
         </field>
     </record>

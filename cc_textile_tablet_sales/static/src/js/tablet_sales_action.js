@@ -57,6 +57,11 @@ export class TextileTabletSalesAction extends Component {
             scanQuantity: 1,
             discountType: "percent",
             discountValue: 0,
+            notes: {
+                discountType: "percent",
+                discountValue: "",
+                remarks: "",
+            },
             nextLocalLineId: 1,
             busy: false,
             quickAddState: {
@@ -544,6 +549,14 @@ export class TextileTabletSalesAction extends Component {
         ]);
     }
 
+    notesForServer() {
+        return {
+            discount_type: this.state.notes.discountType,
+            discount_value: this.parseNumber(this.state.notes.discountValue, 0),
+            remarks: this.state.notes.remarks || "",
+        };
+    }
+
     async confirmOrder() {
         // Already submitted — just show the status screen
         if (this.order.requires_approval && this.order.approval_state === "pending") {
@@ -556,14 +569,18 @@ export class TextileTabletSalesAction extends Component {
         this.state.busy = true;
         try {
             if (this.isConfirmedOrder) {
+                // Save notes first, then confirm
+                await this.call("cc_textile_tablet_save_notes", [
+                    this.order.id,
+                    this.notesForServer(),
+                ]);
                 this.state.order = await this.call("cc_textile_tablet_confirm_order", [this.order.id]);
             } else {
                 this.state.order = await this.call("cc_textile_tablet_confirm_order_from_tablet", [
                     this.order.partner.id,
                     this.cartLinesForServer(),
-                    this.state.discountType === "amount" ? "amount" : "percent",
-                    this.parseNumber(this.state.discountValue, 0),
                     this.logisticsForServer(),
+                    this.notesForServer(),
                 ]);
             }
         } finally {
@@ -840,7 +857,6 @@ export class TextileTabletSalesAction extends Component {
             agent_id: this.state.logistics.agent_id || null,
             delivery_date: this.state.logistics.delivery_date || "",
             payment_term_id: this.state.logistics.payment_term_id || null,
-            remarks: this.state.logistics.remarks || "",
         };
     }
 
@@ -883,7 +899,8 @@ export class TextileTabletSalesAction extends Component {
         this.state.discountValue = 0;
         this.state.nextLocalLineId = 1;
         this.state.quickAddState = { open: false, loading: false, mode: null, product: null, data: null, filter: {}, quantities: {} };
-        this.state.logistics = { transport_id: null, transport_name: "", transport_phone: "", agent_id: null, agent_name: "", agent_mobile: "", delivery_date: "", payment_term_id: null, remarks: "" };
+        this.state.logistics = { transport_id: null, transport_name: "", transport_phone: "", agent_id: null, agent_name: "", agent_mobile: "", delivery_date: "", payment_term_id: null };
+        this.state.notes = { discountType: "percent", discountValue: "", remarks: "" };
         this.state.logisticsTransportQuery = "";
         this.state.logisticsTransportResults = [];
         this.state.logisticsAgentQuery = "";
@@ -979,7 +996,11 @@ export class TextileTabletSalesAction extends Component {
                 agent_mobile: "",
                 delivery_date: full.commitment_date || "",
                 payment_term_id: full.payment_term_id || null,
-                remarks: full.client_order_ref || "",
+            };
+            this.state.notes = {
+                discountType: "percent",
+                discountValue: "",
+                remarks: full.remarks || "",
             };
             this.state.logisticsTransportQuery = full.transport_name || "";
             this.state.logisticsTransportResults = [];
