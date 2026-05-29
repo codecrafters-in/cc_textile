@@ -1062,6 +1062,20 @@ export class TextileTabletSalesAction extends Component {
         }
     }
 
+    async resetViewingOrderToDraft() {
+        if (!this.state.viewingOrder) return;
+        this.state.busy = true;
+        try {
+            this.state.viewingOrder = await this.call("cc_textile_tablet_reset_to_draft", [
+                this.state.viewingOrder.id,
+            ]);
+            await this.loadOrderKpis();
+            await this.loadOrders();
+        } finally {
+            this.state.busy = false;
+        }
+    }
+
     openCopyModal(order) {
         this.state.copyModalOrder = order;
     }

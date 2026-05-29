@@ -318,6 +318,16 @@ class SaleOrder(models.Model):
         return new_order._cc_textile_tablet_payload()
 
     @api.model
+    def cc_textile_tablet_reset_to_draft(self, order_id):
+        order = self.browse(order_id).exists()
+        if not order:
+            raise UserError(_("Order not found."))
+        if order.state != "cancel":
+            raise UserError(_("Only cancelled orders can be reset to draft."))
+        order.action_draft()
+        return order._cc_textile_tablet_payload()
+
+    @api.model
     def cc_textile_tablet_cancel_order(self, order_id):
         order = self.browse(order_id).exists()
         if not order:
@@ -1312,6 +1322,10 @@ class SaleOrderLine(models.Model):
             "id": self.id,
             "product_id": self.product_id.id,
             "name": self.product_id.with_context(display_default_code=False).display_name,
+            "attributes": " / ".join(
+                ptav.name
+                for ptav in self.product_id.product_template_attribute_value_ids
+            ),
             "description": self.name,
             "default_code": self.product_id.default_code or "",
             "barcode": self.product_id.barcode or "",
@@ -1331,6 +1345,10 @@ class SaleOrderLine(models.Model):
                 {
                     "id": linked_line.id,
                     "name": linked_line.product_id.with_context(display_default_code=False).display_name,
+                    "attributes": " / ".join(
+                        ptav.name
+                        for ptav in linked_line.product_id.product_template_attribute_value_ids
+                    ),
                     "quantity": linked_line.product_uom_qty,
                     "price_unit": linked_line.price_unit,
                     "price_unit_display": format_amount(self.env, linked_line.price_unit, self.currency_id),

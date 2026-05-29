@@ -353,6 +353,14 @@
                                     </table>
                                 </div>
 
+                                <!-- Discount lines — visible on all screen sizes -->
+                                <div t-if="(order.discount_lines || []).length" class="o_cc_ts_review_discount_lines">
+                                    <div t-foreach="order.discount_lines" t-as="dl" t-key="dl.id" class="o_cc_ts_review_discount_row">
+                                        <span class="o_cc_ts_review_discount_name"><i class="fa fa-tag me-1"/><t t-esc="dl.name"/></span>
+                                        <span class="o_cc_ts_review_discount_amount" t-esc="dl.amount_display"/>
+                                    </div>
+                                </div>
+
                                 <div class="o_cc_ts_review_actions">
                                     <button class="o_cc_ts_outline_action" t-att-disabled="state.busy" t-on-click="() => this.setStep(2)">
                                         <i class="fa fa-arrow-left me-2"/>Back
@@ -501,8 +509,9 @@
                             <div class="o_cc_ts_panel">
                                 <div class="o_cc_ts_confirm">
                                     <span><i class="fa fa-clock-o"/></span>
+                                    <div class="o_cc_ts_confirm_order_no" t-esc="order.name"/>
                                     <h2>Waiting for Approval</h2>
-                                    <p><t t-esc="order.name"/> has been submitted and is waiting for approval. Stock has been reserved.</p>
+                                    <p>Order submitted successfully. Stock has been reserved and is pending approval.</p>
                                     <div class="o_cc_ts_confirm_actions">
                                         <button class="o_cc_ts_primary" t-on-click="() => this.openOrder()"><i class="fa fa-external-link me-2"/>Open Sale Order</button>
                                         <button class="o_cc_ts_outline_action" t-on-click="() => this.printOrder()"><i class="fa fa-print me-2"/>Print Order</button>
@@ -627,6 +636,8 @@
                                     <img t-att-src="line.image_url" alt=""/>
                                     <div>
                                         <strong t-esc="line.name"/>
+                                        <small t-if="line.attributes" class="o_cc_ts_line_attrs" t-esc="line.attributes"/>
+                                        <small t-elif="(line.linked_items || []).length" class="o_cc_ts_line_attrs" t-esc="line.linked_items[0].attributes || line.linked_items[0].name"/>
                                         <small><t t-esc="formatQty(line.quantity)"/> x <t t-esc="line.price_unit_display"/></small>
                                     </div>
                                     <span t-esc="line.subtotal_display"/>
@@ -670,6 +681,8 @@
                         <div t-foreach="order.lines || []" t-as="line" t-key="line.id" class="o_cc_ts_drawer_line">
                             <div class="o_cc_ts_drawer_line_name">
                                 <span t-esc="line.name"/>
+                                <small t-if="line.attributes" class="o_cc_ts_line_attrs" t-esc="line.attributes"/>
+                                <small t-elif="(line.linked_items || []).length" class="o_cc_ts_line_attrs" t-esc="line.linked_items[0].attributes || line.linked_items[0].name"/>
                                 <small t-esc="line.price_unit_display"/>
                             </div>
                             <div class="o_cc_ts_drawer_line_qty">
@@ -678,6 +691,10 @@
                                 <button t-on-click="() => this.changeLineQuantity(line, 1)">+</button>
                             </div>
                             <span class="o_cc_ts_drawer_line_total" t-esc="line.subtotal_display"/>
+                        </div>
+                        <div t-foreach="order.discount_lines || []" t-as="dl" t-key="dl.id" class="o_cc_ts_drawer_discount">
+                            <span><i class="fa fa-tag me-1"/><t t-esc="dl.name"/></span>
+                            <span t-esc="dl.amount_display"/>
                         </div>
                         <div class="o_cc_ts_drawer_subtotal">
                             <span>Total</span>
@@ -752,8 +769,12 @@
                                 </span>
                             </div>
                             <div class="o_cc_ts_order_detail_actions">
-                                <button t-if="state.viewingOrder.can_edit" class="o_cc_ts_detail_action" t-att-disabled="state.busy" t-on-click="() => this.loadOrderIntoFlow(state.viewingOrder)">
+                                <button t-if="state.viewingOrder.state === 'draft' or state.viewingOrder.state === 'sent'" class="o_cc_ts_detail_action" t-att-disabled="state.busy" t-on-click="() => this.loadOrderIntoFlow(state.viewingOrder)">
                                     <i class="fa fa-pencil me-1"/>Edit Order
+                                </button>
+                                <!-- Reset to Draft only for cancelled orders -->
+                                <button t-if="state.viewingOrder.state === 'cancel'" class="o_cc_ts_detail_action" t-att-disabled="state.busy" t-on-click="() => this.resetViewingOrderToDraft()">
+                                    <i class="fa fa-undo me-1"/>Reset to Draft
                                 </button>
                                 <button class="o_cc_ts_detail_action" t-att-disabled="state.busy" t-on-click="() => this.openCopyModal(state.viewingOrder)">
                                     <i class="fa fa-copy me-1"/>Copy
@@ -772,10 +793,18 @@
                                     <img t-att-src="line.image_url" alt=""/>
                                     <div class="o_cc_ts_order_line_info">
                                         <strong t-esc="line.name"/>
+                                        <small t-if="line.attributes" class="o_cc_ts_line_attrs" t-esc="line.attributes"/>
+                                        <small t-elif="(line.linked_items || []).length" class="o_cc_ts_line_attrs" t-esc="line.linked_items[0].attributes || line.linked_items[0].name"/>
                                         <small t-if="line.default_code">SKU: <t t-esc="line.default_code"/></small>
                                         <span>Qty: <t t-esc="line.quantity"/> · <t t-esc="line.price_unit_display"/></span>
                                     </div>
                                     <span class="o_cc_ts_order_line_total" t-esc="line.subtotal_display"/>
+                                </div>
+                            </div>
+                            <div t-if="(state.viewingOrder.discount_lines || []).length" class="o_cc_ts_review_discount_lines">
+                                <div t-foreach="state.viewingOrder.discount_lines" t-as="dl" t-key="dl.id" class="o_cc_ts_review_discount_row">
+                                    <span class="o_cc_ts_review_discount_name"><i class="fa fa-tag me-1"/><t t-esc="dl.name"/></span>
+                                    <span class="o_cc_ts_review_discount_amount" t-esc="dl.amount_display"/>
                                 </div>
                             </div>
                             <div class="o_cc_ts_order_detail_total">

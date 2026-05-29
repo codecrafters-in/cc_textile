@@ -1109,6 +1109,51 @@
     color: var(--cc-ts-green);
 }
 
+.o_cc_ts_line_attrs {
+    display: block;
+    font-size: 11px;
+    color: var(--cc-ts-purple);
+    font-weight: 600;
+    white-space: normal;
+}
+
+.o_cc_ts_drawer_discount {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #a65300;
+    background: #fffbf0;
+    border-bottom: 1px solid #fcd9a0;
+}
+
+.o_cc_ts_review_discount_lines {
+    flex: 0 0 auto;
+    margin-top: 8px;
+    border: 1px solid #fcd9a0;
+    border-radius: 8px;
+    background: #fffbf0;
+    padding: 6px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.o_cc_ts_review_discount_row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: #a65300;
+}
+
+.o_cc_ts_review_discount_amount {
+    font-weight: 800;
+}
+
 .o_cc_ts_review_actions {
     flex: 0 0 auto;
     display: grid;
@@ -1149,6 +1194,14 @@
     border-radius: 50%;
     background: var(--cc-ts-green);
     font-size: 42px;
+}
+
+.o_cc_ts_confirm_order_no {
+    font-size: 42px;
+    font-weight: 800;
+    color: var(--cc-ts-purple);
+    letter-spacing: -0.5px;
+    line-height: 1.1;
 }
 
 .o_cc_ts_confirm_actions {
@@ -1231,9 +1284,8 @@
 }
 
 .o_cc_ts_summary_line strong {
-    white-space: nowrap;
+    white-space: normal;
     overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .o_cc_ts_summary_line span {
