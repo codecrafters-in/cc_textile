@@ -93,6 +93,70 @@
         sequence="50"
         groups="sales_team.group_sale_salesman"/>
 
+    <!-- ── Portal order page — add product image column ────────────────── -->
+    <template id="sale_order_portal_content_with_image" inherit_id="sale.sale_order_portal_content">
+        <!-- Image header column -->
+        <xpath expr="//th[@id='product_name_header']" position="before">
+            <th name="th_image" style="width:52px;"/>
+        </xpath>
+        <!-- Image cell for regular product rows -->
+        <xpath expr="//td[@name='td_product_name']" position="before">
+            <td name="td_product_image" style="width:52px; padding:4px 6px; vertical-align:middle;">
+                <img t-if="line.product_id.image_128"
+                     t-att-src="'/web/image/product.product/%s/image_128' % line.product_id.id"
+                     style="width:44px; height:44px; object-fit:cover; border-radius:6px; display:block;"/>
+            </td>
+        </xpath>
+        <!-- Empty cell for section/subsection rows (xs viewport) -->
+        <xpath expr="//td[@name='td_section_name_xs']" position="before">
+            <td name="td_section_image_xs" class="d-sm-none" style="width:52px;"/>
+        </xpath>
+        <!-- Empty cell for section rows (sm viewport) -->
+        <xpath expr="//td[@name='td_section_name_sm']" position="before">
+            <td name="td_section_image_sm" class="d-none d-sm-table-cell d-md-none" style="width:52px;"/>
+        </xpath>
+        <!-- Empty cell for section rows (md+) -->
+        <xpath expr="//td[@name='td_section_name']" position="before">
+            <td name="td_section_image_md" class="d-none d-md-table-cell" style="width:52px;"/>
+        </xpath>
+        <!-- Empty cell for note rows -->
+        <xpath expr="//td[@name='td_note_name']" position="before">
+            <td name="td_note_image" style="width:52px;"/>
+        </xpath>
+        <!-- Empty cell for combo rows -->
+        <xpath expr="//td[@name='td_combo_name']" position="before">
+            <td name="td_combo_image" style="width:52px;"/>
+        </xpath>
+    </template>
+
+    <!-- ── Sale Order report — add product image column ────────────────── -->
+    <template id="report_saleorder_with_image" inherit_id="sale.report_saleorder_document">
+        <!-- Add image column header before Description -->
+        <xpath expr="//th[@name='th_description']" position="before">
+            <th name="th_image" style="width:48px;"/>
+        </xpath>
+        <!-- Add image cell for regular product rows -->
+        <xpath expr="//td[@name='td_product_name']" position="before">
+            <td name="td_product_image" style="width:48px; padding:4px; vertical-align:middle;">
+                <img t-if="line.product_id.image_128"
+                     t-att-src="image_data_uri(line.product_id.image_128)"
+                     style="width:40px; height:40px; object-fit:cover; border-radius:4px;"/>
+            </td>
+        </xpath>
+        <!-- Empty cell for section rows (they use colspan, prepend an empty td) -->
+        <xpath expr="//td[@name='td_section_name']" position="before">
+            <td name="td_section_image" style="width:48px;"/>
+        </xpath>
+        <!-- Empty cell for note rows -->
+        <xpath expr="//td[@name='td_note_name']" position="before">
+            <td name="td_note_image" style="width:48px;"/>
+        </xpath>
+        <!-- Empty cell for combo rows -->
+        <xpath expr="//td[@name='td_combo_name']" position="before">
+            <td name="td_combo_image" style="width:48px;"/>
+        </xpath>
+    </template>
+
     <!-- ── Sale Order — show transport + tablet notes on form ──────────── -->
     <record id="view_sale_order_form_transport" model="ir.ui.view">
         <field name="name">sale.order.form.cc.textile.transport</field>
