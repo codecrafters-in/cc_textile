@@ -15,9 +15,13 @@ export class TabletInventoryTransferAction extends Component {
     setup() {
         this.orm = useService("orm");
         this.notification = useService("notification");
+        const actionContext = this.props.action?.context || {};
+        this._linkedSaleOrderId = actionContext.default_sale_order_id || false;
+
         this.state = useState({
             loading: true,
             saving: false,
+            appSection: "new",   // "new" | "entries"
             step: "vendor",
             user: {},
             warehouse: {},
@@ -40,6 +44,21 @@ export class TabletInventoryTransferAction extends Component {
             submittedEntry: null,
             showSummary: false,
             previewPhoto: null,
+            colors: [],
+            sizes: [],
+            colorAttributeId: false,
+            sizeAttributeId: false,
+            entriesList: {
+                entries: [],
+                loading: false,
+                hasMore: false,
+                query: "",
+                page: 1,
+            },
+            viewingEntry: null,
+            addingToEntry: null,     // entry being updated (full payload, has .lines)
+            editingLine: null,       // null = adding new; or existing line payload = editing
+            editSummaryExpanded: false,  // bottom summary panel open/closed
         });
 
         onWillStart(async () => {
@@ -58,6 +77,10 @@ export class TabletInventoryTransferAction extends Component {
             );
             this.state.user = bootstrap.user || {};
             this.state.warehouse = bootstrap.warehouse || {};
+            this.state.colors = bootstrap.colors || [];
+            this.state.sizes = bootstrap.sizes || [];
+            this.state.colorAttributeId = bootstrap.color_attribute_id || false;
+            this.state.sizeAttributeId = bootstrap.size_attribute_id || false;
             await this.searchVendors({ notify: false });
         } catch (error) {
             this.state.loadError = error.data?.message || error.message || _t("Could not load tablet entry.");
@@ -88,12 +111,50 @@ export class TabletInventoryTransferAction extends Component {
     }
 
     get canAddItem() {
-        return (
+        const base = (
             this.state.item.description.trim()
             && Number(this.state.item.quantity || 0) > 0
-            && this.state.item.unit_text.trim()
-            && this.state.item.photos.length > 0
+            && this.state.item.unit
         );
+        if (this.state.editingLine) {
+            // Editing an existing server line: photos already saved, new ones optional
+            return base && !this.state.saving;
+        }
+        return base && this.state.item.photos.length > 0;
+    }
+
+    get showSubQty() {
+        return this.state.item.unit === "set" || this.state.item.unit === "bundle";
+    }
+
+    get filteredColors() {
+        const q = (this.state.item.colorQuery || "").toLowerCase().trim();
+        if (!q) return this.state.colors;
+        return this.state.colors.filter((c) => c.name.toLowerCase().includes(q));
+    }
+
+    get filteredSizes() {
+        const q = (this.state.item.sizeQuery || "").toLowerCase().trim();
+        if (!q) return this.state.sizes;
+        return this.state.sizes.filter((s) => s.name.toLowerCase().includes(q));
+    }
+
+    get exactColorMatch() {
+        const q = (this.state.item.colorQuery || "").toLowerCase().trim();
+        return this.state.colors.some((c) => c.name.toLowerCase() === q);
+    }
+
+    get exactSizeMatch() {
+        const q = (this.state.item.sizeQuery || "").toLowerCase().trim();
+        return this.state.sizes.some((s) => s.name.toLowerCase() === q);
+    }
+
+    isColorSelected(colorId) {
+        return this.state.item.color_ids.some((c) => c.id === colorId);
+    }
+
+    isSizeSelected(sizeId) {
+        return this.state.item.size_ids.some((s) => s.id === sizeId);
     }
 
     get canCreateVendor() {
@@ -114,20 +175,20 @@ export class TabletInventoryTransferAction extends Component {
     }
 
     get hasIncompleteLines() {
-        return this.state.lines.some((line) => !line.unit_text || !line.photos.length);
+        return this.state.lines.some((line) => !line.unit || !line.photos.length);
     }
 
     get entryStatus() {
         if (!this.state.selectedVendor) {
-            return { label: _t("Vendor missing"), className: "text-bg-warning" };
+            return { label: _t("Vendor missing"), className: "is-submitted" };
         }
         if (!this.state.lines.length) {
-            return { label: _t("No items"), className: "text-bg-warning" };
+            return { label: _t("No items"), className: "is-submitted" };
         }
         if (this.hasIncompleteLines) {
-            return { label: _t("Details missing"), className: "text-bg-warning" };
+            return { label: _t("Details missing"), className: "is-submitted" };
         }
-        return { label: _t("Ready to submit"), className: "text-bg-success" };
+        return { label: _t("Ready to submit"), className: "is-done" };
     }
 
     compactJoin(values, separator = " · ", fallback = "-") {
@@ -150,7 +211,14 @@ export class TabletInventoryTransferAction extends Component {
         return {
             description: "",
             quantity: 1,
-            unit_text: "pcs",
+            unit: "pcs",
+            unit_text: "",
+            sub_qty: 1,
+            sub_unit: "pcs",
+            color_ids: [],
+            colorQuery: "",
+            size_ids: [],
+            sizeQuery: "",
             notes: "",
             photos: [],
         };
@@ -301,6 +369,10 @@ export class TabletInventoryTransferAction extends Component {
     }
 
     addItem() {
+        if (this.state.editingLine) {
+            this.saveEditedLine();
+            return;
+        }
         if (!this.canAddItem) {
             this.notification.add(_t("Enter a description, quantity, and at least one photo."), { type: "warning" });
             return;
@@ -308,7 +380,12 @@ export class TabletInventoryTransferAction extends Component {
         this.state.lines.push({
             description: this.state.item.description.trim(),
             quantity: Number(this.state.item.quantity || 0),
-            unit_text: this.state.item.unit_text.trim(),
+            unit: this.state.item.unit || "pcs",
+            unit_text: this.state.item.unit_text || "",
+            sub_qty: this.showSubQty ? Number(this.state.item.sub_qty || 0) : 0,
+            sub_unit: this.showSubQty ? (this.state.item.sub_unit || "").trim() : "",
+            color_ids: [...this.state.item.color_ids],
+            size_ids: [...this.state.item.size_ids],
             notes: this.state.item.notes.trim(),
             photos: [...this.state.item.photos],
         });
@@ -320,12 +397,89 @@ export class TabletInventoryTransferAction extends Component {
         this.state.item = {
             description: line.description,
             quantity: line.quantity,
+            unit: line.unit || "pcs",
             unit_text: line.unit_text || "",
+            sub_qty: line.sub_qty || 1,
+            sub_unit: line.sub_unit || "pcs",
+            color_ids: [...(line.color_ids || [])],
+            colorQuery: "",
+            size_ids: [...(line.size_ids || [])],
+            sizeQuery: "",
             notes: line.notes,
             photos: [...line.photos],
         };
         this.state.lines.splice(index, 1);
         this.state.step = "items";
+    }
+
+    toggleColor(color) {
+        const idx = this.state.item.color_ids.findIndex((c) => c.id === color.id);
+        if (idx >= 0) {
+            this.state.item.color_ids.splice(idx, 1);
+        } else {
+            this.state.item.color_ids.push({ id: color.id, name: color.name, html_color: color.html_color || "" });
+        }
+        this.state.item.colorQuery = "";
+    }
+
+    removeColor(colorId) {
+        const idx = this.state.item.color_ids.findIndex((c) => c.id === colorId);
+        if (idx >= 0) this.state.item.color_ids.splice(idx, 1);
+    }
+
+    toggleSize(size) {
+        const idx = this.state.item.size_ids.findIndex((s) => s.id === size.id);
+        if (idx >= 0) {
+            this.state.item.size_ids.splice(idx, 1);
+        } else {
+            this.state.item.size_ids.push({ id: size.id, name: size.name });
+        }
+        this.state.item.sizeQuery = "";
+    }
+
+    removeSize(sizeId) {
+        const idx = this.state.item.size_ids.findIndex((s) => s.id === sizeId);
+        if (idx >= 0) this.state.item.size_ids.splice(idx, 1);
+    }
+
+    async createColorValue(name) {
+        if (!this.state.colorAttributeId) {
+            this.notification.add(_t("No Color attribute configured in products."), { type: "warning" });
+            return;
+        }
+        try {
+            const result = await this.orm.call(
+                "cc.textile.manual.inward",
+                "cc_textile_tablet_create_attribute_value",
+                [this.state.colorAttributeId, name]
+            );
+            if (!this.state.colors.find((c) => c.id === result.id)) {
+                this.state.colors.push(result);
+            }
+            this.toggleColor(result);
+        } catch (error) {
+            this.notification.add(error.data?.message || error.message, { type: "danger" });
+        }
+    }
+
+    async createSizeValue(name) {
+        if (!this.state.sizeAttributeId) {
+            this.notification.add(_t("No Size attribute configured in products."), { type: "warning" });
+            return;
+        }
+        try {
+            const result = await this.orm.call(
+                "cc.textile.manual.inward",
+                "cc_textile_tablet_create_attribute_value",
+                [this.state.sizeAttributeId, name]
+            );
+            if (!this.state.sizes.find((s) => s.id === result.id)) {
+                this.state.sizes.push(result);
+            }
+            this.toggleSize(result);
+        } catch (error) {
+            this.notification.add(error.data?.message || error.message, { type: "danger" });
+        }
     }
 
     removeItem(index) {
@@ -347,6 +501,7 @@ export class TabletInventoryTransferAction extends Component {
                     warehouse_id: this.state.warehouse.id,
                     tablet_token: this.state.tabletToken,
                     note: this.state.note,
+                    sale_order_id: this._linkedSaleOrderId || false,
                     lines: this.state.lines,
                 }]
             );
@@ -370,6 +525,180 @@ export class TabletInventoryTransferAction extends Component {
         this.state.submittedEntry = null;
         this.state.showSummary = false;
         this.state.previewPhoto = null;
+        this.state.addingToEntry = null;
+    }
+
+    switchSection(section) {
+        this.state.appSection = section;
+        if (section === "entries" && !this.state.entriesList.entries.length) {
+            this.loadEntries();
+        }
+    }
+
+    async loadEntries(page = 1) {
+        const limit = 20;
+        const offset = (page - 1) * limit;
+        this.state.entriesList.loading = true;
+        this.state.entriesList.page = page;
+        try {
+            const result = await this.orm.call(
+                "cc.textile.manual.inward",
+                "cc_textile_tablet_list_entries",
+                [this.state.entriesList.query, limit, offset]
+            );
+            this.state.entriesList.entries = result.entries || [];
+            this.state.entriesList.hasMore = result.has_more || false;
+        } catch (error) {
+            this.notification.add(error.data?.message || error.message || _t("Could not load entries."), { type: "danger" });
+        } finally {
+            this.state.entriesList.loading = false;
+        }
+    }
+
+    scheduleEntrySearch() {
+        clearTimeout(this._entrySearchTimer);
+        this._entrySearchTimer = setTimeout(() => this.loadEntries(1), 300);
+    }
+
+    async openViewingEntry(entryId) {
+        try {
+            this.state.viewingEntry = await this.orm.call(
+                "cc.textile.manual.inward",
+                "cc_textile_tablet_get_entry",
+                [entryId]
+            );
+        } catch (error) {
+            this.notification.add(error.data?.message || error.message, { type: "danger" });
+        }
+    }
+
+    closeViewingEntry() {
+        this.state.viewingEntry = null;
+        this.state.addingToEntry = null;
+        this.state.editingLine = null;
+        this.state.lines = [];
+        this.state.item = this._emptyItem();
+    }
+
+    startAddingToEntry(entry) {
+        // entry is the full payload (viewingEntry) which has .lines and .revisions
+        this.state.addingToEntry = entry;
+        this.state.item = this._emptyItem();
+        this.state.lines = [];
+        this.state.editingLine = null;
+        this.state.editSummaryExpanded = false;
+    }
+
+    startEditExistingLine(line) {
+        this.state.item = {
+            description: line.description,
+            quantity: line.quantity,
+            unit: line.unit || "pcs",
+            unit_text: "",
+            sub_qty: line.sub_qty || 1,
+            sub_unit: line.sub_unit || "pcs",
+            color_ids: [...(line.color_ids || [])],
+            colorQuery: "",
+            size_ids: [...(line.size_ids || [])],
+            sizeQuery: "",
+            notes: line.notes || "",
+            photos: [],  // existing photos saved on server; can add more
+        };
+        this.state.editingLine = line;
+    }
+
+    cancelEditLine() {
+        this.state.item = this._emptyItem();
+        this.state.editingLine = null;
+    }
+
+    async saveEditedLine() {
+        if (!this.state.editingLine || !this.canAddItem) {
+            this.notification.add(_t("Enter a valid description and quantity."), { type: "warning" });
+            return;
+        }
+        this.state.saving = true;
+        try {
+            const updated = await this.orm.call(
+                "cc.textile.manual.inward",
+                "cc_textile_tablet_update_line",
+                [this.state.editingLine.id, {
+                    description: this.state.item.description.trim(),
+                    quantity: Number(this.state.item.quantity || 0),
+                    unit: this.state.item.unit || "pcs",
+                    sub_qty: this.showSubQty ? Number(this.state.item.sub_qty || 0) : 0,
+                    sub_unit: this.showSubQty ? (this.state.item.sub_unit || "").trim() : "",
+                    notes: this.state.item.notes.trim(),
+                    color_ids: this.state.item.color_ids.map((c) => c.id),
+                    size_ids: this.state.item.size_ids.map((s) => s.id),
+                    new_photos: this.state.item.photos,
+                }]
+            );
+            this.state.viewingEntry = updated;
+            this.state.addingToEntry = updated;
+            this.state.item = this._emptyItem();
+            this.state.editingLine = null;
+            this.notification.add(_t("Item updated."), { type: "success" });
+            await this.loadEntries(this.state.entriesList.page);
+        } catch (error) {
+            this.notification.add(error.data?.message || error.message, { type: "danger" });
+        } finally {
+            this.state.saving = false;
+        }
+    }
+
+    async removeExistingLine(lineId) {
+        this.state.saving = true;
+        try {
+            const updated = await this.orm.call(
+                "cc.textile.manual.inward",
+                "cc_textile_tablet_remove_line",
+                [lineId]
+            );
+            this.state.viewingEntry = updated;
+            this.state.addingToEntry = updated;
+            if (this.state.editingLine && this.state.editingLine.id === lineId) {
+                this.state.item = this._emptyItem();
+                this.state.editingLine = null;
+            }
+            this.notification.add(_t("Item removed."), { type: "success" });
+            await this.loadEntries(this.state.entriesList.page);
+        } catch (error) {
+            this.notification.add(error.data?.message || error.message, { type: "danger" });
+        } finally {
+            this.state.saving = false;
+        }
+    }
+
+    async submitAdditionalLines() {
+        if (!this.state.addingToEntry || !this.state.lines.length) {
+            this.notification.add(_t("Add at least one item first."), { type: "warning" });
+            return;
+        }
+        this.state.saving = true;
+        try {
+            const updated = await this.orm.call(
+                "cc.textile.manual.inward",
+                "cc_textile_tablet_add_lines_to_entry",
+                [this.state.addingToEntry.id, this.state.lines]
+            );
+            this.state.viewingEntry = updated;
+            this.state.addingToEntry = updated;
+            this.state.item = this._emptyItem();
+            this.state.lines = [];
+            this.state.editingLine = null;
+            this.notification.add(_t("Items added successfully."), { type: "success" });
+            await this.loadEntries(this.state.entriesList.page);
+        } catch (error) {
+            this.notification.add(error.data?.message || error.message, { type: "danger" });
+        } finally {
+            this.state.saving = false;
+        }
+    }
+
+    entryStateClass(entry) {
+        const map = { draft: "text-bg-secondary", submitted: "text-bg-warning", mapped: "text-bg-info", done: "text-bg-success", cancelled: "text-bg-danger" };
+        return map[entry.state] || "text-bg-secondary";
     }
 }
 

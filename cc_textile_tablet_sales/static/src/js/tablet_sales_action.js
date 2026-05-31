@@ -35,6 +35,7 @@ export class TextileTabletSalesAction extends Component {
                 hasMore: false,
             },
             viewingOrder: null,
+            viewingOrderInwards: [],
             addingToOrderId: false,
             copyModalOrder: null,
             loading: true,
@@ -973,11 +974,23 @@ export class TextileTabletSalesAction extends Component {
 
     async openViewingOrder(orderId) {
         this.state.viewingOrder = await this.call("cc_textile_tablet_get_order", [orderId]);
+        this.state.viewingOrderInwards = await this.call("cc_textile_tablet_get_order_inwards", [orderId]);
     }
 
     closeViewingOrder() {
         this.state.viewingOrder = null;
+        this.state.viewingOrderInwards = [];
         this.state.addingToOrderId = false;
+    }
+
+    async addInwardForOrder(orderId) {
+        await this.env.services.action.doAction(
+            "cc_textile_tablet_inventory_transfer.action_cc_textile_tablet_inventory_transfer",
+            {
+                additionalContext: { default_sale_order_id: orderId },
+                clearBreadcrumbs: false,
+            }
+        );
     }
 
     async loadOrderIntoFlow(order) {

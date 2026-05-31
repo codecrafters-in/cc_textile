@@ -1,472 +1,999 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="cc_textile_tablet_inventory_transfer.Action">
-        <div t-attf-class="cc-ti o_action h-100 bg-body text-body #{state.showSummary ? 'cc-ti-summary-open' : ''}">
-            <t t-if="state.loading">
-                <div class="d-flex h-100 align-items-center justify-content-center">
-                    <div class="spinner-border text-primary" role="status"/>
-                </div>
-            </t>
-            <t t-elif="state.loadError">
-                <div class="container py-5">
-                    <div class="alert alert-danger d-flex align-items-start gap-3">
-                        <i class="fa fa-exclamation-triangle mt-1"/>
-                        <div class="flex-grow-1">
-                            <div class="fw-semibold">Could not load tablet inward entry</div>
-                            <div class="small" t-esc="state.loadError"/>
-                            <button class="btn btn-outline-danger btn-sm mt-3" type="button" t-on-click="loadData">Retry</button>
-                        </div>
-                    </div>
-                </div>
-            </t>
-            <t t-else="">
-                <div class="container-fluid py-3 py-lg-4">
-                    <div class="d-flex align-items-center justify-content-between gap-3 mb-3 border-bottom pb-3">
-                        <div class="d-flex align-items-center gap-3 min-w-0">
-                            <span class="cc-ti-icon d-inline-flex align-items-center justify-content-center rounded-3 bg-primary text-white">
-                                <i class="fa fa-clipboard"/>
-                            </span>
-                            <div class="min-w-0">
-                                <h2 class="h4 mb-0 text-truncate">Tablet Inward Entry</h2>
-                                <div class="small text-muted text-truncate" t-esc="state.warehouse.name || state.user.company"/>
-                            </div>
-                        </div>
-                        <div class="d-flex align-items-center gap-2 min-w-0">
-                            <span class="cc-ti-user d-inline-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary">
-                                <i class="fa fa-user"/>
-                            </span>
-                            <div class="d-none d-sm-block min-w-0">
-                                <div class="fw-semibold text-truncate" t-esc="state.user.name"/>
-                                <div class="small text-muted text-truncate" t-esc="state.warehouse.name"/>
-                            </div>
-                        </div>
-                    </div>
+        <div class="cc-ti o_action">
 
-                    <div class="cc-ti-stepper d-flex align-items-center gap-2 gap-lg-3 mb-3 mb-lg-4 overflow-auto pb-1">
+            <!-- ── Loading ── -->
+            <t t-if="state.loading">
+                <div class="cc-ti-loading">
+                    <i class="fa fa-spinner fa-spin"/>
+                    <span>Loading inward entry...</span>
+                </div>
+            </t>
+
+            <!-- ── Error ── -->
+            <t t-elif="state.loadError">
+                <div class="cc-ti-error">
+                    <div style="max-width:480px;width:100%;background:#fff;border:1px solid var(--cc-ti-border);border-radius:10px;padding:28px;text-align:center;">
+                        <i class="fa fa-exclamation-triangle fa-2x mb-3" style="color:var(--cc-ti-red)"/>
+                        <div style="font-weight:700;font-size:16px;margin-bottom:8px;">Could not load tablet inward entry</div>
+                        <div style="color:var(--cc-ti-muted);font-size:13px;margin-bottom:18px;" t-esc="state.loadError"/>
+                        <button class="cc-ti-btn-outline" type="button" t-on-click="loadData">
+                            <i class="fa fa-refresh me-2"/>Retry
+                        </button>
+                    </div>
+                </div>
+            </t>
+
+            <t t-else="">
+                <!-- ── Header ── -->
+                <div class="cc-ti-header">
+                    <div class="cc-ti-brand">
+                        <span class="cc-ti-brand-icon"><i class="fa fa-clipboard"/></span>
+                        <div>
+                            <div class="cc-ti-brand-title">Tablet Inward Entry</div>
+                            <div class="cc-ti-brand-sub" t-esc="state.warehouse.name || state.user.company"/>
+                        </div>
+                    </div>
+                    <div class="cc-ti-user-info">
+                        <span class="cc-ti-user-avatar" t-esc="(state.user.name || 'U').slice(0,2).toUpperCase()"/>
+                        <div class="d-none d-sm-block">
+                            <div class="cc-ti-user-name" t-esc="state.user.name"/>
+                            <div class="cc-ti-user-warehouse" t-esc="state.warehouse.name"/>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ── Top Nav ── -->
+                <div class="cc-ti-top-nav">
+                    <button class="cc-ti-nav-tab" t-att-class="{'is-active': state.appSection === 'new'}" t-on-click="() => this.switchSection('new')">
+                        <i class="fa fa-plus-circle"/>
+                        <span>New Entry</span>
+                    </button>
+                    <button class="cc-ti-nav-tab" t-att-class="{'is-active': state.appSection === 'entries'}" t-on-click="() => this.switchSection('entries')">
+                        <i class="fa fa-list-alt"/>
+                        <span>My Entries</span>
+                    </button>
+                </div>
+
+                <!-- ═══════════════════════════════════════════════════════════
+                     NEW ENTRY SECTION
+                ═══════════════════════════════════════════════════════════ -->
+                <t t-if="state.appSection === 'new'">
+
+                    <!-- Steps -->
+                    <nav class="cc-ti-steps">
                         <t t-foreach="steps" t-as="step" t-key="step.key">
                             <button
-                                type="button"
-                                t-attf-class="btn p-0 border-0 bg-transparent text-start flex-shrink-0 cc-ti-step #{stepState(step.key)}"
+                                t-attf-class="#{stepState(step.key)}"
                                 t-on-click="() => this.setStep(step.key)"
                             >
-                                <span class="cc-ti-step-dot d-inline-flex align-items-center justify-content-center rounded-circle border">
+                                <span>
                                     <t t-if="stepState(step.key) === 'done'"><i class="fa fa-check"/></t>
                                     <t t-else=""><t t-esc="step_index + 1"/></t>
                                 </span>
-                                <span class="ms-2 align-middle">
-                                    <span class="fw-semibold" t-esc="step.label"/>
-                                    <span class="d-none d-md-block small text-muted" t-esc="step.sublabel"/>
-                                </span>
+                                <div>
+                                    <strong t-esc="step.label"/>
+                                    <small t-esc="step.sublabel"/>
+                                </div>
                             </button>
-                            <div t-if="step_index + 1 !== steps.length" class="cc-ti-step-line flex-grow-1 d-none d-md-block"/>
                         </t>
-                    </div>
+                    </nav>
 
-                    <div class="row g-3 g-xl-4">
-                        <main class="col-12 col-lg-8 col-xl-9">
-                            <section class="card shadow-sm border-0">
-                                <div class="card-body p-3 p-lg-4">
-                                    <t t-if="state.step === 'vendor'">
-                                        <div class="d-flex align-items-start gap-3 mb-3">
-                                            <span class="cc-ti-section-icon d-inline-flex align-items-center justify-content-center rounded-circle bg-primary text-white">
-                                                <i class="fa fa-user-circle"/>
-                                            </span>
-                                            <div>
-                                                <h3 class="h4 mb-1">Select Vendor</h3>
-                                                <p class="text-muted mb-0">Choose the dealer who sent this inventory.</p>
-                                            </div>
+                    <!-- Shell -->
+                    <main class="cc-ti-shell">
+                        <section class="cc-ti-workspace">
+                            <div class="cc-ti-panel">
+
+                                <!-- ── Step 1: Vendor ── -->
+                                <t t-if="state.step === 'vendor'">
+                                    <div class="cc-ti-panel-title">
+                                        <span><i class="fa fa-user"/></span>
+                                        <div>
+                                            <h2>Select Vendor</h2>
+                                            <p>Choose the supplier who sent this inventory.</p>
                                         </div>
-                                        <div class="input-group mb-3">
-                                            <span class="input-group-text"><i class="fa fa-search"/></span>
-                                            <input
-                                                class="form-control"
-                                                placeholder="Search vendor by name, phone, or city"
-                                                t-model="state.vendorQuery"
-                                                t-on-keydown="onVendorSearchKeydown"
-                                            />
-                                            <button class="btn btn-outline-primary" type="button" t-on-click="searchVendors">Search</button>
-                                        </div>
-                                        <div class="list-group mb-3">
-                                            <t t-foreach="state.vendors" t-as="vendor" t-key="vendor.id">
-                                                <button
-                                                    type="button"
-                                                    t-attf-class="list-group-item list-group-item-action p-3 #{state.selectedVendor &amp;&amp; state.selectedVendor.id === vendor.id ? 'active' : ''}"
-                                                    t-on-click="() => this.selectVendor(vendor)"
-                                                >
-                                                    <div class="d-flex align-items-center gap-3">
-                                                        <span class="cc-ti-avatar rounded-circle d-inline-flex align-items-center justify-content-center">
-                                                            <t t-esc="vendor.name.slice(0, 2).toUpperCase()"/>
-                                                        </span>
-                                                        <div class="min-w-0 flex-grow-1">
-                                                            <div class="fw-semibold text-truncate" t-esc="vendor.name"/>
-                                                            <div class="small opacity-75 text-truncate">
-                                                                <i class="fa fa-phone me-1"/> <t t-esc="vendor.phone || '-'"/>
-                                                                <span class="mx-2">·</span>
-                                                                <i class="fa fa-map-marker me-1"/> <t t-esc="vendorLocation(vendor)"/>
-                                                            </div>
-                                                        </div>
-                                                        <span class="badge text-bg-success">Vendor</span>
+                                    </div>
+                                    <div class="cc-ti-search" style="margin-bottom:12px;">
+                                        <i class="fa fa-search"/>
+                                        <input
+                                            placeholder="Search vendor by name, phone, or city"
+                                            t-model="state.vendorQuery"
+                                            t-on-keydown="onVendorSearchKeydown"
+                                        />
+                                        <button class="cc-ti-btn-outline" style="min-height:36px;padding:0 14px;" type="button" t-on-click="searchVendors">Search</button>
+                                    </div>
+                                    <div class="cc-ti-cards">
+                                        <t t-foreach="state.vendors" t-as="vendor" t-key="vendor.id">
+                                            <button
+                                                type="button"
+                                                t-attf-class="cc-ti-vendor-card #{state.selectedVendor and state.selectedVendor.id === vendor.id ? 'is-selected' : ''}"
+                                                t-on-click="() => this.selectVendor(vendor)"
+                                            >
+                                                <span class="cc-ti-round" t-esc="vendor.name.slice(0,2).toUpperCase()"/>
+                                                <div class="cc-ti-card-info">
+                                                    <strong t-esc="vendor.name"/>
+                                                    <div class="cc-ti-card-meta">
+                                                        <span t-if="vendor.phone"><i class="fa fa-phone me-1"/><t t-esc="vendor.phone"/></span>
+                                                        <span t-if="vendorLocation(vendor)"><i class="fa fa-map-marker me-1"/><t t-esc="vendorLocation(vendor)"/></span>
                                                     </div>
-                                                </button>
-                                            </t>
+                                                </div>
+                                                <span t-if="state.selectedVendor and state.selectedVendor.id === vendor.id" style="color:var(--cc-ti-purple);font-size:18px;"><i class="fa fa-check-circle"/></span>
+                                            </button>
+                                        </t>
+                                        <div t-if="!state.vendors.length" class="cc-ti-empty">
+                                            <i class="fa fa-search"/>
+                                            <span>Search for a vendor above</span>
                                         </div>
-                                        <button class="btn btn-outline-primary" type="button" t-on-click="() => state.showVendorForm = !state.showVendorForm">
+                                    </div>
+                                    <div style="flex:0 0 auto;padding-top:10px;">
+                                        <button class="cc-ti-btn-outline" type="button" t-on-click="() => state.showVendorForm = !state.showVendorForm">
                                             <i class="fa fa-plus me-2"/>Create Vendor
                                         </button>
-                                        <div t-if="state.showVendorForm" class="border rounded p-3 mt-3">
-                                            <div class="alert alert-info py-2 small mb-3">
-                                                Use this only when the vendor is not already in the list.
-                                            </div>
-                                            <div class="row g-2">
-                                                <div class="col-12 col-md-6">
-                                                    <label class="form-label">Vendor Name</label>
-                                                    <input class="form-control" t-model="state.newVendor.name"/>
+                                        <div t-if="state.showVendorForm" class="cc-ti-vendor-form">
+                                            <div style="font-size:12px;color:var(--cc-ti-muted);margin-bottom:12px;">Use this only when the vendor is not already in the list.</div>
+                                            <div class="cc-ti-form-grid">
+                                                <div>
+                                                    <label class="cc-ti-label">Vendor Name</label>
+                                                    <input class="cc-ti-input" t-model="state.newVendor.name"/>
                                                 </div>
-                                                <div class="col-12 col-md-6">
-                                                    <label class="form-label">Phone</label>
-                                                    <input class="form-control" t-model="state.newVendor.phone"/>
+                                                <div>
+                                                    <label class="cc-ti-label">Phone</label>
+                                                    <input class="cc-ti-input" t-model="state.newVendor.phone"/>
                                                 </div>
-                                                <div class="col-12 col-md-6">
-                                                    <label class="form-label">Mobile</label>
-                                                    <input class="form-control" t-model="state.newVendor.mobile"/>
+                                                <div>
+                                                    <label class="cc-ti-label">Mobile</label>
+                                                    <input class="cc-ti-input" t-model="state.newVendor.mobile"/>
                                                 </div>
-                                                <div class="col-6 col-md-3">
-                                                    <label class="form-label">City</label>
-                                                    <input class="form-control" t-model="state.newVendor.city"/>
-                                                </div>
-                                                <div class="col-6 col-md-3">
-                                                    <label class="form-label">State</label>
-                                                    <input class="form-control" t-model="state.newVendor.state"/>
+                                                <div>
+                                                    <label class="cc-ti-label">City</label>
+                                                    <input class="cc-ti-input" t-model="state.newVendor.city"/>
                                                 </div>
                                             </div>
-                                            <div class="mt-3 d-flex justify-content-end">
-                                                <button class="btn btn-primary" type="button" t-on-click="createVendor" t-att-disabled="!canCreateVendor">Save Vendor</button>
+                                            <div style="display:flex;justify-content:flex-end;">
+                                                <button class="cc-ti-btn-primary" type="button" t-on-click="createVendor" t-att-disabled="!canCreateVendor">Save Vendor</button>
                                             </div>
                                         </div>
-                                    </t>
+                                    </div>
+                                </t>
 
-                                    <t t-if="state.step === 'items'">
-                                        <div class="d-flex align-items-start gap-3 mb-3">
-                                            <span class="cc-ti-section-icon d-inline-flex align-items-center justify-content-center rounded-circle bg-primary text-white">
-                                                <i class="fa fa-list"/>
-                                            </span>
-                                            <div class="min-w-0">
-                                                <h3 class="h4 mb-1">Add Manual Items</h3>
-                                                <p class="text-muted mb-0">Type what was received and attach photos.</p>
-                                            </div>
+                                <!-- ── Step 2: Items ── -->
+                                <t t-if="state.step === 'items'">
+                                    <div class="cc-ti-panel-title">
+                                        <span><i class="fa fa-list"/></span>
+                                        <div>
+                                            <h2>Add Items</h2>
+                                            <p t-esc="state.selectedVendor ? state.selectedVendor.name : 'Type what was received and attach photos.'"/>
                                         </div>
-                                        <div t-if="state.selectedVendor" class="alert alert-success d-flex align-items-center gap-3">
-                                            <span class="cc-ti-avatar rounded-circle d-inline-flex align-items-center justify-content-center">
-                                                <t t-esc="state.selectedVendor.name.slice(0, 2).toUpperCase()"/>
-                                            </span>
-                                            <div class="min-w-0">
-                                                <div class="fw-semibold text-truncate" t-esc="state.selectedVendor.name"/>
-                                                <div class="small text-truncate" t-esc="vendorContact(state.selectedVendor)"/>
+                                    </div>
+                                    <div class="cc-ti-panel-scroll">
+                                        <!-- Item entry form -->
+                                        <div style="display:grid;grid-template-columns:200px 1fr;gap:16px;margin-bottom:20px;" class="cc-ti-item-form-grid">
+                                            <!-- Photo zone -->
+                                            <div class="cc-ti-photo-zone">
+                                                <div class="cc-ti-photo-grid">
+                                                    <t t-foreach="state.item.photos" t-as="photo" t-key="photo_index">
+                                                        <div class="cc-ti-photo-btn" style="position:relative;">
+                                                            <button class="cc-ti-photo-btn" type="button" t-on-click="() => this.openPhotoPreview(photo, state.item.description)">
+                                                                <img t-att-src="photo.preview"/>
+                                                            </button>
+                                                            <button class="cc-ti-photo-remove" type="button" t-on-click="() => this.removePhoto(photo_index)">
+                                                                <i class="fa fa-times"/>
+                                                            </button>
+                                                        </div>
+                                                    </t>
+                                                </div>
+                                                <div class="cc-ti-photo-upload">
+                                                    <label class="cc-ti-upload-btn">
+                                                        <i class="fa fa-camera"/><span>Take Photo</span>
+                                                        <input class="d-none" type="file" accept="image/*" capture="environment" t-on-change="addPhotosFromInput"/>
+                                                    </label>
+                                                    <label class="cc-ti-upload-btn">
+                                                        <i class="fa fa-upload"/><span>Upload</span>
+                                                        <input class="d-none" type="file" accept="image/*" multiple="multiple" t-on-change="addPhotosFromInput"/>
+                                                    </label>
+                                                </div>
+                                                <div t-if="!state.item.photos.length" class="cc-ti-photo-hint">Min. 1 photo required</div>
                                             </div>
-                                        </div>
-                                        <div class="border rounded p-3 mb-3">
-                                            <div class="row g-3">
-                                                <div class="col-12 col-xl-4">
-                                                    <div class="border rounded p-2 h-100">
-                                                        <div class="cc-ti-photo-grid mb-2">
-                                                            <t t-foreach="state.item.photos" t-as="photo" t-key="photo_index">
-                                                                <div class="position-relative">
-                                                                    <button class="cc-ti-photo-button p-0 border-0 bg-transparent w-100" type="button" t-on-click="() => this.openPhotoPreview(photo, state.item.description)">
-                                                                        <img class="img-fluid rounded object-fit-cover w-100" t-att-src="photo.preview"/>
-                                                                    </button>
-                                                                    <button class="btn btn-sm btn-light position-absolute top-0 end-0 m-1" type="button" t-on-click="() => this.removePhoto(photo_index)">
-                                                                        <i class="fa fa-times"/>
-                                                                    </button>
-                                                                </div>
-                                                            </t>
+                                            <!-- Fields -->
+                                            <div>
+                                                <label class="cc-ti-label">Item Description *</label>
+                                                <input class="cc-ti-input" style="margin-bottom:12px;" placeholder="What did you receive?" t-model="state.item.description"/>
+
+                                                <label class="cc-ti-label">Unit *</label>
+                                                <div class="cc-ti-unit-group">
+                                                    <t t-foreach="[['pcs','Pcs'],['set','Set'],['bundle','Bundle']]" t-as="opt" t-key="opt[0]">
+                                                        <button type="button" t-attf-class="cc-ti-unit-btn #{state.item.unit === opt[0] ? 'is-active' : ''}" t-on-click="() => state.item.unit = opt[0]">
+                                                            <t t-esc="opt[1]"/>
+                                                        </button>
+                                                    </t>
+                                                </div>
+
+                                                <label class="cc-ti-label">Quantity *</label>
+                                                <div class="cc-ti-qty-row">
+                                                    <button class="cc-ti-qty-btn" type="button" t-on-click="decrementQuantity">−</button>
+                                                    <input class="cc-ti-qty-input" type="number" min="1" t-model.number="state.item.quantity"/>
+                                                    <button class="cc-ti-qty-btn" type="button" t-on-click="incrementQuantity">+</button>
+                                                </div>
+
+                                                <div t-if="showSubQty" class="cc-ti-subqty-block">
+                                                    <strong><i class="fa fa-info-circle me-1"/>Inner breakdown</strong> — e.g. 1 <t t-esc="state.item.unit === 'set' ? 'Set' : 'Bundle'"/> = how many pieces?
+                                                    <div class="cc-ti-subqty-row">
+                                                        <div>
+                                                            <label class="cc-ti-label" style="font-size:11px;">Inner Qty</label>
+                                                            <input type="number" min="0" step="0.01" t-model.number="state.item.sub_qty"/>
                                                         </div>
-                                                        <div class="d-grid gap-2">
-                                                            <label class="btn btn-outline-primary mb-0">
-                                                                <i class="fa fa-camera me-2"/>Take Photo
-                                                                <input
-                                                                    class="d-none"
-                                                                    type="file"
-                                                                    accept="image/*"
-                                                                    capture="environment"
-                                                                    t-on-change="addPhotosFromInput"
-                                                                />
-                                                            </label>
-                                                            <label class="btn btn-outline-secondary mb-0">
-                                                                <i class="fa fa-upload me-2"/>Upload from Gallery
-                                                                <input
-                                                                    class="d-none"
-                                                                    type="file"
-                                                                    accept="image/*"
-                                                                    multiple="multiple"
-                                                                    t-on-change="addPhotosFromInput"
-                                                                />
-                                                            </label>
-                                                        </div>
-                                                        <div t-if="!state.item.photos.length" class="small text-muted mt-2">
-                                                            Add at least one photo so office can identify the item.
+                                                        <div>
+                                                            <label class="cc-ti-label" style="font-size:11px;">Inner Unit</label>
+                                                            <input placeholder="pcs, meters..." t-model="state.item.sub_unit"/>
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div class="col-12 col-xl-8">
-                                                    <label class="form-label">Item Description</label>
-                                                    <input class="form-control mb-3" placeholder="Type what you received" t-model="state.item.description"/>
-                                                    <label class="form-label">Quantity</label>
-                                                    <div class="input-group mb-3">
-                                                        <button class="btn btn-outline-secondary" type="button" t-on-click="decrementQuantity"><i class="fa fa-minus"/></button>
-                                                        <input class="form-control text-center" type="number" min="1" t-model.number="state.item.quantity"/>
-                                                        <button class="btn btn-outline-secondary" type="button" t-on-click="incrementQuantity"><i class="fa fa-plus"/></button>
-                                                    </div>
-                                                    <label class="form-label">Unit Seen</label>
-                                                    <input class="form-control mb-3" placeholder="bags, boxes, rolls, meters, pieces" t-model="state.item.unit_text"/>
-                                                    <label class="form-label">Notes</label>
-                                                    <textarea class="form-control mb-3" rows="2" placeholder="Brand, size, condition, or other detail" t-model="state.item.notes"/>
-                                                    <button class="btn btn-primary w-100" type="button" t-on-click="addItem" t-att-disabled="!canAddItem">
-                                                        <i class="fa fa-plus-circle me-2"/>Add Item
+
+                                                <label class="cc-ti-label">Color <span style="font-weight:400;color:var(--cc-ti-muted);">(optional, multi-select)</span></label>
+                                                <input class="cc-ti-input" style="min-height:38px;margin-bottom:6px;" placeholder="Search colors..." t-model="state.item.colorQuery"/>
+                                                <div class="cc-ti-attr-chips" style="margin-bottom:8px;">
+                                                    <t t-foreach="filteredColors" t-as="c" t-key="c.id">
+                                                        <button type="button" t-attf-class="cc-ti-attr-chip #{isColorSelected(c.id) ? 'is-active' : ''}" t-on-click="() => this.toggleColor(c)">
+                                                            <span t-if="c.html_color" class="cc-ti-swatch" t-att-style="'background:' + c.html_color"/>
+                                                            <t t-esc="c.name"/>
+                                                            <i t-if="isColorSelected(c.id)" class="fa fa-check"/>
+                                                        </button>
+                                                    </t>
+                                                    <button t-if="state.item.colorQuery and !exactColorMatch" type="button" class="cc-ti-attr-chip is-add" t-on-click="() => this.createColorValue(state.item.colorQuery)">
+                                                        <i class="fa fa-plus"/>Add "<t t-esc="state.item.colorQuery"/>"
                                                     </button>
                                                 </div>
-                                            </div>
-                                        </div>
-                                        <h4 class="h5">Added Items</h4>
-                                        <div class="list-group">
-                                            <t t-foreach="state.lines" t-as="line" t-key="line_index">
-                                                <div class="list-group-item">
-                                                    <div class="d-flex gap-3 align-items-center">
-                                                        <button t-if="line.photos.length" class="cc-ti-photo-button p-0 border-0 bg-transparent" type="button" t-on-click="() => this.openPhotoPreview(line.photos[0], line.description)">
-                                                            <img class="cc-ti-line-thumb rounded object-fit-cover" t-att-src="line.photos[0].preview"/>
+                                                <div t-if="state.item.color_ids.length" class="cc-ti-selected-tags" style="margin-bottom:12px;">
+                                                    <t t-foreach="state.item.color_ids" t-as="c" t-key="c.id">
+                                                        <span class="cc-ti-selected-tag">
+                                                            <span t-if="c.html_color" class="cc-ti-swatch" t-att-style="'background:' + c.html_color"/>
+                                                            <t t-esc="c.name"/>
+                                                            <button type="button" class="cc-ti-tag-remove" t-on-click="() => this.removeColor(c.id)"><i class="fa fa-times"/></button>
+                                                        </span>
+                                                    </t>
+                                                </div>
+
+                                                <label class="cc-ti-label">Size <span style="font-weight:400;color:var(--cc-ti-muted);">(optional, multi-select)</span></label>
+                                                <input class="cc-ti-input" style="min-height:38px;margin-bottom:6px;" placeholder="Search sizes..." t-model="state.item.sizeQuery"/>
+                                                <div class="cc-ti-attr-chips" style="margin-bottom:8px;">
+                                                    <t t-foreach="filteredSizes" t-as="s" t-key="s.id">
+                                                        <button type="button" t-attf-class="cc-ti-attr-chip #{isSizeSelected(s.id) ? 'is-active' : ''}" t-on-click="() => this.toggleSize(s)">
+                                                            <t t-esc="s.name"/>
+                                                            <i t-if="isSizeSelected(s.id)" class="fa fa-check"/>
                                                         </button>
-                                                        <div t-else="" class="cc-ti-line-thumb rounded bg-body-secondary d-flex align-items-center justify-content-center"><i class="fa fa-image text-muted"/></div>
-                                                        <div class="min-w-0 flex-grow-1">
-                                                            <div class="fw-semibold text-wrap" t-esc="line.description"/>
-                                                            <div class="small text-muted">
-                                                                <t t-esc="line.quantity"/> <t t-esc="line.unit_text"/> received
-                                                                <span class="mx-1">·</span>
-                                                                <t t-esc="line.photos.length"/> photos
-                                                            </div>
-                                                        </div>
-                                                        <div class="btn-group flex-shrink-0">
-                                                            <button class="btn btn-outline-secondary btn-sm" type="button" t-on-click="() => this.editItem(line_index)"><i class="fa fa-pencil"/></button>
-                                                            <button class="btn btn-outline-danger btn-sm" type="button" t-on-click="() => this.removeItem(line_index)"><i class="fa fa-trash"/></button>
-                                                        </div>
-                                                    </div>
+                                                    </t>
+                                                    <button t-if="state.item.sizeQuery and !exactSizeMatch" type="button" class="cc-ti-attr-chip is-add" t-on-click="() => this.createSizeValue(state.item.sizeQuery)">
+                                                        <i class="fa fa-plus"/>Add "<t t-esc="state.item.sizeQuery"/>"
+                                                    </button>
                                                 </div>
-                                            </t>
-                                        </div>
-                                    </t>
+                                                <div t-if="state.item.size_ids.length" class="cc-ti-selected-tags" style="margin-bottom:12px;">
+                                                    <t t-foreach="state.item.size_ids" t-as="s" t-key="s.id">
+                                                        <span class="cc-ti-selected-tag">
+                                                            <t t-esc="s.name"/>
+                                                            <button type="button" class="cc-ti-tag-remove" t-on-click="() => this.removeSize(s.id)"><i class="fa fa-times"/></button>
+                                                        </span>
+                                                    </t>
+                                                </div>
 
-                                    <t t-if="state.step === 'review'">
-                                        <div class="d-flex align-items-start gap-3 mb-3">
-                                            <span class="cc-ti-section-icon d-inline-flex align-items-center justify-content-center rounded-circle bg-primary text-white">
-                                                <i class="fa fa-check-square-o"/>
-                                            </span>
-                                            <div>
-                                                <h3 class="h4 mb-1">Review Before Sending</h3>
-                                                <p class="text-muted mb-0">Office will map these lines to real products and create the receipt or purchase order.</p>
+                                                <label class="cc-ti-label">Notes</label>
+                                                <textarea class="cc-ti-textarea" rows="2" placeholder="Brand, condition, or other detail" t-model="state.item.notes" style="margin-bottom:12px;"/>
+                                                <button class="cc-ti-btn-primary is-full" type="button" t-on-click="addItem" t-att-disabled="!canAddItem">
+                                                    <i class="fa fa-plus-circle"/>Add Item
+                                                </button>
                                             </div>
                                         </div>
-                                        <div t-if="state.selectedVendor" class="border rounded p-3 mb-3">
-                                            <div class="fw-semibold" t-esc="state.selectedVendor.name"/>
-                                            <div class="small text-muted" t-esc="vendorContact(state.selectedVendor)"/>
+
+                                        <!-- Added items list -->
+                                        <t t-if="state.lines.length">
+                                            <div style="font-size:13px;font-weight:700;color:var(--cc-ti-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;">
+                                                Added Items (<t t-esc="state.lines.length"/>)
+                                            </div>
+                                            <div class="cc-ti-line-list">
+                                                <t t-foreach="state.lines" t-as="line" t-key="line_index">
+                                                    <div class="cc-ti-line-item">
+                                                        <button t-if="line.photos.length" class="cc-ti-photo-btn" style="width:60px;height:50px;border-radius:6px;overflow:hidden;flex:0 0 60px;" type="button" t-on-click="() => this.openPhotoPreview(line.photos[0], line.description)">
+                                                            <img style="width:100%;height:100%;object-fit:cover;" t-att-src="line.photos[0].preview"/>
+                                                        </button>
+                                                        <div t-else="" class="cc-ti-line-thumb"><i class="fa fa-image"/></div>
+                                                        <div class="cc-ti-line-info">
+                                                            <strong t-esc="line.description"/>
+                                                            <small>
+                                                                <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/>
+                                                                <t t-if="line.sub_qty and line.unit !== 'pcs'"> · each = <t t-esc="line.sub_qty"/> <t t-esc="line.sub_unit || 'pcs'"/></t>
+                                                                <t t-if="(line.color_ids || []).length"> · <t t-foreach="line.color_ids" t-as="c" t-key="c.id"><span t-if="c.html_color" class="cc-ti-swatch" t-att-style="'background:' + c.html_color"/><t t-esc="c.name"/><t t-if="!c_last">, </t></t></t>
+                                                                <t t-if="(line.size_ids || []).length"> / <t t-foreach="line.size_ids" t-as="s" t-key="s.id"><t t-esc="s.name"/><t t-if="!s_last">, </t></t></t>
+                                                                · <t t-esc="line.photos.length"/> photos
+                                                            </small>
+                                                        </div>
+                                                        <div class="cc-ti-line-actions">
+                                                            <button class="cc-ti-btn-ghost" type="button" t-on-click="() => this.editItem(line_index)"><i class="fa fa-pencil"/></button>
+                                                            <button class="cc-ti-btn-danger" style="min-height:36px;padding:0 10px;" type="button" t-on-click="() => this.removeItem(line_index)"><i class="fa fa-trash"/></button>
+                                                        </div>
+                                                    </div>
+                                                </t>
+                                            </div>
+                                        </t>
+                                    </div>
+                                </t>
+
+                                <!-- ── Step 3: Review ── -->
+                                <t t-if="state.step === 'review'">
+                                    <div class="cc-ti-panel-title">
+                                        <span><i class="fa fa-check-square-o"/></span>
+                                        <div>
+                                            <h2>Review</h2>
+                                            <p>Office will map these to real products and create receipts.</p>
                                         </div>
-                                        <div class="list-group mb-3">
+                                    </div>
+                                    <div class="cc-ti-panel-scroll">
+                                        <!-- Totals bar -->
+                                        <div class="cc-ti-totals-bar">
+                                            <div class="cc-ti-totals-cell">
+                                                <strong t-esc="state.lines.length"/>
+                                                <small>Total Items</small>
+                                            </div>
+                                            <div class="cc-ti-totals-cell">
+                                                <strong t-esc="totalQuantity"/>
+                                                <small>Total Quantity</small>
+                                            </div>
+                                        </div>
+                                        <!-- Vendor strip -->
+                                        <div t-if="state.selectedVendor" class="cc-ti-detail-meta" style="margin-bottom:12px;">
+                                            <strong t-esc="state.selectedVendor.name"/>
+                                            <span style="margin-left:10px;color:var(--cc-ti-muted);font-size:12px;" t-esc="vendorContact(state.selectedVendor)"/>
+                                        </div>
+                                        <!-- Review lines -->
+                                        <div class="cc-ti-line-list" style="margin-bottom:14px;">
                                             <t t-foreach="state.lines" t-as="line" t-key="line_index">
-                                                <div class="list-group-item">
-                                                    <div class="row g-3 align-items-center">
-                                                        <div class="col-12 col-sm-5 d-flex gap-3 align-items-center">
-                                                            <button t-if="line.photos.length" class="cc-ti-photo-button p-0 border-0 bg-transparent" type="button" t-on-click="() => this.openPhotoPreview(line.photos[0], line.description)">
-                                                                <img class="cc-ti-line-thumb rounded object-fit-cover" t-att-src="line.photos[0].preview"/>
-                                                            </button>
-                                                            <div class="min-w-0">
-                                                                <div class="fw-semibold text-wrap" t-esc="line.description"/>
-                                                                <span class="badge text-bg-warning">Pending office mapping</span>
-                                                            </div>
+                                                <div class="cc-ti-line-item" style="align-items:flex-start;flex-wrap:wrap;gap:10px;">
+                                                    <button t-if="line.photos.length" class="cc-ti-photo-btn" style="width:60px;height:50px;border-radius:6px;overflow:hidden;flex:0 0 60px;" type="button" t-on-click="() => this.openPhotoPreview(line.photos[0], line.description)">
+                                                        <img style="width:100%;height:100%;object-fit:cover;" t-att-src="line.photos[0].preview"/>
+                                                    </button>
+                                                    <div class="cc-ti-line-info" style="flex:2;min-width:140px;">
+                                                        <strong t-esc="line.description"/>
+                                                        <small>
+                                                            <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/>
+                                                            <t t-if="line.sub_qty and line.unit !== 'pcs'">
+                                                                <br/>each = <t t-esc="line.sub_qty"/> <t t-esc="line.sub_unit || 'pcs'"/>
+                                                            </t>
+                                                        </small>
+                                                        <div t-if="(line.color_ids || []).length or (line.size_ids || []).length" style="font-size:11px;color:var(--cc-ti-muted);margin-top:2px;">
+                                                            <t t-if="(line.color_ids || []).length">
+                                                                <t t-foreach="line.color_ids" t-as="c" t-key="c.id">
+                                                                    <span t-if="c.html_color" class="cc-ti-swatch" t-att-style="'background:' + c.html_color"/>
+                                                                    <t t-esc="c.name"/><t t-if="!c_last">, </t>
+                                                                </t>
+                                                            </t>
+                                                            <t t-if="(line.size_ids || []).length"> / <t t-foreach="line.size_ids" t-as="s" t-key="s.id"><t t-esc="s.name"/><t t-if="!s_last">, </t></t></t>
                                                         </div>
-                                                        <div class="col-6 col-sm-2">
-                                                            <div class="small text-muted">Quantity</div>
-                                                            <div class="fw-semibold"><t t-esc="line.quantity"/> <t t-esc="line.unit_text"/></div>
-                                                        </div>
-                                                        <div class="col-6 col-sm-2">
-                                                            <div class="small text-muted">Photos</div>
-                                                            <div class="fw-semibold" t-esc="line.photos.length"/>
-                                                        </div>
-                                                        <div class="col-12 col-sm-3 text-sm-end">
-                                                            <button class="btn btn-outline-secondary btn-sm me-1" type="button" t-on-click="() => this.editItem(line_index)">
-                                                                <i class="fa fa-pencil me-1"/>Edit
-                                                            </button>
-                                                            <button class="btn btn-outline-danger btn-sm" type="button" t-on-click="() => this.removeItem(line_index)">
-                                                                <i class="fa fa-trash"/>
-                                                            </button>
-                                                        </div>
+                                                        <span class="cc-ti-status-badge is-submitted" style="margin-top:4px;display:inline-block;">Pending mapping</span>
+                                                    </div>
+                                                    <div style="font-size:12px;color:var(--cc-ti-muted);flex:0 0 auto;">
+                                                        <div><t t-esc="line.photos.length"/> photos</div>
+                                                    </div>
+                                                    <div class="cc-ti-line-actions" style="flex:0 0 auto;">
+                                                        <button class="cc-ti-btn-ghost" type="button" t-on-click="() => this.editItem(line_index)"><i class="fa fa-pencil"/></button>
+                                                        <button class="cc-ti-btn-danger" style="min-height:36px;padding:0 10px;" type="button" t-on-click="() => this.removeItem(line_index)"><i class="fa fa-trash"/></button>
                                                     </div>
                                                 </div>
                                             </t>
                                         </div>
-                                        <label class="form-label">Entry Notes</label>
-                                        <textarea class="form-control" rows="3" placeholder="Any extra detail for office team" t-model="state.note"/>
-                                    </t>
+                                        <label class="cc-ti-label">Entry Notes</label>
+                                        <textarea class="cc-ti-textarea" rows="3" placeholder="Any extra detail for the office team" t-model="state.note" style="margin-bottom:8px;"/>
+                                    </div>
+                                </t>
 
-                                    <t t-if="state.step === 'complete'">
-                                        <div class="text-center py-4 py-lg-5">
-                                            <div class="cc-ti-complete rounded-circle bg-success text-white d-inline-flex align-items-center justify-content-center mb-3">
-                                                <i class="fa fa-check"/>
+                                <!-- ── Step 4: Complete ── -->
+                                <t t-if="state.step === 'complete'">
+                                    <div class="cc-ti-confirm">
+                                        <span><i class="fa fa-check"/></span>
+                                        <h2>Entry Submitted!</h2>
+                                        <p>Office will map products and create the real receipt or purchase order.</p>
+                                        <div class="cc-ti-confirm-card">
+                                            <div class="cc-ti-confirm-row">
+                                                <span>Reference</span>
+                                                <strong t-esc="state.submittedEntry.name"/>
                                             </div>
-                                            <h3 class="h4">Entry Submitted</h3>
-                                            <p class="text-muted mb-3">Office team will map products and create the real receipt or purchase order.</p>
-                                            <div class="border rounded p-3 mx-auto text-start cc-ti-complete-card">
-                                                <div class="d-flex justify-content-between gap-3 border-bottom py-2">
-                                                    <span class="text-muted flex-shrink-0">Reference</span>
-                                                    <span class="fw-semibold min-w-0 text-break text-end" t-esc="state.submittedEntry.name"/>
-                                                </div>
-                                                <div class="d-flex justify-content-between gap-3 border-bottom py-2">
-                                                    <span class="text-muted flex-shrink-0">Vendor</span>
-                                                    <span class="fw-semibold min-w-0 text-break text-end" t-esc="state.submittedEntry.vendor.name"/>
-                                                </div>
-                                                <div class="d-flex justify-content-between gap-3 border-bottom py-2">
-                                                    <span class="text-muted flex-shrink-0">Total lines</span>
-                                                    <span class="fw-semibold min-w-0 text-break text-end" t-esc="state.submittedEntry.line_count"/>
-                                                </div>
-                                                <div class="d-flex justify-content-between gap-3 py-2">
-                                                    <span class="text-muted flex-shrink-0">Photos</span>
-                                                    <span class="fw-semibold min-w-0 text-break text-end" t-esc="state.submittedEntry.source_photo_count"/>
-                                                </div>
+                                            <div class="cc-ti-confirm-row">
+                                                <span>Vendor</span>
+                                                <strong t-esc="state.submittedEntry.vendor.name"/>
                                             </div>
-                                            <button class="btn btn-primary mt-4" type="button" t-on-click="startNewEntry">
-                                                <i class="fa fa-plus me-2"/>Start New Entry
+                                            <div class="cc-ti-confirm-row">
+                                                <span>Total items</span>
+                                                <strong t-esc="state.submittedEntry.line_count"/>
+                                            </div>
+                                            <div class="cc-ti-confirm-row">
+                                                <span>Total quantity</span>
+                                                <strong t-esc="state.submittedEntry.total_quantity"/>
+                                            </div>
+                                            <div class="cc-ti-confirm-row">
+                                                <span>Photos</span>
+                                                <strong t-esc="state.submittedEntry.source_photo_count"/>
+                                            </div>
+                                        </div>
+                                        <button class="cc-ti-btn-primary" type="button" t-on-click="startNewEntry">
+                                            <i class="fa fa-plus me-2"/>Start New Entry
+                                        </button>
+                                    </div>
+                                </t>
+
+                            </div><!-- end cc-ti-panel -->
+                        </section>
+
+                        <!-- ── Summary Sidebar ── -->
+                        <aside class="cc-ti-summary">
+                            <div class="cc-ti-summary-title">
+                                <span><i class="fa fa-clipboard"/></span>
+                                <div>
+                                    <h2>Current Entry</h2>
+                                    <span t-attf-class="cc-ti-status-badge #{entryStatus.className}" t-esc="entryStatus.label"/>
+                                </div>
+                            </div>
+                            <div class="cc-ti-summary-body">
+                                <div t-if="state.selectedVendor" class="cc-ti-summary-vendor">
+                                    <strong t-esc="state.selectedVendor.name"/>
+                                    <small t-esc="vendorContact(state.selectedVendor)"/>
+                                </div>
+                                <div t-else="" class="cc-ti-summary-vendor" style="color:var(--cc-ti-muted);font-size:13px;">No vendor selected</div>
+
+                                <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--cc-ti-muted);">
+                                    Items Added (<t t-esc="state.lines.length"/>)
+                                </div>
+                                <div class="cc-ti-summary-lines">
+                                    <div t-if="!state.lines.length" style="font-size:13px;color:var(--cc-ti-muted);padding:8px 0;">No items yet.</div>
+                                    <t t-foreach="state.lines" t-as="line" t-key="line_index">
+                                        <div class="cc-ti-summary-line">
+                                            <button t-if="line.photos.length" style="flex:0 0 50px;padding:0;border:none;background:none;cursor:zoom-in;" type="button" t-on-click="() => this.openPhotoPreview(line.photos[0], line.description)">
+                                                <img class="cc-ti-summary-thumb" t-att-src="line.photos[0].preview"/>
                                             </button>
+                                            <div t-else="" class="cc-ti-summary-thumb" style="display:flex;align-items:center;justify-content:center;color:var(--cc-ti-muted);"><i class="fa fa-image"/></div>
+                                            <div class="cc-ti-summary-line-info">
+                                                <strong t-esc="line.description"/>
+                                                <small>
+                                                    <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/>
+                                                    <t t-if="(line.color_ids||[]).length"> · <t t-foreach="line.color_ids" t-as="c" t-key="c.id"><t t-esc="c.name"/><t t-if="!c_last">,</t></t></t>
+                                                </small>
+                                            </div>
                                         </div>
                                     </t>
                                 </div>
-                            </section>
-                        </main>
 
-                        <aside class="col-lg-4 col-xl-3 d-none d-lg-block">
-                            <t t-call="cc_textile_tablet_inventory_transfer.SummaryPanel"/>
+                                <div class="cc-ti-summary-stats">
+                                    <div class="cc-ti-summary-stat">
+                                        <span>Total items</span>
+                                        <strong t-esc="state.lines.length"/>
+                                    </div>
+                                    <div class="cc-ti-summary-stat">
+                                        <span>Total quantity</span>
+                                        <strong t-esc="totalQuantity"/>
+                                    </div>
+                                    <div class="cc-ti-summary-stat">
+                                        <span>Photos</span>
+                                        <strong t-esc="photoCount"/>
+                                    </div>
+                                </div>
+
+                                <t t-if="state.step === 'items'">
+                                    <button class="cc-ti-btn-outline is-full" type="button" t-on-click="() => this.setStep('review')" t-att-disabled="!state.lines.length || hasIncompleteLines">
+                                        Next: Review Entry
+                                    </button>
+                                </t>
+                                <t t-if="state.step === 'review'">
+                                    <button class="cc-ti-btn-primary is-full" type="button" t-on-click="submitEntry" t-att-disabled="!canSubmit">
+                                        <i class="fa fa-paper-plane me-2"/>
+                                        <t t-if="state.saving">Submitting...</t>
+                                        <t t-else="">Submit Entry</t>
+                                    </button>
+                                </t>
+                            </div>
                         </aside>
-                    </div>
-                </div>
+                    </main>
 
-                <div class="cc-ti-mobile-actions d-lg-none bg-body border-top shadow-lg p-2">
-                    <div class="d-flex gap-2">
-                        <button class="btn btn-outline-secondary flex-fill" type="button" t-on-click="() => state.showSummary = true">
-                            <i class="fa fa-list me-2"/>Summary
+                    <!-- Mobile action bar -->
+                    <div class="cc-ti-mobile-bar">
+                        <button class="cc-ti-btn-ghost" style="flex:0 0 auto;" type="button" t-on-click="() => state.showSummary = true">
+                            <i class="fa fa-list"/><span>Summary</span>
                         </button>
-                        <button
-                            t-if="state.step === 'vendor'"
-                            class="btn btn-primary flex-fill"
-                            type="button"
-                            t-on-click="() => this.setStep('items')"
-                            t-att-disabled="!state.selectedVendor"
-                        >Next</button>
-                        <button
-                            t-if="state.step === 'items'"
-                            class="btn btn-primary flex-fill"
-                            type="button"
-                            t-on-click="() => this.setStep('review')"
-                            t-att-disabled="!state.lines.length || hasIncompleteLines"
-                        >Review</button>
-                        <button
-                            t-if="state.step === 'review'"
-                            class="btn btn-primary flex-fill"
-                            type="button"
-                            t-on-click="submitEntry"
-                            t-att-disabled="!canSubmit"
-                        >
+                        <button t-if="state.step === 'vendor'" class="cc-ti-btn-primary is-full" type="button" t-on-click="() => this.setStep('items')" t-att-disabled="!state.selectedVendor">
+                            Next →
+                        </button>
+                        <button t-if="state.step === 'items'" class="cc-ti-btn-primary is-full" type="button" t-on-click="() => this.setStep('review')" t-att-disabled="!state.lines.length || hasIncompleteLines">
+                            Review →
+                        </button>
+                        <button t-if="state.step === 'review'" class="cc-ti-btn-primary is-full" type="button" t-on-click="submitEntry" t-att-disabled="!canSubmit">
                             <t t-if="state.saving">Submitting...</t>
                             <t t-else="">Submit</t>
                         </button>
                     </div>
-                </div>
 
-                <div t-if="state.showSummary" class="offcanvas-backdrop fade show d-lg-none" t-on-click="() => state.showSummary = false"/>
-                <div t-if="state.showSummary" class="offcanvas offcanvas-bottom show d-lg-none cc-ti-summary-sheet bg-body text-body" tabindex="-1">
-                    <div class="offcanvas-header border-bottom">
-                        <h5 class="offcanvas-title">Current Entry</h5>
-                        <button type="button" class="btn-close" t-on-click="() => state.showSummary = false"/>
-                    </div>
-                    <div class="offcanvas-body overflow-auto">
-                        <t t-call="cc_textile_tablet_inventory_transfer.SummaryPanel"/>
-                    </div>
-                </div>
+                </t><!-- end appSection === 'new' -->
 
-                <div t-if="state.previewPhoto" class="modal-backdrop fade show" t-on-click="closePhotoPreview"/>
-                <div t-if="state.previewPhoto" class="modal d-block cc-ti-photo-preview" tabindex="-1" role="dialog">
-                    <div class="modal-dialog modal-dialog-centered modal-xl">
-                        <div class="modal-content">
-                            <div class="modal-header">
-                                <h5 class="modal-title text-truncate" t-esc="state.previewPhoto.name"/>
-                                <button type="button" class="btn-close" t-on-click="closePhotoPreview"/>
+                <!-- ═══════════════════════════════════════════════════════════
+                     MY ENTRIES SECTION
+                ═══════════════════════════════════════════════════════════ -->
+                <t t-if="state.appSection === 'entries'">
+                    <div class="cc-ti-entries-section">
+
+                        <!-- Entry Detail -->
+                        <!-- Entry Detail: same shell layout as main view -->
+                        <t t-if="state.viewingEntry and !state.addingToEntry">
+                            <!-- Nav row: back + title -->
+                            <div class="cc-ti-detail-panel-header" style="background:#fff;border:1px solid var(--cc-ti-border);border-radius:8px 8px 0 0;flex:0 0 auto;">
+                                <div class="cc-ti-detail-panel-header-top">
+                                    <button class="cc-ti-btn-ghost" type="button" t-on-click="closeViewingEntry">
+                                        <i class="fa fa-arrow-left me-1"/>Entries
+                                    </button>
+                                    <t t-if="state.viewingEntry.can_add_lines">
+                                        <button class="cc-ti-btn-primary" style="min-height:34px;padding:0 14px;font-size:13px;" type="button" t-on-click="() => this.startAddingToEntry(state.viewingEntry)">
+                                            <i class="fa fa-pencil me-1"/>Edit Entry
+                                        </button>
+                                    </t>
+                                </div>
+                                <div class="cc-ti-detail-panel-header-info">
+                                    <span class="cc-ti-detail-name" t-esc="state.viewingEntry.name"/>
+                                    <span t-attf-class="cc-ti-status-badge is-#{state.viewingEntry.state}" t-esc="state.viewingEntry.state_label"/>
+                                    <span t-if="state.viewingEntry.is_updated" class="cc-ti-status-badge" style="background:#e0f0ff;color:#0055cc;">Updated</span>
+                                </div>
                             </div>
-                            <div class="modal-body text-center">
-                                <img class="img-fluid rounded" t-att-src="state.previewPhoto.src" t-att-alt="state.previewPhoto.name"/>
+                            <!-- Shell: same two-column layout as new entry -->
+                            <main class="cc-ti-shell" style="flex:1 1 auto;min-height:0;border:1px solid var(--cc-ti-border);border-top:none;border-radius:0 0 8px 8px;overflow:hidden;">
+                                <!-- Workspace: items list -->
+                                <section class="cc-ti-workspace">
+                                    <div class="cc-ti-panel">
+                                        <div class="cc-ti-panel-title">
+                                            <span><i class="fa fa-list"/></span>
+                                            <div>
+                                                <h2>Items</h2>
+                                                <p t-esc="state.viewingEntry.vendor.name"/>
+                                            </div>
+                                        </div>
+                                        <div class="cc-ti-panel-scroll">
+                                            <div class="cc-ti-line-list">
+                                                <t t-foreach="state.viewingEntry.lines || []" t-as="line" t-key="line.id">
+                                                    <div class="cc-ti-line-item">
+                                                        <button t-if="line.photo_urls and line.photo_urls.length" style="width:60px;height:50px;border-radius:6px;overflow:hidden;flex:0 0 60px;border:none;padding:0;background:none;cursor:zoom-in;" type="button" t-on-click="() => this.openPhotoPreview({preview: line.photo_urls[0], url: line.photo_urls[0]}, line.description)">
+                                                            <img style="width:100%;height:100%;object-fit:cover;" t-att-src="line.photo_urls[0]"/>
+                                                        </button>
+                                                        <div t-else="" class="cc-ti-line-thumb"><i class="fa fa-image"/></div>
+                                                        <div class="cc-ti-line-info">
+                                                            <strong t-esc="line.description"/>
+                                                            <small>
+                                                                <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/>
+                                                                <t t-if="line.sub_qty and line.unit !== 'pcs'"> · each = <t t-esc="line.sub_qty"/> <t t-esc="line.sub_unit || 'pcs'"/></t>
+                                                                <t t-if="(line.color_ids || []).length"> · <t t-foreach="line.color_ids" t-as="c" t-key="c.id"><span t-if="c.html_color" class="cc-ti-swatch" t-att-style="'background:' + c.html_color"/><t t-esc="c.name"/><t t-if="!c_last">, </t></t></t>
+                                                                <t t-if="(line.size_ids || []).length"> / <t t-foreach="line.size_ids" t-as="s" t-key="s.id"><t t-esc="s.name"/><t t-if="!s_last">, </t></t></t>
+                                                            </small>
+                                                            <div t-if="line.notes" style="font-size:11px;color:var(--cc-ti-muted);font-style:italic;margin-top:2px;" t-esc="line.notes"/>
+                                                        </div>
+                                                        <span class="cc-ti-status-badge is-draft" style="flex:0 0 auto;"><t t-esc="line.photo_count"/> photos</span>
+                                                    </div>
+                                                </t>
+                                                <div t-if="!(state.viewingEntry.lines || []).length" class="cc-ti-empty">
+                                                    <i class="fa fa-inbox"/>
+                                                    <span>No items.</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </section>
+                                <!-- Summary sidebar -->
+                                <aside class="cc-ti-summary">
+                                    <div class="cc-ti-summary-title">
+                                        <span><i class="fa fa-clipboard"/></span>
+                                        <div>
+                                            <h2>Entry Summary</h2>
+                                            <span t-attf-class="cc-ti-status-badge is-#{state.viewingEntry.state}" t-esc="state.viewingEntry.state_label"/>
+                                        </div>
+                                    </div>
+                                    <div class="cc-ti-summary-body">
+                                        <!-- Vendor card -->
+                                        <div class="cc-ti-summary-vendor">
+                                            <strong t-esc="state.viewingEntry.vendor.name"/>
+                                            <small t-esc="vendorContact(state.viewingEntry.vendor)"/>
+                                        </div>
+                                        <!-- Stats -->
+                                        <div class="cc-ti-summary-stats">
+                                            <div class="cc-ti-summary-stat">
+                                                <span>Total items</span>
+                                                <strong t-esc="state.viewingEntry.line_count"/>
+                                            </div>
+                                            <div class="cc-ti-summary-stat">
+                                                <span>Total quantity</span>
+                                                <strong t-esc="state.viewingEntry.total_quantity"/>
+                                            </div>
+                                            <div class="cc-ti-summary-stat">
+                                                <span>Photos</span>
+                                                <strong t-esc="state.viewingEntry.source_photo_count"/>
+                                            </div>
+                                        </div>
+                                        <!-- Revision history in sidebar -->
+                                        <t t-if="(state.viewingEntry.revisions || []).length">
+                                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--cc-ti-muted);margin:10px 0 6px;">
+                                                <i class="fa fa-history me-1" style="color:var(--cc-ti-purple);"/>Revisions
+                                            </div>
+                                            <div class="cc-ti-revision-timeline">
+                                                <t t-foreach="state.viewingEntry.revisions" t-as="rev" t-key="rev.id">
+                                                    <div class="cc-ti-revision-item">
+                                                        <div class="cc-ti-revision-dot"/>
+                                                        <div class="cc-ti-revision-body">
+                                                            <!-- Badge + user + date -->
+                                                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                                                                <span t-attf-class="cc-ti-rev-badge #{rev.action_type === 'lines_added' ? 'is-add' : rev.action_type === 'lines_removed' ? 'is-remove' : 'is-mod'}" t-esc="rev.action_label"/>
+                                                                <span style="font-size:10px;color:var(--cc-ti-muted);"><t t-esc="rev.user_name"/> · <t t-esc="rev.date"/></span>
+                                                            </div>
+                                                            <!-- Items Added: show each description -->
+                                                            <t t-if="rev.action_type === 'lines_added'">
+                                                                <t t-foreach="rev.items || []" t-as="item" t-key="item_index">
+                                                                    <div class="cc-ti-rev-item-row is-add">
+                                                                        <i class="fa fa-plus-circle"/>
+                                                                        <span><strong t-esc="item.description"/></span>
+                                                                        <span class="cc-ti-rev-qty"><t t-esc="item.quantity"/> <t t-esc="item.unit"/></span>
+                                                                    </div>
+                                                                </t>
+                                                            </t>
+                                                            <!-- Items Removed: show each description -->
+                                                            <t t-elif="rev.action_type === 'lines_removed'">
+                                                                <t t-foreach="rev.items || []" t-as="item" t-key="item_index">
+                                                                    <div class="cc-ti-rev-item-row is-remove">
+                                                                        <i class="fa fa-minus-circle"/>
+                                                                        <span style="text-decoration:line-through;"><strong t-esc="item.description"/></span>
+                                                                        <span class="cc-ti-rev-qty"><t t-esc="item.quantity"/> <t t-esc="item.unit"/></span>
+                                                                    </div>
+                                                                </t>
+                                                            </t>
+                                                            <!-- Item Modified: show which item + what changed -->
+                                                            <t t-elif="rev.action_type === 'line_modified'">
+                                                                <div t-if="rev.items and rev.items[0]" class="cc-ti-rev-item-row is-mod">
+                                                                    <i class="fa fa-pencil"/>
+                                                                    <strong t-esc="rev.items[0].description"/>
+                                                                </div>
+                                                                <t t-if="rev.changes.length">
+                                                                    <t t-foreach="rev.changes" t-as="chg" t-key="chg.field">
+                                                                        <div class="cc-ti-rev-change" style="margin-top:3px;">
+                                                                            <span style="font-weight:600;color:var(--cc-ti-muted);font-size:10px;" t-esc="chg.label"/>:
+                                                                            <span class="cc-ti-rev-old" t-esc="chg.old"/>→<span class="cc-ti-rev-new" t-esc="chg.new"/>
+                                                                        </div>
+                                                                    </t>
+                                                                </t>
+                                                            </t>
+                                                        </div>
+                                                    </div>
+                                                </t>
+                                            </div>
+                                        </t>
+                                        <!-- Edit button -->
+                                        <t t-if="state.viewingEntry.can_add_lines">
+                                            <button class="cc-ti-btn-primary is-full" style="margin-top:10px;" type="button" t-on-click="() => this.startAddingToEntry(state.viewingEntry)">
+                                                <i class="fa fa-pencil me-2"/>Edit Entry
+                                            </button>
+                                        </t>
+                                    </div>
+                                </aside>
+                            </main>
+                        </t>
+
+                        <!-- Edit Entry: update existing lines + add new lines -->
+                        <t t-elif="state.addingToEntry">
+                            <div style="background:#fff;border:1px solid var(--cc-ti-border);border-radius:8px;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;">
+                                <!-- Header -->
+                                <div class="cc-ti-detail-panel-header">
+                                    <div class="cc-ti-detail-panel-header-top">
+                                        <button class="cc-ti-btn-ghost" type="button" t-on-click="() => { state.addingToEntry = null; state.editingLine = null; state.editSummaryExpanded = false; state.lines = []; state.item = this._emptyItem(); }">
+                                            <i class="fa fa-arrow-left me-1"/>Back
+                                        </button>
+                                        <button t-if="state.lines.length" class="cc-ti-btn-primary" style="min-height:34px;padding:0 14px;font-size:13px;" type="button" t-on-click="submitAdditionalLines" t-att-disabled="state.saving">
+                                            <i class="fa fa-check me-1"/>
+                                            <t t-if="state.saving">Saving...</t>
+                                            <t t-else="">Save New (<t t-esc="state.lines.length"/>)</t>
+                                        </button>
+                                    </div>
+                                    <div class="cc-ti-detail-panel-header-info">
+                                        <span class="cc-ti-detail-name" t-esc="state.addingToEntry.name"/>
+                                        <span t-attf-class="cc-ti-status-badge is-#{state.addingToEntry.state}" t-esc="state.addingToEntry.state_label"/>
+                                        <span style="font-size:12px;color:var(--cc-ti-muted);">
+                                            <t t-if="state.editingLine">Editing item</t>
+                                            <t t-else="">Adding new items</t>
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Scrollable form area -->
+                                <div class="cc-ti-edit-entry-form">
+                                    <!-- Mode indicator -->
+                                    <div t-if="state.editingLine" class="cc-ti-edit-mode-banner">
+                                        <i class="fa fa-pencil me-2"/>
+                                        <strong>Editing:</strong> <span t-esc="state.editingLine.description"/>
+                                        <button class="cc-ti-tag-remove" type="button" style="margin-left:auto;" t-on-click="cancelEditLine">
+                                            <i class="fa fa-times me-1"/>Cancel
+                                        </button>
+                                    </div>
+                                    <div t-else="" class="cc-ti-add-mode-banner">
+                                        <i class="fa fa-plus-circle me-2" style="color:var(--cc-ti-purple);"/>
+                                        <strong>Add a new item</strong>
+                                    </div>
+                                    <!-- Photo zone -->
+                                    <div class="cc-ti-photo-zone" style="margin-bottom:14px;">
+                                        <div class="cc-ti-photo-grid">
+                                            <t t-foreach="state.item.photos" t-as="photo" t-key="photo_index">
+                                                <div style="position:relative;">
+                                                    <button class="cc-ti-photo-btn" type="button" t-on-click="() => this.openPhotoPreview(photo, state.item.description)">
+                                                        <img t-att-src="photo.preview"/>
+                                                    </button>
+                                                    <button class="cc-ti-photo-remove" type="button" t-on-click="() => this.removePhoto(photo_index)"><i class="fa fa-times"/></button>
+                                                </div>
+                                            </t>
+                                        </div>
+                                        <div class="cc-ti-photo-upload">
+                                            <label class="cc-ti-upload-btn"><i class="fa fa-camera"/><span><t t-if="state.editingLine">Add Photo</t><t t-else="">Photo</t></span><input class="d-none" type="file" accept="image/*" capture="environment" t-on-change="addPhotosFromInput"/></label>
+                                            <label class="cc-ti-upload-btn"><i class="fa fa-upload"/><span>Upload</span><input class="d-none" type="file" accept="image/*" multiple="multiple" t-on-change="addPhotosFromInput"/></label>
+                                        </div>
+                                        <div t-if="state.editingLine" style="font-size:11px;color:var(--cc-ti-muted);margin-top:4px;">
+                                            <i class="fa fa-info-circle me-1"/>Existing photos are kept. Upload here to add more.
+                                        </div>
+                                        <div t-elif="!state.item.photos.length" class="cc-ti-photo-hint">Min. 1 photo required</div>
+                                    </div>
+                                    <!-- Fields -->
+                                    <label class="cc-ti-label">Description *</label>
+                                    <input class="cc-ti-input" style="margin-bottom:12px;" placeholder="What did you receive?" t-model="state.item.description"/>
+                                    <label class="cc-ti-label">Unit *</label>
+                                    <div class="cc-ti-unit-group" style="margin-bottom:12px;">
+                                        <t t-foreach="[['pcs','Pcs'],['set','Set'],['bundle','Bundle']]" t-as="opt" t-key="opt[0]">
+                                            <button type="button" t-attf-class="cc-ti-unit-btn #{state.item.unit === opt[0] ? 'is-active' : ''}" t-on-click="() => state.item.unit = opt[0]"><t t-esc="opt[1]"/></button>
+                                        </t>
+                                    </div>
+                                    <label class="cc-ti-label">Quantity *</label>
+                                    <div class="cc-ti-qty-row" style="margin-bottom:12px;">
+                                        <button class="cc-ti-qty-btn" type="button" t-on-click="decrementQuantity">−</button>
+                                        <input class="cc-ti-qty-input" type="number" min="1" t-model.number="state.item.quantity"/>
+                                        <button class="cc-ti-qty-btn" type="button" t-on-click="incrementQuantity">+</button>
+                                    </div>
+                                    <div t-if="showSubQty" class="cc-ti-subqty-block" style="margin-bottom:12px;">
+                                        <strong><i class="fa fa-info-circle me-1"/>Inner breakdown</strong>
+                                        <div class="cc-ti-subqty-row">
+                                            <div><label class="cc-ti-label" style="font-size:11px;">Inner Qty</label><input type="number" min="0" step="0.01" t-model.number="state.item.sub_qty"/></div>
+                                            <div><label class="cc-ti-label" style="font-size:11px;">Inner Unit</label><input placeholder="pcs, meters..." t-model="state.item.sub_unit"/></div>
+                                        </div>
+                                    </div>
+                                    <!-- Color -->
+                                    <label class="cc-ti-label">Color <span style="font-weight:400;color:var(--cc-ti-muted);">(optional)</span></label>
+                                    <input class="cc-ti-input" style="min-height:38px;margin-bottom:6px;" placeholder="Search colors..." t-model="state.item.colorQuery"/>
+                                    <div class="cc-ti-attr-chips" style="margin-bottom:8px;">
+                                        <t t-foreach="filteredColors" t-as="c" t-key="c.id">
+                                            <button type="button" t-attf-class="cc-ti-attr-chip #{isColorSelected(c.id) ? 'is-active' : ''}" t-on-click="() => this.toggleColor(c)">
+                                                <span t-if="c.html_color" class="cc-ti-swatch" t-att-style="'background:' + c.html_color"/>
+                                                <t t-esc="c.name"/>
+                                                <i t-if="isColorSelected(c.id)" class="fa fa-check"/>
+                                            </button>
+                                        </t>
+                                        <button t-if="state.item.colorQuery and !exactColorMatch" type="button" class="cc-ti-attr-chip is-add" t-on-click="() => this.createColorValue(state.item.colorQuery)">
+                                            <i class="fa fa-plus"/>Add "<t t-esc="state.item.colorQuery"/>"
+                                        </button>
+                                    </div>
+                                    <div t-if="state.item.color_ids.length" class="cc-ti-selected-tags" style="margin-bottom:12px;">
+                                        <t t-foreach="state.item.color_ids" t-as="c" t-key="c.id">
+                                            <span class="cc-ti-selected-tag">
+                                                <span t-if="c.html_color" class="cc-ti-swatch" t-att-style="'background:' + c.html_color"/>
+                                                <t t-esc="c.name"/>
+                                                <button type="button" class="cc-ti-tag-remove" t-on-click="() => this.removeColor(c.id)"><i class="fa fa-times"/></button>
+                                            </span>
+                                        </t>
+                                    </div>
+                                    <!-- Size -->
+                                    <label class="cc-ti-label">Size <span style="font-weight:400;color:var(--cc-ti-muted);">(optional)</span></label>
+                                    <input class="cc-ti-input" style="min-height:38px;margin-bottom:6px;" placeholder="Search sizes..." t-model="state.item.sizeQuery"/>
+                                    <div class="cc-ti-attr-chips" style="margin-bottom:8px;">
+                                        <t t-foreach="filteredSizes" t-as="s" t-key="s.id">
+                                            <button type="button" t-attf-class="cc-ti-attr-chip #{isSizeSelected(s.id) ? 'is-active' : ''}" t-on-click="() => this.toggleSize(s)">
+                                                <t t-esc="s.name"/>
+                                                <i t-if="isSizeSelected(s.id)" class="fa fa-check"/>
+                                            </button>
+                                        </t>
+                                        <button t-if="state.item.sizeQuery and !exactSizeMatch" type="button" class="cc-ti-attr-chip is-add" t-on-click="() => this.createSizeValue(state.item.sizeQuery)">
+                                            <i class="fa fa-plus"/>Add "<t t-esc="state.item.sizeQuery"/>"
+                                        </button>
+                                    </div>
+                                    <div t-if="state.item.size_ids.length" class="cc-ti-selected-tags" style="margin-bottom:12px;">
+                                        <t t-foreach="state.item.size_ids" t-as="s" t-key="s.id">
+                                            <span class="cc-ti-selected-tag">
+                                                <t t-esc="s.name"/>
+                                                <button type="button" class="cc-ti-tag-remove" t-on-click="() => this.removeSize(s.id)"><i class="fa fa-times"/></button>
+                                            </span>
+                                        </t>
+                                    </div>
+                                    <!-- Notes -->
+                                    <label class="cc-ti-label">Notes</label>
+                                    <textarea class="cc-ti-textarea" rows="2" placeholder="Brand, condition, other detail" t-model="state.item.notes" style="margin-bottom:14px;"/>
+                                    <!-- Action button -->
+                                    <t t-if="state.editingLine">
+                                        <div style="display:flex;gap:8px;">
+                                            <button class="cc-ti-btn-primary is-full" type="button" t-on-click="saveEditedLine" t-att-disabled="!canAddItem">
+                                                <i class="fa fa-save me-1"/>
+                                                <t t-if="state.saving">Saving...</t>
+                                                <t t-else="">Update Item</t>
+                                            </button>
+                                            <button class="cc-ti-btn-outline" style="flex:0 0 auto;" type="button" t-on-click="cancelEditLine">Cancel</button>
+                                        </div>
+                                    </t>
+                                    <t t-else="">
+                                        <button class="cc-ti-btn-primary is-full" type="button" t-on-click="addItem" t-att-disabled="!canAddItem">
+                                            <i class="fa fa-plus-circle me-1"/>Add to List
+                                        </button>
+                                    </t>
+                                    <!-- Staged new items -->
+                                    <t t-if="state.lines.length">
+                                        <div style="font-size:12px;font-weight:700;color:var(--cc-ti-muted);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 6px;">
+                                            Staged to Add (<t t-esc="state.lines.length"/>)
+                                        </div>
+                                        <div class="cc-ti-line-list">
+                                            <t t-foreach="state.lines" t-as="line" t-key="line_index">
+                                                <div class="cc-ti-line-item">
+                                                    <button t-if="line.photos.length" style="width:50px;height:42px;border-radius:6px;overflow:hidden;flex:0 0 50px;border:none;padding:0;background:none;cursor:zoom-in;" type="button" t-on-click="() => this.openPhotoPreview(line.photos[0], line.description)">
+                                                        <img style="width:100%;height:100%;object-fit:cover;" t-att-src="line.photos[0].preview"/>
+                                                    </button>
+                                                    <div class="cc-ti-line-info">
+                                                        <strong t-esc="line.description"/>
+                                                        <small><t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/></small>
+                                                    </div>
+                                                    <button class="cc-ti-btn-danger" style="min-height:32px;padding:0 10px;" type="button" t-on-click="() => this.removeItem(line_index)"><i class="fa fa-trash"/></button>
+                                                </div>
+                                            </t>
+                                        </div>
+                                        <button class="cc-ti-btn-primary is-full" style="margin-top:10px;" type="button" t-on-click="submitAdditionalLines" t-att-disabled="state.saving">
+                                            <i class="fa fa-check me-1"/>
+                                            <t t-if="state.saving">Saving...</t>
+                                            <t t-else="">Save New Items (<t t-esc="state.lines.length"/>)</t>
+                                        </button>
+                                    </t>
+                                </div>
+
+                                <!-- Collapsible bottom bar: Current Items only (no revisions while editing) -->
+                                <div t-attf-class="cc-ti-edit-summary-bar #{state.editSummaryExpanded ? 'is-expanded' : ''}">
+                                    <button class="cc-ti-edit-summary-toggle" type="button" t-on-click="() => state.editSummaryExpanded = !state.editSummaryExpanded">
+                                        <div style="display:flex;align-items:center;gap:10px;">
+                                            <i class="fa fa-list" style="color:var(--cc-ti-purple);"/>
+                                            <span>Current Items</span>
+                                            <span class="cc-ti-status-badge is-submitted" style="font-size:11px;padding:2px 8px;">
+                                                <t t-esc="(state.addingToEntry.lines || []).length"/>
+                                            </span>
+                                        </div>
+                                        <div style="display:flex;align-items:center;gap:6px;color:var(--cc-ti-muted);font-size:13px;">
+                                            <span t-if="!state.editSummaryExpanded">View</span>
+                                            <span t-else="">Close</span>
+                                            <i t-attf-class="fa #{state.editSummaryExpanded ? 'fa-chevron-down' : 'fa-chevron-up'}"/>
+                                        </div>
+                                    </button>
+                                    <div t-if="state.editSummaryExpanded" class="cc-ti-edit-summary-content">
+                                        <div class="cc-ti-line-list" style="gap:6px;">
+                                            <t t-foreach="state.addingToEntry.lines || []" t-as="line" t-key="line.id">
+                                                <div t-attf-class="cc-ti-line-item #{state.editingLine and state.editingLine.id === line.id ? 'is-editing' : ''}">
+                                                    <button t-if="line.photo_urls and line.photo_urls.length" style="width:48px;height:40px;border-radius:6px;overflow:hidden;flex:0 0 48px;border:none;padding:0;background:none;cursor:zoom-in;" type="button" t-on-click="() => this.openPhotoPreview({preview: line.photo_urls[0], url: line.photo_urls[0]}, line.description)">
+                                                        <img style="width:100%;height:100%;object-fit:cover;" t-att-src="line.photo_urls[0]"/>
+                                                    </button>
+                                                    <div t-else="" class="cc-ti-line-thumb" style="width:48px;height:40px;flex:0 0 48px;font-size:14px;"><i class="fa fa-image"/></div>
+                                                    <div class="cc-ti-line-info" style="flex:1;min-width:0;">
+                                                        <strong t-esc="line.description"/>
+                                                        <small>
+                                                            <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/>
+                                                            <t t-if="(line.color_ids||[]).length"> · <t t-foreach="line.color_ids" t-as="c" t-key="c.id"><t t-esc="c.name"/><t t-if="!c_last">, </t></t></t>
+                                                        </small>
+                                                    </div>
+                                                    <div style="display:flex;gap:4px;flex:0 0 auto;" t-if="state.addingToEntry.can_add_lines">
+                                                        <button class="cc-ti-btn-ghost" style="min-height:32px;padding:0 10px;" type="button" t-on-click="() => { this.startEditExistingLine(line); state.editSummaryExpanded = false; }" t-att-disabled="state.saving">
+                                                            <i class="fa fa-pencil"/>
+                                                        </button>
+                                                        <button class="cc-ti-btn-danger" style="min-height:32px;padding:0 10px;" type="button" t-on-click="() => this.removeExistingLine(line.id)" t-att-disabled="state.saving or (state.addingToEntry.lines || []).length &lt;= 1">
+                                                            <i class="fa fa-trash"/>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </t>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
+                        </t>
+
+                        <!-- Entries List -->
+                        <t t-else="">
+                            <div style="background:#fff;border:1px solid var(--cc-ti-border);border-radius:8px;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;">
+                                <div class="cc-ti-detail-panel-header">
+                                    <span>All Entries</span>
+                                </div>
+                                <div style="flex:0 0 auto;padding:14px 20px 0;">
+                                    <div class="cc-ti-search">
+                                        <i class="fa fa-search"/>
+                                        <input placeholder="Search by reference or vendor..." t-model="state.entriesList.query" t-on-input="() => this.scheduleEntrySearch()"/>
+                                    </div>
+                                </div>
+                                <div style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 20px 20px;display:flex;flex-direction:column;gap:8px;">
+                                    <div t-if="state.entriesList.loading" class="cc-ti-empty">
+                                        <i class="fa fa-spinner fa-spin"/>
+                                        <span>Loading entries...</span>
+                                    </div>
+                                    <t t-elif="state.entriesList.entries.length">
+                                        <t t-foreach="state.entriesList.entries" t-as="entry" t-key="entry.id">
+                                            <button type="button" class="cc-ti-entry-card" t-on-click="() => this.openViewingEntry(entry.id)">
+                                                <div class="cc-ti-entry-card-top">
+                                                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                                        <strong t-esc="entry.name"/>
+                                                        <span t-if="entry.is_updated" class="cc-ti-status-badge" style="background:#e0f0ff;color:#0055cc;">Updated</span>
+                                                    </div>
+                                                    <span t-attf-class="cc-ti-status-badge is-#{entry.state}" t-esc="entry.state_label"/>
+                                                </div>
+                                                <div class="cc-ti-entry-card-mid">
+                                                    <span t-esc="entry.vendor_name"/>
+                                                    <span style="margin:0 4px;color:var(--cc-ti-muted);">·</span>
+                                                    <span><t t-esc="entry.line_count"/> items</span>
+                                                    <span style="margin:0 4px;color:var(--cc-ti-muted);">·</span>
+                                                    <span>Qty <t t-esc="entry.total_quantity"/></span>
+                                                    <t t-if="entry.revision_count">
+                                                        <span style="margin:0 4px;color:var(--cc-ti-muted);">·</span>
+                                                        <span><t t-esc="entry.revision_count"/> revision<t t-if="entry.revision_count !== 1">s</t></span>
+                                                    </t>
+                                                </div>
+                                                <small t-esc="entry.date"/>
+                                            </button>
+                                        </t>
+                                        <div t-if="state.entriesList.hasMore or state.entriesList.page > 1" class="cc-ti-pagination">
+                                            <button class="cc-ti-page-btn" t-att-disabled="state.entriesList.page &lt;= 1" t-on-click="() => this.loadEntries(state.entriesList.page - 1)">
+                                                <i class="fa fa-chevron-left"/>
+                                            </button>
+                                            <span style="font-size:13px;font-weight:600;">Page <t t-esc="state.entriesList.page"/></span>
+                                            <button class="cc-ti-page-btn" t-att-disabled="!state.entriesList.hasMore" t-on-click="() => this.loadEntries(state.entriesList.page + 1)">
+                                                <i class="fa fa-chevron-right"/>
+                                            </button>
+                                        </div>
+                                    </t>
+                                    <div t-else="" class="cc-ti-empty">
+                                        <i class="fa fa-inbox"/>
+                                        <span>No entries found.</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </t>
+
+                    </div>
+                </t><!-- end appSection === 'entries' -->
+
+                <!-- ── Mobile offcanvas summary ── -->
+                <div t-if="state.showSummary" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1050;" t-on-click="() => state.showSummary = false"/>
+                <div t-if="state.showSummary" class="cc-ti-summary-sheet offcanvas offcanvas-bottom show" style="background:#fff;" tabindex="-1">
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--cc-ti-border);">
+                        <strong>Current Entry</strong>
+                        <button class="btn-close" type="button" t-on-click="() => state.showSummary = false"/>
+                    </div>
+                    <div style="overflow-y:auto;padding:16px 18px;">
+                        <div style="margin-bottom:12px;">
+                            <span t-attf-class="cc-ti-status-badge #{entryStatus.className}" t-esc="entryStatus.label"/>
+                        </div>
+                        <div t-if="state.selectedVendor" class="cc-ti-summary-vendor" style="margin-bottom:12px;">
+                            <strong t-esc="state.selectedVendor.name"/>
+                            <small t-esc="vendorContact(state.selectedVendor)"/>
+                        </div>
+                        <div class="cc-ti-summary-stats" style="margin-bottom:14px;">
+                            <div class="cc-ti-summary-stat"><span>Items</span><strong t-esc="state.lines.length"/></div>
+                            <div class="cc-ti-summary-stat"><span>Total qty</span><strong t-esc="totalQuantity"/></div>
+                            <div class="cc-ti-summary-stat"><span>Photos</span><strong t-esc="photoCount"/></div>
                         </div>
                     </div>
                 </div>
+
+                <!-- ── Photo preview modal ── -->
+                <div t-if="state.previewPhoto" class="cc-ti-photo-preview">
+                    <div class="cc-ti-photo-preview-backdrop" t-on-click="closePhotoPreview"/>
+                    <div class="cc-ti-photo-preview-dialog">
+                        <div class="cc-ti-photo-preview-header">
+                            <span t-esc="state.previewPhoto.name"/>
+                            <button class="btn-close" type="button" t-on-click="closePhotoPreview"/>
+                        </div>
+                        <div class="cc-ti-photo-preview-body">
+                            <img t-att-src="state.previewPhoto.src" t-att-alt="state.previewPhoto.name"/>
+                        </div>
+                    </div>
+                </div>
+
             </t>
-        </div>
-    </t>
-
-    <t t-name="cc_textile_tablet_inventory_transfer.SummaryPanel">
-        <div class="card shadow-sm border-0 cc-ti-summary">
-            <div class="card-body p-3">
-                <h4 class="h5 mb-3"><i class="fa fa-clipboard text-primary me-2"/>Current Entry</h4>
-                <span t-attf-class="badge mb-3 #{entryStatus.className}" t-esc="entryStatus.label"/>
-                <div t-if="state.selectedVendor" class="border rounded p-3 mb-3">
-                    <div class="fw-semibold text-wrap" t-esc="state.selectedVendor.name"/>
-                    <div class="small text-muted text-wrap" t-esc="vendorContact(state.selectedVendor)"/>
-                </div>
-                <div t-else="" class="text-muted border rounded p-3 mb-3">No vendor selected</div>
-
-                <h5 class="small text-uppercase text-muted">Items Added (<t t-esc="state.lines.length"/>)</h5>
-                <div class="cc-ti-summary-list overflow-auto mb-3">
-                    <t t-if="!state.lines.length">
-                        <div class="text-muted small py-3">No items added yet.</div>
-                    </t>
-                    <t t-foreach="state.lines" t-as="line" t-key="line_index">
-                        <div class="d-flex gap-2 py-2 border-bottom">
-                            <button t-if="line.photos.length" class="cc-ti-photo-button p-0 border-0 bg-transparent" type="button" t-on-click="() => this.openPhotoPreview(line.photos[0], line.description)">
-                                <img class="cc-ti-summary-thumb rounded object-fit-cover" t-att-src="line.photos[0].preview"/>
-                            </button>
-                            <div t-else="" class="cc-ti-summary-thumb rounded bg-body-secondary d-flex align-items-center justify-content-center"><i class="fa fa-image text-muted"/></div>
-                            <div class="min-w-0">
-                                <div class="small fw-semibold text-wrap" t-esc="line.description"/>
-                                <div class="small text-muted"><t t-esc="line.quantity"/> <t t-esc="line.unit_text"/> · <t t-esc="line.photos.length"/> photos</div>
-                            </div>
-                        </div>
-                    </t>
-                </div>
-                <div class="border rounded mb-3">
-                    <div class="d-flex justify-content-between p-2 border-bottom">
-                        <span class="text-muted">Total lines</span>
-                        <span class="fw-semibold" t-esc="state.lines.length"/>
-                    </div>
-                    <div class="d-flex justify-content-between p-2 border-bottom">
-                        <span class="text-muted">Total quantity</span>
-                        <span class="fw-semibold" t-esc="totalQuantity"/>
-                    </div>
-                    <div class="d-flex justify-content-between p-2">
-                        <span class="text-muted">Photos attached</span>
-                        <span class="fw-semibold" t-esc="photoCount"/>
-                    </div>
-                </div>
-                <button
-                    t-if="state.step === 'items'"
-                    class="btn btn-primary w-100"
-                    type="button"
-                    t-on-click="() => this.setStep('review')"
-                    t-att-disabled="!state.lines.length || hasIncompleteLines"
-                >Next: Review Entry</button>
-                <button
-                    t-if="state.step === 'review'"
-                    class="btn btn-primary w-100"
-                    type="button"
-                    t-on-click="submitEntry"
-                    t-att-disabled="!canSubmit"
-                >
-                    <i class="fa fa-paper-plane me-2"/>
-                    <t t-if="state.saving">Submitting...</t>
-                    <t t-else="">Submit Draft Entry</t>
-                </button>
-            </div>
         </div>
     </t>
 </templates>

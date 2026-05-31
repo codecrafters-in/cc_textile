@@ -20,6 +20,8 @@
                 <field name="verification_photo_count" optional="hide"/>
                 <field name="purchase_order_id" optional="show"/>
                 <field name="receipt_count" optional="show"/>
+                <field name="is_updated" widget="boolean_favorite" optional="show" string="Updated"/>
+                <field name="revision_count" optional="hide" string="Revisions"/>
                 <field name="state" widget="badge"/>
             </list>
         </field>
@@ -81,6 +83,7 @@
                     <widget name="web_ribbon" title="Submitted" bg_color="text-bg-warning" invisible="state != 'submitted'"/>
                     <widget name="web_ribbon" title="Office Processed" bg_color="text-bg-success" invisible="state != 'done'"/>
                     <widget name="web_ribbon" title="Cancelled" bg_color="text-bg-danger" invisible="state != 'cancelled'"/>
+                    <widget name="web_ribbon" title="Updated" bg_color="text-bg-info" invisible="not is_updated"/>
                     <div class="oe_button_box" name="button_box">
                         <button
                             name="action_view_purchase_order"
@@ -125,6 +128,7 @@
                             <field name="source_is_tablet"/>
                         </group>
                         <group>
+                            <field name="sale_order_id"/>
                             <field name="stock_reference_id"/>
                             <field name="purchase_order_id"/>
                             <field name="direct_receipt_id"/>
@@ -146,7 +150,9 @@
                                     />
                                     <field name="description"/>
                                     <field name="quantity"/>
-                                    <field name="unit_text"/>
+                                    <field name="unit" widget="badge"/>
+                                    <field name="color_ids" widget="many2many_tags" optional="show"/>
+                                    <field name="size_ids" widget="many2many_tags" optional="show"/>
                                     <field name="source_photo_count" string="Tablet Photos"/>
                                     <field
                                         name="verification_preview_attachment_id"
@@ -174,7 +180,11 @@
                                             />
                                             <field name="description"/>
                                             <field name="quantity"/>
-                                            <field name="unit_text"/>
+                                            <field name="unit" widget="radio" options="{'horizontal': True}"/>
+                                            <field name="sub_qty" invisible="unit == 'pcs'"/>
+                                            <field name="sub_unit" invisible="unit == 'pcs'"/>
+                                            <field name="color_ids" widget="many2many_tags"/>
+                                            <field name="size_ids" widget="many2many_tags"/>
                                             <field name="notes"/>
                                             <field name="source_attachment_ids" widget="many2many_binary"/>
                                         </group>
@@ -216,6 +226,19 @@
                         </page>
                         <page string="Notes" name="notes">
                             <field name="note" nolabel="1"/>
+                        </page>
+                        <page string="Revisions" name="revisions" invisible="not is_updated">
+                            <field name="revision_ids" readonly="1">
+                                <list string="Revisions">
+                                    <field name="date"/>
+                                    <field name="user_id"/>
+                                    <field name="action_type" widget="badge"/>
+                                    <field name="count_before" string="Items Before"/>
+                                    <field name="count_after" string="Items After"/>
+                                    <field name="qty_before" string="Qty Before"/>
+                                    <field name="qty_after" string="Qty After"/>
+                                </list>
+                            </field>
                         </page>
                     </notebook>
                 </sheet>

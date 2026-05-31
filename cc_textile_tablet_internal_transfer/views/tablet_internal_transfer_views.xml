@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="action_cc_textile_tablet_internal_transfer" model="ir.actions.client">
+        <field name="name">Tablet Internal Transfer</field>
+        <field name="tag">cc_textile_tablet_internal_transfer.action</field>
+    </record>
+
+    <menuitem
+        id="menu_cc_textile_tablet_internal_transfer"
+        name="Internal Transfers"
+        parent="stock.menu_stock_root"
+        action="action_cc_textile_tablet_internal_transfer"
+        groups="stock.group_stock_user"
+        sequence="5"
+    />
+
+</odoo>

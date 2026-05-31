@@ -8,6 +8,7 @@
     "website": "https://www.codecrafters.in",
     "depends": [
         "purchase_stock",
+        "sale",
         "web",
         "mail",
     ],

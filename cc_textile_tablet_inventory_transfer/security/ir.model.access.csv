@@ -5,3 +5,6 @@ access_manual_inward_manager,cc.textile.manual.inward manager,model_cc_textile_m
 access_manual_inward_line_stock_user,cc.textile.manual.inward.line stock user,model_cc_textile_manual_inward_line,stock.group_stock_user,1,1,1,0
 access_manual_inward_line_office,cc.textile.manual.inward.line office,model_cc_textile_manual_inward_line,cc_textile_tablet_inventory_transfer.group_manual_inward_office,1,1,1,0
 access_manual_inward_line_manager,cc.textile.manual.inward.line manager,model_cc_textile_manual_inward_line,stock.group_stock_manager,1,1,1,1
+access_manual_inward_revision_stock_user,cc.textile.manual.inward.revision stock user,model_cc_textile_manual_inward_revision,stock.group_stock_user,1,0,1,0
+access_manual_inward_revision_office,cc.textile.manual.inward.revision office,model_cc_textile_manual_inward_revision,cc_textile_tablet_inventory_transfer.group_manual_inward_office,1,0,1,0
+access_manual_inward_revision_manager,cc.textile.manual.inward.revision manager,model_cc_textile_manual_inward_revision,stock.group_stock_manager,1,1,1,1

@@ -1,0 +1,1095 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="cc_textile_tablet_internal_transfer.Action">
+    <div class="o_cc_tit">
+
+        <!-- ── Loading ─────────────────────────────────────────────────────── -->
+        <t t-if="state.loading">
+            <div class="o_cc_tit_loading">
+                <i class="fa fa-spinner fa-spin me-2"/>
+                <span>Loading internal transfer…</span>
+            </div>
+        </t>
+
+        <t t-else="">
+
+            <!-- ── Top nav ──────────────────────────────────────────────────── -->
+            <div class="o_cc_tit_top_nav">
+                <button class="o_cc_tit_nav_tab"
+                        t-att-class="{'is-active': state.appSection === 'new_transfer'}"
+                        t-on-click="() => this.setAppSection('new_transfer')">
+                    <i class="fa fa-plus-circle"/>
+                    <span>New Transfer</span>
+                </button>
+                <button class="o_cc_tit_nav_tab"
+                        t-att-class="{'is-active': state.appSection === 'transfers'}"
+                        t-on-click="() => this.setAppSection('transfers')">
+                    <i class="fa fa-list-alt"/>
+                    <span>Transfers</span>
+                </button>
+            </div>
+
+            <!-- ═══════════════════════════════════════════════════════════════ -->
+            <!-- SECTION: NEW TRANSFER                                          -->
+            <!-- ═══════════════════════════════════════════════════════════════ -->
+            <t t-if="state.appSection === 'new_transfer'">
+
+                <!-- Stepper -->
+                <t t-if="state.step !== 'complete'">
+                    <nav class="o_cc_tit_steps">
+                        <t t-foreach="newTransferSteps" t-as="st" t-key="st.key">
+                            <button t-att-class="{
+                                        'is-active': state.step === st.key,
+                                        'is-done':   isStepDone(st.key)
+                                    }"
+                                    t-att-disabled="!canActivateStep(st.key)"
+                                    t-on-click="() => this.setStep(st.key)">
+                                <span>
+                                    <t t-if="isStepDone(st.key)"><i class="fa fa-check"/></t>
+                                    <t t-else=""><t t-esc="st_index + 1"/></t>
+                                </span>
+                                <div>
+                                    <strong t-esc="st.label"/>
+                                    <small t-esc="st.sublabel"/>
+                                </div>
+                            </button>
+                        </t>
+                    </nav>
+                </t>
+
+                <!-- Shell: workspace + summary sidebar -->
+                <main class="o_cc_tit_shell">
+                    <section class="o_cc_tit_workspace">
+
+                        <!-- ── Step: from_to ──────────────────────────────── -->
+                        <t t-if="state.step === 'from_to'">
+                            <div class="o_cc_tit_panel">
+                                <div class="o_cc_tit_panel_title">
+                                    <span><i class="fa fa-exchange"/></span>
+                                    <div>
+                                        <h2>Select Locations</h2>
+                                        <p>Choose source and destination location.</p>
+                                    </div>
+                                </div>
+
+                                <div class="o_cc_tit_wh_step">
+                                    <div>
+                                        <label class="o_cc_tit_label">FROM — Source Location</label>
+                                        <select class="form-select form-select-lg"
+                                                t-model="state.srcLocationId"
+                                                t-on-change="onSrcLocationChange">
+                                            <option value="">Select source location…</option>
+                                            <t t-foreach="state.locations" t-as="loc" t-key="loc.id">
+                                                <option t-att-value="loc.id" t-esc="loc.complete_name"/>
+                                            </t>
+                                        </select>
+                                    </div>
+
+                                    <div class="o_cc_tit_wh_arrow">
+                                        <i class="fa fa-arrow-down"/>
+                                    </div>
+
+                                    <div>
+                                        <label class="o_cc_tit_label">TO — Destination Location</label>
+                                        <select class="form-select form-select-lg"
+                                                t-model="state.destLocationId"
+                                                t-on-change="onDestLocationChange">
+                                            <option value="">Select destination location…</option>
+                                            <t t-foreach="state.locations" t-as="loc" t-key="loc.id">
+                                                <option t-att-value="loc.id" t-esc="loc.complete_name"/>
+                                            </t>
+                                        </select>
+                                    </div>
+
+                                    <div t-if="isSameLocation"
+                                         class="alert alert-warning py-2">
+                                        <i class="fa fa-exclamation-triangle me-1"/>
+                                        Source and destination must be different.
+                                    </div>
+
+                                    <button class="o_cc_tit_primary w-100"
+                                            t-att-disabled="!canProceedToProducts"
+                                            t-on-click="() => this.setStep('products')">
+                                        <i class="fa fa-arrow-right me-1"/>Next: Add Products
+                                    </button>
+                                </div>
+                            </div>
+                        </t>
+
+                        <!-- ── Step: products ─────────────────────────────── -->
+                        <t t-elif="state.step === 'products'">
+                            <div class="o_cc_tit_panel o_cc_tit_step2_panel">
+                                <div class="o_cc_tit_panel_title">
+                                    <span><i class="fa fa-cubes"/></span>
+                                    <div>
+                                        <h2>Add Products</h2>
+                                        <p>Scan a barcode or browse by category.</p>
+                                    </div>
+                                </div>
+
+                                <!-- From→To banner -->
+                                <div class="o_cc_tit_wh_banner">
+                                    <i class="fa fa-exchange"/>
+                                    <strong t-esc="srcLocation.name"/>
+                                    <i class="fa fa-arrow-right"/>
+                                    <strong t-esc="destLocation.name"/>
+                                </div>
+
+                                <div class="o_cc_tit_step2_body">
+
+                                    <!-- ── MAIN: scan result / browse grid ── -->
+                                    <div class="o_cc_tit_step2_main">
+
+                                        <!-- SCAN MODE: show selected product focus -->
+                                        <t t-if="state.mode === 'scan'">
+                                            <t t-if="state.selectedProduct">
+                                                <div class="o_cc_tit_product_focus">
+                                                    <h3 t-esc="state.selectedProduct.name"/>
+                                                    <small>
+                                                        <t t-if="state.selectedProduct.default_code">
+                                                            SKU: <t t-esc="state.selectedProduct.default_code"/> ·
+                                                        </t>
+                                                        Unit: <t t-esc="state.selectedProduct.uom_name"/>
+                                                    </small>
+                                                </div>
+                                                <div class="o_cc_tit_stock_badge"
+                                                     t-att-class="{'is-zero': !state.selectedProduct.is_available}">
+                                                    <i class="fa fa-info-circle"/>
+                                                    <span>Available at source:</span>
+                                                    <strong>
+                                                        <t t-esc="formatQty(state.selectedProduct.available_qty)"/>
+                                                        <t t-esc="state.selectedProduct.uom_name"/>
+                                                    </strong>
+                                                </div>
+                                                <label class="o_cc_tit_label">Quantity to Transfer</label>
+                                                <div class="o_cc_tit_qty_box">
+                                                    <button t-on-click="decrementQuantity">−</button>
+                                                    <input type="number" min="0.001" step="1"
+                                                           t-model.number="state.scanQuantity"/>
+                                                    <button t-on-click="incrementQuantity">+</button>
+                                                </div>
+                                                <button class="o_cc_tit_primary w-100 mt-2"
+                                                        t-att-disabled="!canAddProduct"
+                                                        t-on-click="addProductToList">
+                                                    <i class="fa fa-plus-circle me-1"/>Add to Transfer
+                                                </button>
+                                            </t>
+                                            <t t-else="">
+                                                <div class="o_cc_tit_empty_focus">
+                                                    <i class="fa fa-barcode"/>
+                                                    <strong>No product scanned</strong>
+                                                    <span>Use the panel on the right to scan or enter a barcode.</span>
+                                                </div>
+                                            </t>
+                                        </t>
+
+                                        <!-- BROWSE MODE: category chips + product grid -->
+                                        <t t-if="state.mode === 'browse'">
+                                            <!-- Category chip row -->
+                                            <div class="o_cc_tit_cat_row">
+                                                <button class="o_cc_tit_cat_chip"
+                                                        t-att-class="{'is-active': !state.activeCategoryId}"
+                                                        t-on-click="() => this.setCategory(false)">
+                                                    All
+                                                </button>
+                                                <t t-foreach="categoryGroups" t-as="group" t-key="group.id">
+                                                    <button class="o_cc_tit_cat_chip"
+                                                            t-att-class="{'is-active': state.activeCategoryId === group.id or group.isExpanded}"
+                                                            t-on-click="() => this.setCategory(group.id)">
+                                                        <t t-esc="group.short_name"/>
+                                                        <i t-if="group.hasChildren"
+                                                           class="fa fa-chevron-down ms-1 o_cc_tit_cat_chip_arrow"
+                                                           t-att-class="{'is-open': group.isExpanded}"/>
+                                                    </button>
+                                                </t>
+                                            </div>
+                                            <!-- Sub-category chip row -->
+                                            <t t-foreach="categoryGroups" t-as="group" t-key="'sub-' + group.id">
+                                                <div t-if="group.isExpanded and group.hasChildren"
+                                                     class="o_cc_tit_cat_row is-sub">
+                                                    <t t-foreach="group.children" t-as="child" t-key="child.id">
+                                                        <button class="o_cc_tit_cat_chip is-sub"
+                                                                t-att-class="{'is-active': state.activeCategoryId === child.id}"
+                                                                t-on-click="() => this.setCategory(child.id)">
+                                                            <t t-esc="child.short_name"/>
+                                                        </button>
+                                                    </t>
+                                                </div>
+                                            </t>
+                                            <!-- Product grid -->
+                                            <div class="o_cc_tit_product_scroll">
+                                                <div class="o_cc_tit_product_grid">
+                                                    <article t-foreach="state.products" t-as="product" t-key="product.id"
+                                                             class="o_cc_tit_product_card">
+                                                        <div class="o_cc_tit_product_body">
+                                                            <strong t-esc="product.name"/>
+                                                            <small t-if="product.default_code">SKU: <t t-esc="product.default_code"/></small>
+                                                            <span class="o_cc_tit_free">
+                                                                <t t-if="product.is_set">Set product</t>
+                                                                <t t-elif="product.has_variants"><t t-esc="product.variant_count"/> variants</t>
+                                                            </span>
+                                                        </div>
+                                                        <button t-on-click="() => this.addProduct(product)">Select</button>
+                                                    </article>
+                                                </div>
+                                                <div t-if="state.productSearchDone and !state.products.length"
+                                                     class="o_cc_tit_empty">
+                                                    <i class="fa fa-inbox"/>
+                                                    <span>No products found.</span>
+                                                </div>
+                                            </div>
+                                        </t>
+
+                                        <!-- Lines added — desktop only (mobile uses the drawer) -->
+                                        <t t-if="state.lines.length">
+                                            <label class="o_cc_tit_label mt-3 d-none d-lg-block">
+                                                Items Added (<t t-esc="state.lines.length"/>)
+                                            </label>
+                                            <div class="o_cc_tit_lines_list d-none d-lg-flex">
+                                                <t t-foreach="state.lines" t-as="line" t-key="line_index">
+                                                    <div class="o_cc_tit_line_row">
+                                                        <div class="o_cc_tit_line_name">
+                                                            <strong t-esc="line.name"/>
+                                                            <small t-esc="line.uom_name"/>
+                                                        </div>
+                                                        <span class="o_cc_tit_line_qty">
+                                                            <t t-esc="line.quantity"/>
+                                                        </span>
+                                                        <button t-on-click="() => this.removeProduct(line_index)">
+                                                            <i class="fa fa-times"/>
+                                                        </button>
+                                                    </div>
+                                                </t>
+                                            </div>
+                                        </t>
+
+                                    </div><!-- end step2_main -->
+
+                                    <!-- ── FILTER PANEL (right on desktop, top on mobile) ── -->
+                                    <div class="o_cc_tit_step2_filters">
+
+                                        <!-- Mode toggle -->
+                                        <div class="o_cc_tit_mode_toggle">
+                                            <button t-att-class="{'is-active': state.mode === 'scan'}"
+                                                    t-on-click="() => this.setMode('scan')">
+                                                <i class="fa fa-barcode"/>
+                                                <span>Scan</span>
+                                            </button>
+                                            <button t-att-class="{'is-active': state.mode === 'browse'}"
+                                                    t-on-click="() => this.setMode('browse')">
+                                                <i class="fa fa-th-large"/>
+                                                <span>Browse</span>
+                                            </button>
+                                        </div>
+
+                                        <!-- Scan mode: barcode box -->
+                                        <t t-if="state.mode === 'scan'">
+                                            <div class="o_cc_tit_scan_box">
+                                                <div class="o_cc_tit_scan_frame">
+                                                    <i class="fa fa-barcode"/>
+                                                    <strong>Scan Barcode</strong>
+                                                    <small>Point camera or type barcode below.</small>
+                                                </div>
+                                                <button t-if="isBarcodeSupported"
+                                                        class="o_cc_tit_outline_action w-100"
+                                                        t-on-click="openMobileScanner">
+                                                    <i class="fa fa-camera me-1"/>Open Camera
+                                                </button>
+                                                <div class="o_cc_tit_barcode_entry">
+                                                    <input type="text"
+                                                           placeholder="Enter barcode…"
+                                                           t-model="state.scanBarcodeValue"
+                                                           t-on-keydown="onBarcodeKeydown"/>
+                                                    <button class="o_cc_tit_outline_action px-3"
+                                                            t-att-disabled="!state.scanBarcodeValue"
+                                                            t-on-click="scanManualBarcode">
+                                                        <i class="fa fa-search"/>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </t>
+
+                                        <!-- Browse mode: search + category tree -->
+                                        <t t-if="state.mode === 'browse'">
+                                            <div class="o_cc_tit_search" style="min-height:42px">
+                                                <i class="fa fa-search" style="color:var(--cc-tit-muted)"/>
+                                                <input type="search"
+                                                       placeholder="Search…"
+                                                       t-model="state.productQuery"
+                                                       t-on-input="scheduleProductSearch"/>
+                                            </div>
+
+                                            <div class="o_cc_tit_filter_label">Categories</div>
+
+                                            <button class="o_cc_tit_cat_all"
+                                                    t-att-class="{'is-active': !state.activeCategoryId}"
+                                                    t-on-click="() => this.setCategory(false)">
+                                                <i class="fa fa-th-list"/>
+                                                All Categories
+                                            </button>
+
+                                            <t t-foreach="categoryGroups" t-as="group" t-key="group.id">
+                                                <div class="o_cc_tit_cat_group">
+                                                    <button t-att-class="{
+                                                                'is-active':   state.activeCategoryId === group.id,
+                                                                'is-expanded': group.isExpanded and group.hasChildren
+                                                            }"
+                                                            t-on-click="() => this.setCategory(group.id)">
+                                                        <span t-esc="group.short_name"/>
+                                                        <i t-if="group.hasChildren"
+                                                           class="o_cc_tit_cat_chevron fa fa-chevron-right"/>
+                                                    </button>
+                                                    <t t-if="group.isExpanded and group.hasChildren">
+                                                        <div class="o_cc_tit_cat_children">
+                                                            <t t-foreach="group.children" t-as="child" t-key="child.id">
+                                                                <button t-att-class="{'is-active': state.activeCategoryId === child.id}"
+                                                                        t-on-click="() => this.setCategory(child.id)">
+                                                                    <t t-esc="child.short_name"/>
+                                                                </button>
+                                                            </t>
+                                                        </div>
+                                                    </t>
+                                                </div>
+                                            </t>
+                                        </t>
+
+                                    </div><!-- end step2_filters -->
+
+                                </div><!-- end step2_body -->
+
+                                <!-- Selected product qty card (browse mode - shown above filter panel on mobile) -->
+                                <t t-if="state.mode === 'browse' and state.selectedProduct">
+                                    <div class="o_cc_tit_product_focus mt-3">
+                                        <h3 t-esc="state.selectedProduct.name"/>
+                                        <small>Unit: <t t-esc="state.selectedProduct.uom_name"/></small>
+                                        <div class="o_cc_tit_stock_badge mt-2"
+                                             t-att-class="{'is-zero': !state.selectedProduct.is_available}">
+                                            <i class="fa fa-info-circle"/>
+                                            <span>Available at source:</span>
+                                            <strong>
+                                                <t t-esc="formatQty(state.selectedProduct.available_qty)"/>
+                                                <t t-esc="state.selectedProduct.uom_name"/>
+                                            </strong>
+                                        </div>
+                                        <div class="o_cc_tit_qty_box mt-2">
+                                            <button t-on-click="decrementQuantity">−</button>
+                                            <input type="number" min="0.001" step="1"
+                                                   t-model.number="state.scanQuantity"/>
+                                            <button t-on-click="incrementQuantity">+</button>
+                                        </div>
+                                        <button class="o_cc_tit_primary w-100"
+                                                t-att-disabled="!canAddProduct"
+                                                t-on-click="addProductToList">
+                                            <i class="fa fa-plus-circle me-1"/>Add to Transfer
+                                        </button>
+                                    </div>
+                                </t>
+
+                            </div>
+                        </t>
+
+                        <!-- ── Step: review ───────────────────────────────── -->
+                        <t t-elif="state.step === 'review'">
+                            <div class="o_cc_tit_panel">
+                                <div class="o_cc_tit_panel_title">
+                                    <span><i class="fa fa-check-square-o"/></span>
+                                    <div>
+                                        <h2>Review Transfer</h2>
+                                        <p>Check all details before submitting.</p>
+                                    </div>
+                                </div>
+
+                                <div class="o_cc_tit_review_wh">
+                                    <div class="o_cc_tit_wh_block">
+                                        <small>FROM</small>
+                                        <strong t-esc="srcLocation.name"/>
+                                    </div>
+                                    <i class="fa fa-arrow-right" style="color:var(--cc-tit-purple);font-size:18px"/>
+                                    <div class="o_cc_tit_wh_block">
+                                        <small>TO</small>
+                                        <strong t-esc="destLocation.name"/>
+                                    </div>
+                                </div>
+
+                                <div class="o_cc_tit_review_table_wrap">
+                                    <table class="o_cc_tit_review_table">
+                                        <thead>
+                                            <tr>
+                                                <th>Product</th>
+                                                <th class="text-end" style="width:80px">Qty</th>
+                                                <th style="width:90px">Unit</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <t t-foreach="state.lines" t-as="line" t-key="line_index">
+                                                <tr>
+                                                    <td t-esc="line.name"/>
+                                                    <td class="text-end"><strong t-esc="line.quantity"/></td>
+                                                    <td style="color:var(--cc-tit-muted)" t-esc="line.uom_name"/>
+                                                </tr>
+                                            </t>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="mt-3">
+                                    <label class="o_cc_tit_label">Note (optional)</label>
+                                    <textarea class="form-control" rows="2"
+                                              placeholder="e.g. Urgent shift for production floor…"
+                                              t-model="state.note"/>
+                                </div>
+
+                                <div class="o_cc_tit_review_actions">
+                                    <button class="o_cc_tit_outline_action"
+                                            t-on-click="() => this.setStep('products')">
+                                        <i class="fa fa-arrow-left me-1"/>Back
+                                    </button>
+                                    <button class="o_cc_tit_primary"
+                                            style="justify-self:end"
+                                            t-att-disabled="state.saving"
+                                            t-on-click="submitTransfer">
+                                        <t t-if="state.saving">
+                                            <i class="fa fa-spinner fa-spin me-1"/>Submitting…
+                                        </t>
+                                        <t t-else="">
+                                            <i class="fa fa-check me-1"/>Submit Transfer
+                                        </t>
+                                    </button>
+                                </div>
+                            </div>
+                        </t>
+
+                        <!-- ── Step: complete ─────────────────────────────── -->
+                        <t t-elif="state.step === 'complete'">
+                            <div class="o_cc_tit_panel">
+                                <div class="o_cc_tit_confirm">
+                                    <span><i class="fa fa-check"/></span>
+                                    <h2>Transfer Complete!</h2>
+                                    <div class="o_cc_tit_confirm_ref" t-esc="state.submittedTransfer.name"/>
+                                    <p>
+                                        <strong t-esc="state.submittedTransfer.src_location"/>
+                                        <i class="fa fa-arrow-right mx-2"/>
+                                        <strong t-esc="state.submittedTransfer.dest_location"/>
+                                    </p>
+                                    <p>
+                                        <t t-esc="(state.submittedTransfer.lines || []).length"/> products ·
+                                        <t t-esc="state.submittedTransfer.total_qty"/> total units
+                                    </p>
+                                    <div class="o_cc_tit_confirm_actions">
+                                        <button class="o_cc_tit_primary" t-on-click="startNewTransfer">
+                                            <i class="fa fa-plus me-1"/>Start New Transfer
+                                        </button>
+                                        <button class="o_cc_tit_outline_action"
+                                                t-on-click="() => this.setAppSection('transfers')">
+                                            <i class="fa fa-list me-1"/>View All Transfers
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </t>
+
+                    </section><!-- end workspace -->
+
+                    <!-- ── Summary sidebar ───────────────────────────────── -->
+                    <t t-if="state.step !== 'complete'">
+                        <aside class="o_cc_tit_summary">
+                            <div class="o_cc_tit_summary_title">
+                                <i class="fa fa-exchange fa-lg"/>
+                                <h2>Transfer</h2>
+                            </div>
+
+                            <div class="o_cc_tit_summary_wh">
+                                <div class="o_cc_tit_summary_wh_row">
+                                    <small>FROM</small>
+                                    <strong t-esc="srcLocation ? srcLocation.name : '—'"/>
+                                </div>
+                                <div style="text-align:center;color:var(--cc-tit-muted)">
+                                    <i class="fa fa-arrow-down"/>
+                                </div>
+                                <div class="o_cc_tit_summary_wh_row">
+                                    <small>TO</small>
+                                    <strong t-esc="destLocation ? destLocation.name : '—'"/>
+                                </div>
+                            </div>
+
+                            <div class="o_cc_tit_totals">
+                                <div>
+                                    <span>Lines</span>
+                                    <span><strong t-esc="state.lines.length"/></span>
+                                </div>
+                                <div class="is-total">
+                                    <span>Total Qty</span>
+                                    <strong t-esc="totalQuantity"/>
+                                </div>
+                            </div>
+
+                            <t t-if="state.lines.length">
+                                <div class="o_cc_tit_summary_lines">
+                                    <t t-foreach="state.lines" t-as="line" t-key="line_index">
+                                        <div class="o_cc_tit_summary_line">
+                                            <div>
+                                                <strong t-esc="line.name"/>
+                                                <small t-esc="line.uom_name"/>
+                                            </div>
+                                            <span><t t-esc="line.quantity"/></span>
+                                        </div>
+                                    </t>
+                                </div>
+                            </t>
+                            <t t-else="">
+                                <div class="o_cc_tit_empty_summary">
+                                    <i class="fa fa-inbox"/>
+                                    No products added yet.
+                                </div>
+                            </t>
+
+                            <div class="mt-auto pt-3">
+                                <t t-if="state.step === 'products'">
+                                    <button class="o_cc_tit_primary w-100"
+                                            t-att-disabled="!state.lines.length"
+                                            t-on-click="() => this.setStep('review')">
+                                        Review <i class="fa fa-arrow-right ms-1"/>
+                                    </button>
+                                </t>
+                                <t t-elif="state.step === 'review'">
+                                    <button class="o_cc_tit_primary w-100"
+                                            t-att-disabled="state.saving"
+                                            t-on-click="submitTransfer">
+                                        <t t-if="state.saving">
+                                            <i class="fa fa-spinner fa-spin me-1"/>Submitting…
+                                        </t>
+                                        <t t-else="">
+                                            <i class="fa fa-check me-1"/>Submit
+                                        </t>
+                                    </button>
+                                </t>
+                            </div>
+                        </aside>
+                    </t>
+
+                </main><!-- end shell -->
+
+                <!-- ── Cart drawer (slides up above mobile bar) ─────────── -->
+                <t t-if="state.lines.length and state.step !== 'complete'">
+                    <div t-att-class="'o_cc_tit_cart_drawer' + (state.cartDrawerOpen ? ' is-open' : '')">
+                        <div class="o_cc_tit_drawer_header">
+                            <span><i class="fa fa-list me-2"/><t t-esc="state.lines.length"/> item<t t-if="state.lines.length !== 1">s</t> added</span>
+                            <button t-on-click="toggleCartDrawer"><i class="fa fa-times"/></button>
+                        </div>
+                        <t t-foreach="state.lines" t-as="line" t-key="line_index">
+                            <div class="o_cc_tit_drawer_line">
+                                <div class="o_cc_tit_drawer_line_name">
+                                    <span t-esc="line.name"/>
+                                    <small t-esc="line.uom_name"/>
+                                </div>
+                                <div class="o_cc_tit_drawer_line_qty">
+                                    <button t-on-click="() => this.drawerDecrement(line_index)">−</button>
+                                    <span t-esc="formatQty(line.quantity)"/>
+                                    <button t-on-click="() => this.drawerIncrement(line_index)">+</button>
+                                </div>
+                                <button class="o_cc_tit_drawer_remove" t-on-click="() => this.removeProduct(line_index)">
+                                    <i class="fa fa-times"/>
+                                </button>
+                            </div>
+                        </t>
+                        <div class="o_cc_tit_drawer_subtotal">
+                            <span>Total Qty</span>
+                            <strong t-esc="totalQuantity"/>
+                        </div>
+                    </div>
+                </t>
+
+                <!-- ── Mobile bottom action bar ──────────────────────────── -->
+                <t t-if="state.step !== 'complete'">
+                    <div class="o_cc_tit_mobile_bar">
+                        <!-- Left: item count (tappable to open drawer) -->
+                        <div class="o_cc_tit_mobile_bar_total" t-on-click="toggleCartDrawer">
+                            <small><t t-esc="state.lines.length"/> item<t t-if="state.lines.length !== 1">s</t></small>
+                            <strong><t t-esc="totalQuantity"/> units</strong>
+                        </div>
+                        <!-- Toggle drawer chevron -->
+                        <button t-att-class="'o_cc_tit_mobile_bar_toggle' + (state.cartDrawerOpen ? ' is-open' : '')"
+                                t-on-click="toggleCartDrawer">
+                            <i class="fa fa-chevron-up"/>
+                        </button>
+                        <!-- Back button (review → products) -->
+                        <button t-if="state.step === 'review'"
+                                class="o_cc_tit_mobile_bar_back"
+                                t-on-click="() => this.setStep('products')">
+                            <i class="fa fa-arrow-left"/>
+                        </button>
+                        <!-- Forward CTA -->
+                        <button t-if="state.step === 'from_to'"
+                                class="o_cc_tit_primary"
+                                t-att-disabled="!canProceedToProducts"
+                                t-on-click="() => this.setStep('products')">
+                            Next <i class="fa fa-arrow-right ms-1"/>
+                        </button>
+                        <button t-elif="state.step === 'products'"
+                                class="o_cc_tit_primary"
+                                t-att-disabled="!state.lines.length"
+                                t-on-click="() => this.setStep('review')">
+                            Review <i class="fa fa-arrow-right ms-1"/>
+                        </button>
+                        <button t-elif="state.step === 'review'"
+                                class="o_cc_tit_primary"
+                                t-att-disabled="state.saving"
+                                t-on-click="submitTransfer">
+                            <t t-if="state.saving"><i class="fa fa-spinner fa-spin me-1"/>…</t>
+                            <t t-else=""><i class="fa fa-check me-1"/>Submit</t>
+                        </button>
+                    </div>
+                </t>
+
+                <!-- ── Variant picker popup ──────────────────────────────── -->
+                <t t-if="state.quickAddState.open">
+                    <div class="o_cc_tit_modal_overlay" t-on-click="closeQuickAdd">
+                        <div class="o_cc_tit_quick_add" t-on-click.stop="">
+
+                            <!-- Header -->
+                            <div class="o_cc_tit_picker_header">
+                                <strong t-esc="state.quickAddState.product.name"/>
+                                <button class="btn btn-light btn-sm" t-on-click="closeQuickAdd">
+                                    <i class="fa fa-times"/>
+                                </button>
+                            </div>
+
+                            <!-- Loading -->
+                            <t t-if="state.quickAddState.loading or !state.quickAddState.data">
+                                <div class="o_cc_tit_picker_loading">
+                                    <i class="fa fa-spinner fa-spin me-2"/>Loading variants…
+                                </div>
+                            </t>
+
+                            <t t-else="">
+                                <!-- Attribute filter pills -->
+                                <t t-if="(state.quickAddState.data.attributes || []).length">
+                                    <div class="o_cc_tit_quick_add_filters">
+                                        <t t-foreach="state.quickAddState.data.attributes" t-as="attr" t-key="attr.id">
+                                            <div class="o_cc_tit_attr_group">
+                                                <label t-esc="attr.name"/>
+                                                <div class="o_cc_tit_attr_pills">
+                                                    <t t-foreach="attr.values" t-as="attrVal" t-key="attrVal.id">
+                                                        <button class="o_cc_tit_attr_pill"
+                                                                t-att-class="{'is-selected': isQuickAddFilterActive(attr.id, attrVal.id)}"
+                                                                t-on-click="() => this.toggleQuickAddFilter(attr.id, attrVal.id)">
+                                                            <span t-if="attrVal.html_color"
+                                                                  class="o_cc_tit_color_swatch"
+                                                                  t-att-style="'background:' + attrVal.html_color"/>
+                                                            <t t-esc="attrVal.name"/>
+                                                        </button>
+                                                    </t>
+                                                </div>
+                                            </div>
+                                        </t>
+                                    </div>
+                                </t>
+
+                                <!-- Variants table -->
+                                <div class="o_cc_tit_quick_add_table_wrap">
+                                    <table class="o_cc_tit_quick_add_table">
+                                        <thead>
+                                            <tr>
+                                                <th>Variant</th>
+                                                <th>Qty</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <t t-foreach="filteredQuickAddRows" t-as="row" t-key="row.id">
+                                                <tr t-att-class="{'has-qty': getQuickAddQty(row.id) > 0, 'is-unavailable': row.available_qty &lt;= 0}">
+                                                    <td class="o_cc_tit_qar_name">
+                                                        <strong t-esc="row.name"/>
+                                                        <small t-if="row.default_code" t-esc="row.default_code"/>
+                                                        <span t-attf-class="o_cc_tit_qar_free #{row.available_qty &lt;= 0 ? 'is-zero' : ''}">
+                                                            <t t-esc="formatQty(row.available_qty)"/> <t t-esc="row.uom_name"/> free
+                                                        </span>
+                                                    </td>
+                                                    <td class="o_cc_tit_qar_input">
+                                                        <div class="o_cc_tit_qty_inline">
+                                                            <button t-on-click="() => this.changeQuickAddQty(row.id, -1)"
+                                                                    t-att-disabled="row.available_qty &lt;= 0">−</button>
+                                                            <input type="number" min="0"
+                                                                   t-att-max="row.available_qty"
+                                                                   t-att-value="getQuickAddQty(row.id)"
+                                                                   t-att-disabled="row.available_qty &lt;= 0"
+                                                                   t-on-change="(ev) => this.onQuickAddQtyInput(row.id, ev)"/>
+                                                            <button t-on-click="() => this.changeQuickAddQty(row.id, 1)"
+                                                                    t-att-disabled="row.available_qty &lt;= 0 or getQuickAddQty(row.id) >= row.available_qty">+</button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </t>
+                                            <tr t-if="!filteredQuickAddRows.length">
+                                                <td colspan="2" class="text-center text-muted py-3">
+                                                    No variants match the selected filters.
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <!-- Footer -->
+                                <div class="o_cc_tit_quick_add_footer">
+                                    <span t-if="quickAddSummary.count" class="o_cc_tit_qar_summary">
+                                        <t t-esc="quickAddSummary.count"/> variant<t t-if="quickAddSummary.count !== 1">s</t>
+                                        · <t t-esc="quickAddSummary.total"/> units
+                                    </span>
+                                    <span t-else="" class="text-muted" style="font-size:13px">Set quantities to add</span>
+                                    <button class="o_cc_tit_primary"
+                                            t-att-disabled="!quickAddSummary.count"
+                                            t-on-click="confirmQuickAdd">
+                                        <i class="fa fa-plus-circle me-1"/>
+                                        <t t-if="quickAddSummary.count">
+                                            Add to Transfer (<t t-esc="quickAddSummary.total"/>)
+                                        </t>
+                                        <t t-else="">Add to Transfer</t>
+                                    </button>
+                                </div>
+                            </t>
+
+                        </div>
+                    </div>
+                </t>
+
+            </t><!-- end new_transfer section -->
+
+            <!-- ═══════════════════════════════════════════════════════════════ -->
+            <!-- SECTION: TRANSFERS LIST                                        -->
+            <!-- ═══════════════════════════════════════════════════════════════ -->
+            <t t-else="">
+                <div class="o_cc_tit_orders_section">
+
+                    <!-- ── Detail view ──────────────────────────────────────── -->
+                    <t t-if="state.viewingTransfer">
+
+                        <!-- EDIT MODE -->
+                        <t t-if="state.editMode">
+                            <div class="o_cc_tit_order_detail">
+                                <div class="o_cc_tit_detail_header">
+                                    <button class="o_cc_tit_back_btn" t-on-click="exitEditMode">
+                                        <i class="fa fa-times me-1"/>Cancel Edit
+                                    </button>
+                                    <span class="fw-bold" style="font-size:16px" t-esc="state.viewingTransfer.name"/>
+                                    <button class="o_cc_tit_primary ms-auto"
+                                            t-att-disabled="state.saving or !state.editLines.length"
+                                            t-on-click="saveEdit">
+                                        <t t-if="state.saving"><i class="fa fa-spinner fa-spin me-1"/>Saving…</t>
+                                        <t t-else=""><i class="fa fa-save me-1"/>Save Changes</t>
+                                    </button>
+                                </div>
+
+                                <!-- From→To (read-only in edit) -->
+                                <div class="o_cc_tit_review_wh">
+                                    <div class="o_cc_tit_wh_block">
+                                        <small>FROM</small>
+                                        <strong t-esc="state.viewingTransfer.src_location"/>
+                                    </div>
+                                    <i class="fa fa-arrow-right" style="color:var(--cc-tit-purple);font-size:18px"/>
+                                    <div class="o_cc_tit_wh_block">
+                                        <small>TO</small>
+                                        <strong t-esc="state.viewingTransfer.dest_location"/>
+                                    </div>
+                                </div>
+
+                                <!-- Add more products (scan/search) -->
+                                <div>
+                                    <label class="o_cc_tit_label">Add More Products</label>
+                                    <div class="o_cc_tit_scan_box">
+                                        <div class="o_cc_tit_barcode_entry">
+                                            <input type="text"
+                                                   placeholder="Scan barcode…"
+                                                   t-model="state.editScanValue"
+                                                   t-on-keydown="onEditBarcodeKeydown"/>
+                                            <button t-if="isBarcodeSupported"
+                                                    class="o_cc_tit_outline_action px-3"
+                                                    t-on-click="openEditScanner">
+                                                <i class="fa fa-camera"/>
+                                            </button>
+                                            <button class="o_cc_tit_outline_action px-3"
+                                                    t-att-disabled="!state.editScanValue"
+                                                    t-on-click="editScanBarcode">
+                                                <i class="fa fa-search"/>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="o_cc_tit_search mt-2">
+                                        <i class="fa fa-search" style="color:var(--cc-tit-muted)"/>
+                                        <input type="search"
+                                               placeholder="Search product…"
+                                               t-model="state.editProductQuery"
+                                               t-on-keydown="onEditQueryKeydown"/>
+                                        <button class="o_cc_tit_outline_action"
+                                                style="min-height:38px;padding:0 14px"
+                                                t-on-click="editSearchProducts">
+                                            Search
+                                        </button>
+                                    </div>
+
+                                    <t t-if="state.editProducts.length">
+                                        <div class="o_cc_tit_product_list my-3">
+                                            <button t-foreach="state.editProducts" t-as="prod" t-key="prod.id"
+                                                    class="o_cc_tit_product_item"
+                                                    t-att-class="{'is-selected': state.editSelectedProduct and state.editSelectedProduct.id === prod.id}"
+                                                    t-on-click="() => this.editSelectProduct(prod)">
+                                                <div>
+                                                    <strong t-esc="prod.name"/>
+                                                    <small>
+                                                        <t t-if="prod.default_code"><t t-esc="prod.default_code"/> · </t>
+                                                        <t t-esc="prod.uom_name"/>
+                                                    </small>
+                                                </div>
+                                            </button>
+                                        </div>
+                                    </t>
+
+                                    <t t-if="state.editSelectedProduct">
+                                        <div class="o_cc_tit_product_focus my-3">
+                                            <h3 t-esc="state.editSelectedProduct.name"/>
+                                            <small>Unit: <t t-esc="state.editSelectedProduct.uom_name"/></small>
+                                            <div class="o_cc_tit_qty_box mt-3">
+                                                <button t-on-click="editDecrementQty">−</button>
+                                                <input type="number" min="0.001" step="1"
+                                                       t-model.number="state.editScanQty"/>
+                                                <button t-on-click="editIncrementQty">+</button>
+                                            </div>
+                                            <button class="o_cc_tit_primary w-100" t-on-click="editAddProduct">
+                                                <i class="fa fa-plus me-1"/>Add
+                                            </button>
+                                        </div>
+                                    </t>
+                                </div>
+
+                                <!-- Edit lines -->
+                                <label class="o_cc_tit_label">Products (<t t-esc="state.editLines.length"/>)</label>
+                                <div class="o_cc_tit_order_lines">
+                                    <t t-foreach="state.editLines" t-as="line" t-key="line_index">
+                                        <div class="o_cc_tit_order_line_card">
+                                            <div class="o_cc_tit_line_info">
+                                                <strong t-esc="line.name"/>
+                                                <small t-esc="line.uom_name"/>
+                                            </div>
+                                            <div class="o_cc_tit_qty_inline">
+                                                <button t-on-click="() => this.editDecrementLineQty(line_index)">−</button>
+                                                <input type="number" min="0.001" step="1"
+                                                       t-model.number="state.editLines[line_index].quantity"/>
+                                                <button t-on-click="() => this.editIncrementLineQty(line_index)">+</button>
+                                            </div>
+                                            <button class="o_cc_tit_detail_action is-danger"
+                                                    style="min-height:34px;padding:0 10px"
+                                                    t-on-click="() => this.editRemoveLine(line_index)">
+                                                <i class="fa fa-times"/>
+                                            </button>
+                                        </div>
+                                    </t>
+                                </div>
+
+                                <!-- Note -->
+                                <div class="mt-2">
+                                    <label class="o_cc_tit_label">Note</label>
+                                    <textarea class="form-control" rows="2" t-model="state.editNote"/>
+                                </div>
+
+                                <!-- Save (bottom) -->
+                                <button class="o_cc_tit_primary w-100"
+                                        t-att-disabled="state.saving or !state.editLines.length"
+                                        t-on-click="saveEdit">
+                                    <t t-if="state.saving"><i class="fa fa-spinner fa-spin me-1"/>Saving…</t>
+                                    <t t-else=""><i class="fa fa-save me-1"/>Save Changes</t>
+                                </button>
+                            </div>
+                        </t>
+
+                        <!-- READ / VIEW MODE -->
+                        <t t-else="">
+                            <div class="o_cc_tit_order_detail">
+                                <div class="o_cc_tit_detail_header">
+                                    <button class="o_cc_tit_back_btn" t-on-click="closeTransfer">
+                                        <i class="fa fa-arrow-left me-1"/>Transfers
+                                    </button>
+                                    <span class="fw-bold" style="font-size:16px" t-esc="state.viewingTransfer.name"/>
+                                    <t t-call="cc_textile_tablet_internal_transfer.StatusBadge">
+                                        <t t-set="transfer" t-value="state.viewingTransfer"/>
+                                    </t>
+                                </div>
+
+                                <div class="o_cc_tit_detail_info">
+                                    <strong t-esc="state.viewingTransfer.src_location"/>
+                                    <i class="fa fa-arrow-right" style="color:var(--cc-tit-purple)"/>
+                                    <strong t-esc="state.viewingTransfer.dest_location"/>
+                                    <span class="ms-auto text-end">
+                                        <span t-esc="state.viewingTransfer.date"/>
+                                        · By <t t-esc="state.viewingTransfer.created_by"/>
+                                    </span>
+                                </div>
+
+                                <!-- Action buttons -->
+                                <div t-if="state.viewingTransfer.can_edit or state.viewingTransfer.can_validate or state.viewingTransfer.can_cancel"
+                                     class="o_cc_tit_detail_actions">
+                                    <button t-if="state.viewingTransfer.can_edit"
+                                            class="o_cc_tit_detail_action is-edit"
+                                            t-att-disabled="state.saving"
+                                            t-on-click="enterEditMode">
+                                        <i class="fa fa-pencil"/>Edit Transfer
+                                    </button>
+                                    <button t-if="state.viewingTransfer.can_validate"
+                                            class="o_cc_tit_detail_action is-confirm"
+                                            t-att-disabled="state.saving"
+                                            t-on-click="validateTransfer">
+                                        <t t-if="state.saving"><i class="fa fa-spinner fa-spin"/></t>
+                                        <t t-else=""><i class="fa fa-check"/></t>
+                                        Validate
+                                    </button>
+                                    <button t-if="state.viewingTransfer.can_cancel"
+                                            class="o_cc_tit_detail_action is-danger"
+                                            t-att-disabled="state.saving"
+                                            t-on-click="cancelTransfer">
+                                        <i class="fa fa-times"/>Cancel
+                                    </button>
+                                </div>
+
+                                <!-- Product lines -->
+                                <div class="o_cc_tit_order_lines">
+                                    <t t-foreach="state.viewingTransfer.lines || []" t-as="line" t-key="line.id">
+                                        <div class="o_cc_tit_order_line_card">
+                                            <div class="o_cc_tit_line_info">
+                                                <strong t-esc="line.name"/>
+                                                <small t-esc="line.uom_name"/>
+                                            </div>
+                                            <span class="o_cc_tit_line_qty_badge">
+                                                <t t-esc="line.quantity"/>
+                                            </span>
+                                        </div>
+                                    </t>
+                                </div>
+
+                                <t t-if="state.viewingTransfer.note">
+                                    <div style="font-size:13px;color:var(--cc-tit-muted)">
+                                        <strong>Note: </strong><t t-esc="state.viewingTransfer.note"/>
+                                    </div>
+                                </t>
+                            </div>
+                        </t>
+
+                    </t><!-- end viewingTransfer -->
+
+                    <!-- ── List view ──────────────────────────────────────── -->
+                    <t t-else="">
+
+                        <!-- KPI cards -->
+                        <div class="o_cc_tit_kpi_row">
+                            <button class="o_cc_tit_kpi_card"
+                                    t-att-class="{'is-active': !state.transfersList.statusFilter}"
+                                    t-on-click="() => this.setStatusFilter(null)">
+                                <span class="o_cc_tit_kpi_count" t-esc="state.transfersList.kpis.total"/>
+                                <span class="o_cc_tit_kpi_label">Total</span>
+                            </button>
+                            <button class="o_cc_tit_kpi_card"
+                                    t-att-class="{'is-active': state.transfersList.statusFilter === 'ready'}"
+                                    t-on-click="() => this.setStatusFilter('ready')">
+                                <span class="o_cc_tit_kpi_count" t-esc="state.transfersList.kpis.ready"/>
+                                <span class="o_cc_tit_kpi_label">Ready</span>
+                            </button>
+                            <button class="o_cc_tit_kpi_card"
+                                    t-att-class="{'is-active': state.transfersList.statusFilter === 'done'}"
+                                    t-on-click="() => this.setStatusFilter('done')">
+                                <span class="o_cc_tit_kpi_count" t-esc="state.transfersList.kpis.done"/>
+                                <span class="o_cc_tit_kpi_label">Done</span>
+                            </button>
+                            <button class="o_cc_tit_kpi_card"
+                                    t-att-class="{'is-active': state.transfersList.statusFilter === 'cancelled'}"
+                                    t-on-click="() => this.setStatusFilter('cancelled')">
+                                <span class="o_cc_tit_kpi_count" t-esc="state.transfersList.kpis.cancelled"/>
+                                <span class="o_cc_tit_kpi_label">Cancelled</span>
+                            </button>
+                        </div>
+
+                        <!-- Search -->
+                        <div class="o_cc_tit_search mb-3">
+                            <i class="fa fa-search" style="color:var(--cc-tit-muted)"/>
+                            <input type="search"
+                                   placeholder="Search by reference or location…"
+                                   t-model="state.transfersList.query"
+                                   t-on-input="scheduleTransferSearch"/>
+                        </div>
+
+                        <!-- Loading -->
+                        <t t-if="state.transfersList.loading">
+                            <div class="o_cc_tit_loading" style="min-height:200px">
+                                <i class="fa fa-spinner fa-spin me-2"/>Loading transfers…
+                            </div>
+                        </t>
+
+                        <!-- Transfer cards -->
+                        <t t-elif="state.transfersList.transfers.length">
+                            <t t-foreach="state.transfersList.transfers" t-as="tr" t-key="tr.id">
+                                <div class="o_cc_tit_transfer_card" t-on-click="() => this.openTransfer(tr.id)">
+                                    <div class="o_cc_tit_card_top">
+                                        <strong style="font-size:15px" t-esc="tr.name"/>
+                                        <t t-call="cc_textile_tablet_internal_transfer.StatusBadge">
+                                            <t t-set="transfer" t-value="tr"/>
+                                        </t>
+                                    </div>
+                                    <div class="o_cc_tit_card_mid">
+                                        <span t-esc="tr.src_location"/>
+                                        <i class="fa fa-arrow-right"/>
+                                        <span t-esc="tr.dest_location"/>
+                                    </div>
+                                    <small style="color:var(--cc-tit-muted)">
+                                        <t t-esc="tr.line_count"/> products ·
+                                        <t t-esc="tr.total_qty"/> units ·
+                                        <t t-esc="tr.date"/>
+                                    </small>
+                                </div>
+                            </t>
+
+                            <!-- Pagination -->
+                            <t t-if="state.transfersList.page > 1 or state.transfersList.hasMore">
+                                <div class="o_cc_tit_pagination">
+                                    <button class="o_cc_tit_page_btn"
+                                            t-att-disabled="state.transfersList.page &lt;= 1 or state.transfersList.loading"
+                                            t-on-click="() => this.goToPage(state.transfersList.page - 1)">
+                                        <i class="fa fa-chevron-left"/>
+                                    </button>
+                                    <span style="font-size:13px;font-weight:700">
+                                        Page <t t-esc="state.transfersList.page"/>
+                                    </span>
+                                    <button class="o_cc_tit_page_btn"
+                                            t-att-disabled="!state.transfersList.hasMore or state.transfersList.loading"
+                                            t-on-click="() => this.goToPage(state.transfersList.page + 1)">
+                                        <i class="fa fa-chevron-right"/>
+                                    </button>
+                                </div>
+                            </t>
+                        </t>
+
+                        <!-- Empty -->
+                        <t t-else="">
+                            <div class="o_cc_tit_empty">
+                                <i class="fa fa-inbox"/>
+                                <span>No transfers found.</span>
+                            </div>
+                        </t>
+
+                    </t><!-- end list vs detail -->
+
+                </div>
+            </t><!-- end transfers section -->
+
+        </t><!-- end loaded -->
+    </div>
+</t>
+
+<!-- ── Status badge sub-template ────────────────────────────────────────────── -->
+<t t-name="cc_textile_tablet_internal_transfer.StatusBadge">
+    <span class="o_cc_tit_status_badge"
+          t-att-class="{
+              'is-ready':     transfer.state === 'assigned' or transfer.state === 'confirmed',
+              'is-done':      transfer.state === 'done',
+              'is-cancelled': transfer.state === 'cancel',
+              'is-draft':     transfer.state === 'draft' or transfer.state === 'waiting',
+          }"
+          t-esc="transfer.state_label"/>
+</t>
+
+</templates>
