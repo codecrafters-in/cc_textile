@@ -221,6 +221,12 @@ class CCTextileSet(models.Model):
         return price_data
 
     def _cc_textile_get_website_pricelist(self, website, sale_order):
+        # Tablet context: use the order's pricelist (customer's configured pricelist),
+        # same as standard Odoo sale order behaviour.
+        tablet_pricelist_id = self.env.context.get("cc_textile_tablet_pricelist_id")
+        if tablet_pricelist_id:
+            return self.env["product.pricelist"].browse(tablet_pricelist_id).exists()
+
         pricelist = sale_order.pricelist_id if sale_order else self.env["product.pricelist"]
         try:
             if not pricelist and request and getattr(request, "pricelist", False):

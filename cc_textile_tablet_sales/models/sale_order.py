@@ -517,7 +517,9 @@ class SaleOrder(models.Model):
         if not textile_set:
             raise UserError(_("This product is not a textile set."))
 
-        data = textile_set._cc_textile_get_website_selector_data()
+        data = textile_set.with_context(
+            cc_textile_tablet_pricelist_id=order.pricelist_id.id or False,
+        )._cc_textile_get_website_selector_data()
         parent_price = order._cc_textile_tablet_price(product)
         cart_quantities = order._cc_textile_tablet_cart_quantities(lines or [])
 
