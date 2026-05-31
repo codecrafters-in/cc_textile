@@ -15,7 +15,6 @@
         "cc_textile_b2b_product_visibility",
         "cc_textile_set_builder",
         "cc_textile_website_order_now",
-        "cc_textile_tablet_inventory_transfer",
     ],
     "data": [
         "views/tablet_sales_views.xml",

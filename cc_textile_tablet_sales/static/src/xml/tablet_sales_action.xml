@@ -816,32 +816,6 @@
                                 <span>Total</span>
                                 <strong t-esc="state.viewingOrder.amount_total_display"/>
                             </div>
-                            <div class="o_cc_ts_inward_section">
-                                <div class="o_cc_ts_inward_section_header">
-                                    <span class="fw-semibold"><i class="fa fa-clipboard me-2"/>Inward Entries</span>
-                                    <button class="o_cc_ts_detail_action" t-on-click="() => this.addInwardForOrder(state.viewingOrder.id)">
-                                        <i class="fa fa-plus me-1"/>Add Inward
-                                    </button>
-                                </div>
-                                <div t-if="state.viewingOrderInwards.length">
-                                    <div t-foreach="state.viewingOrderInwards" t-as="inw" t-key="inw.id" class="o_cc_ts_inward_card">
-                                        <div class="o_cc_ts_inward_card_top">
-                                            <span class="fw-semibold" t-esc="inw.name"/>
-                                            <span t-att-class="'o_cc_ts_status_badge ' + (inw.state === 'done' ? 'is-confirm' : 'is-pending')" t-esc="inw.state_label"/>
-                                        </div>
-                                        <div class="o_cc_ts_inward_card_info">
-                                            <span t-esc="inw.vendor_name"/>
-                                            <span class="mx-1">·</span>
-                                            <span><t t-esc="inw.line_count"/> lines</span>
-                                            <span class="mx-1">·</span>
-                                            <span>Qty: <t t-esc="inw.total_quantity"/></span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div t-else="" class="o_cc_ts_inward_empty">
-                                    No inward entries linked to this order.
-                                </div>
-                            </div>
                         </div>
                     </t>
                     <t t-else="">
@@ -879,10 +853,7 @@
                                     <div class="o_cc_ts_order_card_top">
                                         <strong t-esc="ord.partner_name"/>
                                         <div class="d-flex align-items-center gap-2">
-                                            <span t-if="ord.inward_count" class="o_cc_ts_inward_badge">
-                                                <i class="fa fa-clipboard me-1"/><t t-esc="ord.inward_count"/>
-                                            </span>
-                                            <span t-att-class="'o_cc_ts_status_badge ' + orderStatusClass(ord)" t-esc="orderStatusLabel(ord)"/>
+<span t-att-class="'o_cc_ts_status_badge ' + orderStatusClass(ord)" t-esc="orderStatusLabel(ord)"/>
                                         </div>
                                     </div>
                                     <div class="o_cc_ts_order_card_mid">

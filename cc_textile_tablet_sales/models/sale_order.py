@@ -247,25 +247,16 @@ class SaleOrder(models.Model):
         orders = self.search(base_domain, order="date_order desc", limit=limit + 1, offset=offset)
         has_more = len(orders) > limit
         visible_orders = orders[:limit]
-        # Batch inward counts to avoid N+1
-        inward_counts = {}
-        if visible_orders:
-            groups = self.env["cc.textile.manual.inward"].read_group(
-                [("sale_order_id", "in", visible_orders.ids)],
-                ["sale_order_id"],
-                ["sale_order_id"],
-            )
-            inward_counts = {g["sale_order_id"][0]: g["sale_order_id_count"] for g in groups}
         return {
             "orders": [
-                self._cc_textile_tablet_order_summary(order, inward_count=inward_counts.get(order.id, 0))
+                self._cc_textile_tablet_order_summary(order)
                 for order in visible_orders
             ],
             "has_more": has_more,
             "offset": offset,
         }
 
-    def _cc_textile_tablet_order_summary(self, order, inward_count=0):
+    def _cc_textile_tablet_order_summary(self, order):
         return {
             "id": order.id,
             "name": order.name,
@@ -282,28 +273,7 @@ class SaleOrder(models.Model):
                 lambda l: not l.display_type and not l._is_global_discount()
             )),
             "can_edit": order.state not in ("cancel", "done"),
-            "inward_count": inward_count,
         }
-
-    @api.model
-    def cc_textile_tablet_get_order_inwards(self, order_id):
-        inwards = self.env["cc.textile.manual.inward"].search(
-            [("sale_order_id", "=", int(order_id))],
-            order="create_date desc",
-        )
-        state_labels = dict(self.env["cc.textile.manual.inward"]._fields["state"].selection)
-        return [
-            {
-                "id": i.id,
-                "name": i.name,
-                "state": i.state,
-                "state_label": state_labels.get(i.state, i.state),
-                "vendor_name": i.vendor_id.display_name or "",
-                "line_count": i.line_count,
-                "total_quantity": i.total_quantity,
-            }
-            for i in inwards
-        ]
 
     @api.model
     def cc_textile_tablet_get_order_kpis(self):

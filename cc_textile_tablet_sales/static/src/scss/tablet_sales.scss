@@ -2867,64 +2867,6 @@
     strong { font-size: 18px; font-weight: 800; }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Inward Entries (order detail section + card badge)
-// ─────────────────────────────────────────────────────────────────────────────
-
-.o_cc_ts_inward_badge {
-    display: inline-flex;
-    align-items: center;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--cc-ts-purple);
-    background: var(--bs-primary-bg-subtle, #cfe2ff);
-    border-radius: 12px;
-    padding: 2px 8px;
-    gap: 2px;
-}
-
-.o_cc_ts_inward_section {
-    flex: 0 0 auto;
-    margin-top: 12px;
-    border-top: 1px solid var(--cc-ts-border);
-    padding-top: 12px;
-}
-
-.o_cc_ts_inward_section_header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 8px;
-    font-size: 13px;
-}
-
-.o_cc_ts_inward_card {
-    border: 1px solid var(--cc-ts-border);
-    border-radius: 8px;
-    padding: 10px 12px;
-    background: #fff;
-    margin-bottom: 6px;
-}
-
-.o_cc_ts_inward_card_top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    margin-bottom: 4px;
-}
-
-.o_cc_ts_inward_card_info {
-    font-size: 12px;
-    color: var(--cc-ts-muted);
-}
-
-.o_cc_ts_inward_empty {
-    font-size: 12px;
-    color: var(--cc-ts-muted);
-    padding: 8px 0;
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Add to Order Banner
