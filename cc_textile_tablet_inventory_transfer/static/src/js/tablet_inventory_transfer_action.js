@@ -59,6 +59,8 @@ export class TabletInventoryTransferAction extends Component {
             addingToEntry: null,     // entry being updated (full payload, has .lines)
             editingLine: null,       // null = adding new; or existing line payload = editing
             editSummaryExpanded: false,  // bottom summary panel open/closed
+            editStep: "items",       // "items" | "review" | "done"
+            editDoneResult: null,    // entry payload stored after successful submitAdditionalLines
         });
 
         onWillStart(async () => {
@@ -127,6 +129,11 @@ export class TabletInventoryTransferAction extends Component {
         return this.state.item.unit === "set" || this.state.item.unit === "bundle";
     }
 
+    setItemUnit(unit) {
+        this.state.item.unit = unit;
+        this.syncCombinationRows();
+    }
+
     get filteredColors() {
         const q = (this.state.item.colorQuery || "").toLowerCase().trim();
         if (!q) return this.state.colors;
@@ -147,6 +154,80 @@ export class TabletInventoryTransferAction extends Component {
     get exactSizeMatch() {
         const q = (this.state.item.sizeQuery || "").toLowerCase().trim();
         return this.state.sizes.some((s) => s.name.toLowerCase() === q);
+    }
+
+    get combinationRows() {
+        if (this.state.item.unit === "pcs") return [];
+        const colors = this.state.item.color_ids;
+        const sizes = this.state.item.size_ids;
+        if (!colors.length && !sizes.length) return [];
+        if (colors.length && !sizes.length) {
+            return colors.map((c) => ({ key: `c${c.id}`, color: c, size: null }));
+        }
+        if (!colors.length && sizes.length) {
+            return sizes.map((s) => ({ key: `s${s.id}`, color: null, size: s }));
+        }
+        const rows = [];
+        for (const c of colors) {
+            for (const s of sizes) {
+                rows.push({ key: `c${c.id}_s${s.id}`, color: c, size: s });
+            }
+        }
+        return rows;
+    }
+
+    syncCombinationRows() {
+        const rows = this.combinationRows;
+        const validKeys = new Set(rows.map((r) => r.key));
+        const current = this.state.item.combination_qtys;
+        for (const key of Object.keys(current)) {
+            if (!validKeys.has(key)) delete current[key];
+        }
+        for (const row of rows) {
+            if (!(row.key in current)) current[row.key] = 0;
+        }
+    }
+
+    closeAllDropdowns() {
+        this.state.item.colorDropdownOpen = false;
+        this.state.item.sizeDropdownOpen = false;
+    }
+
+    toggleColorDropdown() {
+        this.state.item.colorDropdownOpen = !this.state.item.colorDropdownOpen;
+        if (this.state.item.colorDropdownOpen) {
+            this.state.item.sizeDropdownOpen = false;
+        }
+    }
+
+    toggleSizeDropdown() {
+        this.state.item.sizeDropdownOpen = !this.state.item.sizeDropdownOpen;
+        if (this.state.item.sizeDropdownOpen) {
+            this.state.item.colorDropdownOpen = false;
+        }
+    }
+
+    setCombinationQty(key, value) {
+        const qty = Math.max(0, Math.floor(Number(value) || 0));
+        this.state.item.combination_qtys[key] = qty;
+    }
+
+    incrementCombinationQty(key) {
+        this.state.item.combination_qtys[key] = (this.state.item.combination_qtys[key] || 0) + 1;
+    }
+
+    decrementCombinationQty(key) {
+        this.state.item.combination_qtys[key] = Math.max(0, (this.state.item.combination_qtys[key] || 0) - 1);
+    }
+
+    buildCombinationPayload() {
+        const rows = this.combinationRows;
+        return rows.map((row) => {
+            const entry = { qty: this.state.item.combination_qtys[row.key] || 0 };
+            if (row.color) { entry.color_id = row.color.id; entry.color_name = row.color.name; }
+            if (row.size) { entry.size_id = row.size.id; entry.size_name = row.size.name; }
+            return entry;
+        });
     }
 
     isColorSelected(colorId) {
@@ -217,8 +298,11 @@ export class TabletInventoryTransferAction extends Component {
             sub_unit: "pcs",
             color_ids: [],
             colorQuery: "",
+            colorDropdownOpen: false,
             size_ids: [],
             sizeQuery: "",
+            sizeDropdownOpen: false,
+            combination_qtys: {},
             notes: "",
             photos: [],
         };
@@ -386,6 +470,7 @@ export class TabletInventoryTransferAction extends Component {
             sub_unit: this.showSubQty ? (this.state.item.sub_unit || "").trim() : "",
             color_ids: [...this.state.item.color_ids],
             size_ids: [...this.state.item.size_ids],
+            combination_qtys: this.buildCombinationPayload(),
             notes: this.state.item.notes.trim(),
             photos: [...this.state.item.photos],
         });
@@ -394,6 +479,13 @@ export class TabletInventoryTransferAction extends Component {
 
     editItem(index) {
         const line = this.state.lines[index];
+        const combinationQtys = {};
+        for (const combo of (line.combination_qtys || [])) {
+            const key = combo.color_id && combo.size_id
+                ? `c${combo.color_id}_s${combo.size_id}`
+                : combo.color_id ? `c${combo.color_id}` : `s${combo.size_id}`;
+            combinationQtys[key] = combo.qty || 0;
+        }
         this.state.item = {
             description: line.description,
             quantity: line.quantity,
@@ -403,8 +495,11 @@ export class TabletInventoryTransferAction extends Component {
             sub_unit: line.sub_unit || "pcs",
             color_ids: [...(line.color_ids || [])],
             colorQuery: "",
+            colorDropdownOpen: false,
             size_ids: [...(line.size_ids || [])],
             sizeQuery: "",
+            sizeDropdownOpen: false,
+            combination_qtys: combinationQtys,
             notes: line.notes,
             photos: [...line.photos],
         };
@@ -420,11 +515,13 @@ export class TabletInventoryTransferAction extends Component {
             this.state.item.color_ids.push({ id: color.id, name: color.name, html_color: color.html_color || "" });
         }
         this.state.item.colorQuery = "";
+        this.syncCombinationRows();
     }
 
     removeColor(colorId) {
         const idx = this.state.item.color_ids.findIndex((c) => c.id === colorId);
         if (idx >= 0) this.state.item.color_ids.splice(idx, 1);
+        this.syncCombinationRows();
     }
 
     toggleSize(size) {
@@ -435,11 +532,13 @@ export class TabletInventoryTransferAction extends Component {
             this.state.item.size_ids.push({ id: size.id, name: size.name });
         }
         this.state.item.sizeQuery = "";
+        this.syncCombinationRows();
     }
 
     removeSize(sizeId) {
         const idx = this.state.item.size_ids.findIndex((s) => s.id === sizeId);
         if (idx >= 0) this.state.item.size_ids.splice(idx, 1);
+        this.syncCombinationRows();
     }
 
     async createColorValue(name) {
@@ -578,6 +677,40 @@ export class TabletInventoryTransferAction extends Component {
         this.state.editingLine = null;
         this.state.lines = [];
         this.state.item = this._emptyItem();
+        this.state.editStep = "items";
+        this.state.editDoneResult = null;
+    }
+
+    get editTotalQty() {
+        return this.state.lines.reduce((t, l) => t + Number(l.quantity || 0), 0);
+    }
+
+    goToEditReview() {
+        if (!this.state.lines.length) {
+            this.notification.add(_t("Stage at least one item before reviewing."), { type: "warning" });
+            return;
+        }
+        this.state.editStep = "review";
+        this.state.editSummaryExpanded = false;
+    }
+
+    goBackToEditItems() {
+        this.state.editStep = "items";
+    }
+
+    resetEditDone() {
+        this.state.editStep = "items";
+        this.state.editDoneResult = null;
+    }
+
+    doneGoToEntries() {
+        this.closeViewingEntry();
+        this.switchSection("entries");
+    }
+
+    startEditLineCollapsed(line) {
+        this.startEditExistingLine(line);
+        this.state.editSummaryExpanded = false;
     }
 
     startAddingToEntry(entry) {
@@ -587,9 +720,18 @@ export class TabletInventoryTransferAction extends Component {
         this.state.lines = [];
         this.state.editingLine = null;
         this.state.editSummaryExpanded = false;
+        this.state.editStep = "items";
+        this.state.editDoneResult = null;
     }
 
     startEditExistingLine(line) {
+        const combinationQtys = {};
+        for (const combo of (line.combination_qtys || [])) {
+            const key = combo.color_id && combo.size_id
+                ? `c${combo.color_id}_s${combo.size_id}`
+                : combo.color_id ? `c${combo.color_id}` : `s${combo.size_id}`;
+            combinationQtys[key] = combo.qty || 0;
+        }
         this.state.item = {
             description: line.description,
             quantity: line.quantity,
@@ -599,8 +741,11 @@ export class TabletInventoryTransferAction extends Component {
             sub_unit: line.sub_unit || "pcs",
             color_ids: [...(line.color_ids || [])],
             colorQuery: "",
+            colorDropdownOpen: false,
             size_ids: [...(line.size_ids || [])],
             sizeQuery: "",
+            sizeDropdownOpen: false,
+            combination_qtys: combinationQtys,
             notes: line.notes || "",
             photos: [],  // existing photos saved on server; can add more
         };
@@ -631,6 +776,7 @@ export class TabletInventoryTransferAction extends Component {
                     notes: this.state.item.notes.trim(),
                     color_ids: this.state.item.color_ids.map((c) => c.id),
                     size_ids: this.state.item.size_ids.map((s) => s.id),
+                    combination_qtys: this.buildCombinationPayload(),
                     new_photos: this.state.item.photos,
                 }]
             );
@@ -684,9 +830,11 @@ export class TabletInventoryTransferAction extends Component {
             );
             this.state.viewingEntry = updated;
             this.state.addingToEntry = updated;
+            this.state.editDoneResult = updated;
             this.state.item = this._emptyItem();
             this.state.lines = [];
             this.state.editingLine = null;
+            this.state.editStep = "done";
             this.notification.add(_t("Items added successfully."), { type: "success" });
             await this.loadEntries(this.state.entriesList.page);
         } catch (error) {

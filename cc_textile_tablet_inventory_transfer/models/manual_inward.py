@@ -568,6 +568,7 @@ class TextileManualInward(models.Model):
                 "color_ids": [Command.set(_extract_attr_ids(line_values.get("color_ids")))],
                 "size_ids": [Command.set(_extract_attr_ids(line_values.get("size_ids")))],
                 "notes": (line_values.get("notes") or "").strip(),
+                "combination_qtys_json": json.dumps(line_values.get("combination_qtys") or []),
             })
             line._create_attachments_from_tablet(line_values.get("photos") or [], "source_attachment_ids")
             added_items.append(line._cc_textile_tablet_revision_line_snapshot())
@@ -619,6 +620,8 @@ class TextileManualInward(models.Model):
             write_vals["color_ids"] = [Command.set(_extract_attr_ids(vals.get("color_ids")))]
         if "size_ids" in vals:
             write_vals["size_ids"] = [Command.set(_extract_attr_ids(vals.get("size_ids")))]
+        if "combination_qtys" in vals:
+            write_vals["combination_qtys_json"] = json.dumps(vals.get("combination_qtys") or [])
         if write_vals:
             line.write(write_vals)
         if vals.get("new_photos"):
@@ -776,6 +779,7 @@ class TextileManualInward(models.Model):
                 "color_ids": [Command.set(_extract_attr_ids(line_values.get("color_ids")))],
                 "size_ids": [Command.set(_extract_attr_ids(line_values.get("size_ids")))],
                 "notes": (line_values.get("notes") or "").strip(),
+                "combination_qtys_json": json.dumps(line_values.get("combination_qtys") or []),
             })
             line._create_attachments_from_tablet(line_values.get("photos") or [], "source_attachment_ids")
         inward.action_submit()
@@ -919,6 +923,12 @@ class TextileManualInwardLine(models.Model):
         string="Sizes",
         domain="[('attribute_id.name', 'ilike', 'size')]",
     )
+    combination_qtys_json = fields.Text(string="Combination Quantities")
+    combination_summary = fields.Html(
+        string="Combination Qtys",
+        compute="_compute_combination_summary",
+        sanitize=False,
+    )
     mapped_product_id = fields.Many2one(
         "product.product",
         string="Mapped Product",
@@ -1005,6 +1015,38 @@ class TextileManualInwardLine(models.Model):
         for line in self:
             line.is_mapped = bool(line.mapped_product_id and line.mapped_quantity > 0 and line.mapped_uom_id)
 
+    @api.depends("combination_qtys_json")
+    def _compute_combination_summary(self):
+        _badge = (
+            'background:#f0ebff;color:#6b3bb5;font-weight:500;'
+            'border-radius:3px;padding:1px 7px;font-size:11px;white-space:nowrap;'
+        )
+        for line in self:
+            try:
+                combos = json.loads(line.combination_qtys_json or "[]")
+            except (json.JSONDecodeError, TypeError):
+                combos = []
+            if not combos:
+                line.combination_summary = False
+                continue
+            rows = []
+            for i in range(0, len(combos), 2):
+                pair = combos[i:i + 2]
+                cells = "".join(
+                    '<td style="padding:1px 5px 1px 0;">'
+                    f'<span style="{_badge}">'
+                    f'{"/".join(filter(None, [c.get("color_name"), c.get("size_name")]))}'
+                    f'<strong style="margin-left:3px;">×{c.get("qty", 0)}</strong>'
+                    '</span></td>'
+                    for c in pair
+                )
+                rows.append(f"<tr>{cells}</tr>")
+            line.combination_summary = (
+                '<table style="border-collapse:collapse;line-height:1.8;">'
+                + "".join(rows)
+                + "</table>"
+            )
+
     @api.onchange("mapped_product_id")
     def _onchange_mapped_product_id(self):
         for line in self:
@@ -1083,6 +1125,7 @@ class TextileManualInwardLine(models.Model):
                 for v in self.size_ids
             ],
             "notes": self.notes or "",
+            "combination_qtys": json.loads(self.combination_qtys_json or "[]"),
             "photo_count": self.source_photo_count,
             "photo_urls": [
                 f"/web/image/ir.attachment/{attachment.id}/raw"
@@ -1101,6 +1144,7 @@ class TextileManualInwardLine(models.Model):
             "colors": [v.name for v in self.color_ids],
             "sizes": [v.name for v in self.size_ids],
             "notes": self.notes or "",
+            "combination_count": len(json.loads(self.combination_qtys_json or "[]")),
         }
 
     def _compute_line_changes(self, old, new):

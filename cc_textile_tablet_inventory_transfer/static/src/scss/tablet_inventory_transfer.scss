@@ -1556,3 +1556,179 @@
     visibility: visible;
     z-index: 1055;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Multi-select dropdown (Color / Size)
+// ─────────────────────────────────────────────────────────────────────────────
+
+.cc-ti-dropdown-wrap {
+    position: relative;
+}
+
+.cc-ti-dropdown-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    height: 38px;
+    background: #fff;
+    border: 1px solid var(--cc-ti-border);
+    border-radius: 7px;
+    font-size: 13px;
+    cursor: pointer;
+    color: #101323;
+    transition: border-color .15s;
+
+    &:hover { border-color: var(--cc-ti-purple); }
+}
+
+.cc-ti-dropdown-placeholder { color: var(--cc-ti-muted); }
+.cc-ti-dropdown-label { font-weight: 500; }
+.cc-ti-dropdown-chevron { font-size: 11px; color: var(--cc-ti-muted); flex-shrink: 0; }
+
+.cc-ti-dropdown-panel {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 200;
+    background: #fff;
+    border: 1px solid var(--cc-ti-border);
+    border-radius: 8px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.12);
+    overflow: hidden;
+}
+
+.cc-ti-dropdown-search-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--cc-ti-border);
+}
+
+.cc-ti-dropdown-search-icon { color: var(--cc-ti-muted); font-size: 12px; flex-shrink: 0; }
+
+.cc-ti-dropdown-search {
+    flex: 1 1 auto;
+    border: none;
+    outline: none;
+    font-size: 13px;
+    background: transparent;
+    color: #101323;
+
+    &::placeholder { color: var(--cc-ti-muted); }
+}
+
+.cc-ti-dropdown-list {
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 4px 0;
+}
+
+.cc-ti-dropdown-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    color: #101323;
+    cursor: pointer;
+    text-align: left;
+    transition: background .1s;
+
+    &:hover { background: #f5f3ff; }
+    &.is-checked { background: #faf8ff; font-weight: 500; }
+    &.is-add { color: var(--cc-ti-purple); font-weight: 500; }
+}
+
+.cc-ti-dropdown-item-name { flex: 1 1 auto; }
+.cc-ti-dropdown-check { color: var(--cc-ti-purple); font-size: 11px; margin-left: auto; }
+.cc-ti-dropdown-empty { padding: 10px 12px; font-size: 12px; color: var(--cc-ti-muted); }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Color × Size combination quantity table
+// ─────────────────────────────────────────────────────────────────────────────
+
+.cc-ti-combo-table {
+    border: 1px solid var(--cc-ti-border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    background: #fff;
+}
+
+.cc-ti-combo-header {
+    display: flex;
+    gap: 0;
+    background: #f5f3ff;
+    padding: 7px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--cc-ti-muted);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    border-bottom: 1px solid var(--cc-ti-border);
+
+    span { flex: 1 1 0; }
+    span:last-child { flex: 0 0 100px; text-align: right; }
+}
+
+.cc-ti-combo-row {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--cc-ti-border);
+    font-size: 13px;
+
+    &:last-child { border-bottom: none; }
+    &:nth-child(even) { background: #fafbff; }
+
+    > span { flex: 1 1 0; }
+}
+
+.cc-ti-combo-cell {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.cc-ti-combo-qty {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    justify-content: flex-end;
+
+    .cc-ti-qty-input { width: 56px; text-align: center; }
+    .cc-ti-qty-btn { min-width: 28px; min-height: 28px; padding: 0; font-size: 14px; }
+}
+
+// Combination summary (review / line card) — 2-column compact grid
+.cc-ti-combo-summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 4px;
+    margin-top: 5px;
+}
+
+.cc-ti-combo-badge {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #f0ebff;
+    color: var(--cc-ti-purple);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    strong { flex-shrink: 0; margin-left: 4px; }
+}

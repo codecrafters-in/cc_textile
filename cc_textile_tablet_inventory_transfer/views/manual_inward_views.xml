@@ -151,8 +151,9 @@
                                     <field name="description"/>
                                     <field name="quantity"/>
                                     <field name="unit" widget="badge"/>
-                                    <field name="color_ids" widget="many2many_tags" optional="show"/>
-                                    <field name="size_ids" widget="many2many_tags" optional="show"/>
+                                    <field name="color_ids" widget="many2many_tags" optional="hide"/>
+                                    <field name="size_ids" widget="many2many_tags" optional="hide"/>
+                                    <field name="combination_summary" string="Combination Qtys" readonly="1" optional="show"/>
                                     <field name="source_photo_count" string="Tablet Photos"/>
                                     <field
                                         name="verification_preview_attachment_id"
@@ -185,6 +186,7 @@
                                             <field name="sub_unit" invisible="unit == 'pcs'"/>
                                             <field name="color_ids" widget="many2many_tags"/>
                                             <field name="size_ids" widget="many2many_tags"/>
+                                            <field name="combination_summary" string="Combination Qtys" readonly="1" invisible="not combination_summary"/>
                                             <field name="notes"/>
                                             <field name="source_attachment_ids" widget="many2many_binary"/>
                                         </group>
