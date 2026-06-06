@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cc_textile_reject_wizard_form" model="ir.ui.view">
+        <field name="name">cc.textile.reject.wizard.form</field>
+        <field name="model">cc.textile.reject.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Reject B2B Customer">
+                <p class="text-muted">
+                    Optionally enter a reason. It is sent to the customer (e.g. on WhatsApp).
+                    Leave it empty to send a generic message asking them to contact you.
+                </p>
+                <group>
+                    <field name="reason" nolabel="1"
+                           placeholder="e.g. The GST number provided could not be verified."/>
+                </group>
+                <footer>
+                    <button string="Reject" name="action_confirm" type="object" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

@@ -7,7 +7,7 @@
         <field name="arch" type="xml">
             <xpath expr="//div[@name='button_box']" position="inside">
                 <button name="action_cc_textile_approve" type="object" string="Approve B2B" class="oe_stat_button" icon="fa-check" invisible="cc_textile_approval_state == 'approved'"/>
-                <button name="action_cc_textile_reject" type="object" string="Reject B2B" class="oe_stat_button" icon="fa-ban" invisible="cc_textile_approval_state == 'rejected'"/>
+                <button name="action_cc_textile_open_reject_wizard" type="object" string="Reject B2B" class="oe_stat_button" icon="fa-ban" invisible="cc_textile_approval_state == 'rejected'"/>
                 <button name="action_cc_textile_block" type="object" string="Block B2B" class="oe_stat_button" icon="fa-lock" invisible="cc_textile_approval_state == 'blocked'"/>
                 <button name="action_cc_textile_set_pending" type="object" string="Set B2B Pending" class="oe_stat_button" icon="fa-clock-o" invisible="cc_textile_approval_state == 'pending'"/>
             </xpath>
@@ -15,6 +15,7 @@
                 <field name="cc_textile_customer_type_id" options="{'no_create_edit': False}"/>
                 <field name="cc_textile_approval_state"/>
                 <field name="cc_textile_details_submitted"/>
+                <field name="cc_textile_rejection_reason" readonly="1" invisible="cc_textile_approval_state != 'rejected'"/>
             </xpath>
         </field>
     </record>

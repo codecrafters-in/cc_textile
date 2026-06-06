@@ -36,6 +36,12 @@ class ResPartner(models.Model):
         string="Customer Type",
         tracking=True,
     )
+    cc_textile_rejection_reason = fields.Text(
+        string="Rejection Reason",
+        copy=False,
+        tracking=True,
+        help="Reason shared with the customer when the account is rejected.",
+    )
 
     @api.model
     def _get_frontend_writable_fields(self):
@@ -74,20 +80,49 @@ class ResPartner(models.Model):
         self.write({
             "cc_textile_approval_state": "approved",
             "cc_textile_details_submitted": True,
+            "cc_textile_rejection_reason": False,
         })
         self._cc_textile_apply_customer_type_pricelist()
         self._cc_textile_post_state_message(_("Customer approved for website shop access."))
 
-    def action_cc_textile_reject(self):
-        self.write({"cc_textile_approval_state": "rejected"})
-        self._cc_textile_post_state_message(_("Customer website shop access rejected."))
+    def action_cc_textile_open_reject_wizard(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Reject B2B Customer"),
+            "res_model": "cc.textile.reject.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {
+                "active_model": "res.partner",
+                "active_id": self.id,
+                "active_ids": self.ids,
+            },
+        }
+
+    def action_cc_textile_reject(self, reason=False):
+        vals = {"cc_textile_approval_state": "rejected"}
+        # ``reason is not False`` lets a caller explicitly clear the reason while
+        # a plain button click (no argument) keeps any existing reason untouched.
+        if reason is not False:
+            vals["cc_textile_rejection_reason"] = reason or False
+        self.write(vals)
+        for partner in self:
+            partner_reason = reason if reason is not False else partner.cc_textile_rejection_reason
+            if partner_reason:
+                partner.message_post(body=_("Customer website shop access rejected. Reason: %s", partner_reason))
+            else:
+                partner.message_post(body=_("Customer website shop access rejected."))
 
     def action_cc_textile_block(self):
         self.write({"cc_textile_approval_state": "blocked"})
         self._cc_textile_post_state_message(_("Customer website shop access blocked."))
 
     def action_cc_textile_set_pending(self):
-        self.write({"cc_textile_approval_state": "pending"})
+        self.write({
+            "cc_textile_approval_state": "pending",
+            "cc_textile_rejection_reason": False,
+        })
         self._cc_textile_post_state_message(_("Customer moved back to pending review."))
 
     def _cc_textile_post_state_message(self, body):

@@ -1,7 +1,7 @@
 {
     "name": "CC Textile Customer Approval",
     "summary": "B2B customer details and approval gate for website shop access",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Website/Website",
     "license": "LGPL-3",
     "author": "CodeCrafters",
@@ -14,6 +14,7 @@
         "data/mail_template_data.xml",
         "views/customer_type_views.xml",
         "views/res_config_settings_views.xml",
+        "views/reject_wizard_views.xml",
         "views/res_partner_views.xml",
         "views/website_templates.xml",
     ],
