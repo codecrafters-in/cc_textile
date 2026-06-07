@@ -5,7 +5,13 @@
             <form t-if="request.params.get('password_login') != '1'" class="oe_login_form" role="form" method="post" t-att-action="'/web/whatsapp/login/verify' if whatsapp_step == 'verify' else '/web/whatsapp/login/send'">
                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                 <input type="hidden" name="redirect" t-att-value="redirect"/>
+                <input type="hidden" name="whatsapp_purpose" t-att-value="whatsapp_purpose"/>
                 <input t-if="whatsapp_step == 'verify'" type="hidden" name="whatsapp_token" t-att-value="whatsapp_token"/>
+
+                <div t-if="whatsapp_step != 'verify' and whatsapp_purpose == 'signup'" class="mb-3 field-whatsapp-name">
+                    <label for="whatsapp_name" class="form-label">Your Name</label>
+                    <input type="text" name="whatsapp_name" t-att-value="whatsapp_name" id="whatsapp_name" class="form-control" required="required" placeholder="e.g. Vrutang Shah" autocomplete="name"/>
+                </div>
 
                 <div t-if="whatsapp_step != 'verify'" class="mb-3 field-whatsapp-phone">
                     <label for="whatsapp_phone" class="form-label">WhatsApp Number</label>
@@ -30,9 +36,12 @@
                 <div class="oe_login_buttons text-center d-grid mb-1 pt-3">
                     <button type="submit" class="btn btn-primary">
                         <t t-if="whatsapp_step == 'verify'">Verify and Log in</t>
+                        <t t-elif="whatsapp_purpose == 'signup'">Sign up &amp; Send Code</t>
                         <t t-else="">Send WhatsApp Code</t>
                     </button>
-                    <a t-if="whatsapp_step == 'verify'" t-attf-href="/web/login?redirect={{ redirect or '' }}" class="btn btn-link btn-sm mt-2">Use another number</a>
+                    <a t-if="whatsapp_step != 'verify' and whatsapp_purpose != 'signup'" t-att-href="'/web/login?signup=1&amp;redirect=' + (redirect or '')" class="btn btn-link btn-sm mt-2">New customer? Create an account</a>
+                    <a t-if="whatsapp_step != 'verify' and whatsapp_purpose == 'signup'" t-att-href="'/web/login?redirect=' + (redirect or '')" class="btn btn-link btn-sm mt-2">Already have an account? Log in</a>
+                    <a t-if="whatsapp_step == 'verify'" t-att-href="('/web/login?signup=1&amp;redirect=' if whatsapp_purpose == 'signup' else '/web/login?redirect=') + (redirect or '')" class="btn btn-link btn-sm mt-2">Use another number</a>
                     <a t-attf-href="/web/login?password_login=1&amp;redirect={{ redirect or '' }}" class="btn btn-link btn-sm mt-2">Log in with Email</a>
                 </div>
                 <t t-call="web.login_oauth"/>

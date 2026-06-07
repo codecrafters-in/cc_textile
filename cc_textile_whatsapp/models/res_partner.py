@@ -1,8 +1,42 @@
-from odoo import models
+from odoo import _, api, models
+from odoo.exceptions import ValidationError
 
 
 class ResPartner(models.Model):
     _inherit = "res.partner"
+
+    @api.constrains("phone", "mobile", "country_id")
+    def _check_unique_whatsapp_number(self):
+        """Two customers must not share a WhatsApp number, or login is ambiguous.
+
+        Keyed on ``phone_sanitized`` (the value the WhatsApp login resolves on)
+        and limited to top-level partners — child/delivery contacts may legitimately
+        reuse a company's number. Only fires on create/write, so existing duplicates
+        do not block an upgrade.
+        """
+        for partner in self:
+            if partner.parent_id:
+                continue
+            number = partner.phone_sanitized
+            if not number:
+                continue
+            clash = self.sudo().search(
+                [
+                    ("id", "!=", partner.id),
+                    ("parent_id", "=", False),
+                    ("phone_sanitized", "=", number),
+                ],
+                limit=1,
+            )
+            if clash:
+                raise ValidationError(
+                    _(
+                        "WhatsApp number %(number)s is already used by %(name)s. "
+                        "Each customer must have a unique WhatsApp number.",
+                        number=number,
+                        name=clash.display_name,
+                    )
+                )
 
     def _whatsapp_phone(self):
         """Return the partner's WhatsApp number in E.164, or False.

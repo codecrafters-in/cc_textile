@@ -44,6 +44,13 @@ class CCTextileWhatsAppLoginOtp(models.Model):
         readonly=True,
     )
     ip_address = fields.Char(readonly=True)
+    purpose = fields.Selection(
+        [("login", "Login"), ("signup", "Signup")],
+        default="login",
+        required=True,
+        readonly=True,
+    )
+    signup_name = fields.Char(readonly=True)
 
     @api.depends("phone_e164")
     def _compute_masked_phone(self):
@@ -54,6 +61,12 @@ class CCTextileWhatsAppLoginOtp(models.Model):
     @api.model
     def _param(self, key, default=False):
         return self.env["ir.config_parameter"].sudo().get_param(f"cc_textile_whatsapp_login.{key}", default)
+
+    @api.model
+    def _bool_param(self, key):
+        # Settings store booleans as the strings "True"/"False", so a plain
+        # truthiness check on the raw value is wrong ("False" is truthy).
+        return str(self._param(key)).strip().lower() in ("1", "true", "yes", "on", "t")
 
     @api.model
     def _int_param(self, key, default):
@@ -117,12 +130,47 @@ class CCTextileWhatsAppLoginOtp(models.Model):
                 raise UserError(_("Please wait before requesting another WhatsApp code."))
 
     @api.model
-    def create_and_send(self, phone):
-        if not self._param("enabled"):
+    def _find_login_partners(self, phone_e164):
+        """Partners whose WhatsApp number matches, as the login resolver sees them."""
+        return self.env["res.partner"].sudo().search([("phone_sanitized", "=", phone_e164)])
+
+    @api.model
+    def _classify_number(self, phone_e164):
+        """Decide what a number means *before* spending an OTP send.
+
+        Returns one of:
+        - ``"internal"``  number belongs to a staff account (WhatsApp OTP not allowed),
+        - ``"existing"``  a customer contact/user exists (login allowed),
+        - ``"none"``      no contact at all (must sign up).
+        """
+        partners = self._find_login_partners(phone_e164)
+        if not partners:
+            return "none"
+        active_users = partners.user_ids.filtered(lambda user: user.active)
+        if active_users.filtered(lambda user: user._is_internal()):
+            return "internal"
+        return "existing"
+
+    @api.model
+    def create_and_send(self, phone, purpose="login", name=None):
+        if not self._bool_param("enabled"):
             raise UserError(_("WhatsApp login is not enabled."))
         phone_e164 = self.normalize_phone(phone)
         if not phone_e164:
             raise UserError(_("Enter a valid WhatsApp number."))
+        purpose = "signup" if purpose == "signup" else "login"
+        name = (name or "").strip()
+        # Decide what the number means *before* spending an OTP send.
+        status = self._classify_number(phone_e164)
+        if status == "internal":
+            raise UserError(_("This WhatsApp number belongs to a staff account. Please use email/password login."))
+        if purpose == "signup":
+            if status != "none":
+                raise UserError(_("An account already exists for this WhatsApp number. Please log in instead."))
+            if not name:
+                raise UserError(_("Please enter your name to sign up."))
+        elif status == "none":
+            raise UserError(_("No account is linked to this WhatsApp number. Please sign up first."))
         self._check_resend_cooldown(phone_e164)
         code = f"{secrets.randbelow(1000000):06d}"
         public_token = secrets.token_urlsafe(24)
@@ -137,6 +185,8 @@ class CCTextileWhatsAppLoginOtp(models.Model):
             "last_sent_at": now,
             "max_attempts": self._int_param("max_attempts", 5),
             "ip_address": self._request_ip(),
+            "purpose": purpose,
+            "signup_name": name or False,
         }).with_context(cc_textile_whatsapp_public_token=public_token)
         try:
             message_id = otp._send_interakt_message(code)
@@ -212,13 +262,18 @@ class CCTextileWhatsAppLoginOtp(models.Model):
             return users[0]
         if len(partners) > 1:
             raise AccessDenied(_("Multiple customers use this WhatsApp number. Please contact support."))
-        if not self._param("auto_create_portal", True):
-            raise AccessDenied(_("No customer account is linked to this WhatsApp number."))
-        partner = partners[:1] or Partner.create({
-            "name": self.phone_e164,
-            "phone": self.phone_e164,
-        })
-        return self._create_portal_user(partner)
+        if self.purpose == "signup":
+            # Brand-new customer: create the contact (with the name they gave) and user.
+            partner = partners[:1] or Partner.create({
+                "name": (self.signup_name or "").strip() or self.phone_e164,
+                "phone": self.phone_e164,
+            })
+            return self._create_portal_user(partner)
+        # Login: an existing contact may not have a portal user yet (e.g. created in
+        # the backend). Create the user for them, but never a brand-new contact.
+        if partners:
+            return self._create_portal_user(partners[:1])
+        raise AccessDenied(_("No account is linked to this WhatsApp number. Please sign up first."))
 
     def _create_portal_user(self, partner):
         login = f"whatsapp:{self.phone_e164}"

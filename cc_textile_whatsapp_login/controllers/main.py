@@ -11,10 +11,15 @@ _logger = logging.getLogger(__name__)
 
 
 def _whatsapp_login_defaults():
+    purpose = request.params.get("whatsapp_purpose")
+    if purpose not in ("login", "signup"):
+        purpose = "signup" if request.params.get("signup") == "1" else "login"
     return {
         "whatsapp_phone": request.params.get("whatsapp_phone"),
         "whatsapp_token": request.params.get("whatsapp_token"),
         "whatsapp_step": request.params.get("whatsapp_step") or "send",
+        "whatsapp_purpose": purpose,
+        "whatsapp_name": request.params.get("whatsapp_name"),
     }
 
 
@@ -46,18 +51,24 @@ class CCTextileWhatsAppLogin(http.Controller):
         response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
         return response
 
-    @http.route("/web/whatsapp/login/send", type="http", auth="none", methods=["POST"], website=True, sitemap=False)
+    @http.route("/web/whatsapp/login/send", type="http", auth="public", methods=["POST"], website=True, sitemap=False)
     def whatsapp_login_send(self, **post):
         ensure_db()
         phone = (post.get("whatsapp_phone") or "").strip()
+        name = (post.get("whatsapp_name") or "").strip()
+        purpose = "signup" if post.get("whatsapp_purpose") == "signup" else "login"
         redirect = post.get("redirect")
         try:
-            otp = request.env["cc.textile.whatsapp.login.otp"].sudo().create_and_send(phone)
+            otp = request.env["cc.textile.whatsapp.login.otp"].sudo().create_and_send(
+                phone, purpose=purpose, name=name
+            )
         except Exception as error:  # noqa: BLE001 - public route must not expose internals
             _logger.info("WhatsApp login OTP request failed: %s", error)
             return self._render_login({
                 "error": str(error),
                 "whatsapp_phone": phone,
+                "whatsapp_name": name,
+                "whatsapp_purpose": purpose,
                 "redirect": redirect,
             })
         return self._render_login({
@@ -65,10 +76,11 @@ class CCTextileWhatsAppLogin(http.Controller):
             "whatsapp_step": "verify",
             "whatsapp_phone": otp.phone_e164,
             "whatsapp_token": otp.get_public_token(),
+            "whatsapp_purpose": purpose,
             "redirect": redirect,
         })
 
-    @http.route("/web/whatsapp/login/verify", type="http", auth="none", methods=["POST"], website=True, sitemap=False)
+    @http.route("/web/whatsapp/login/verify", type="http", auth="public", methods=["POST"], website=True, sitemap=False)
     def whatsapp_login_verify(self, **post):
         ensure_db()
         token = (post.get("whatsapp_token") or "").strip()
@@ -85,7 +97,10 @@ class CCTextileWhatsAppLogin(http.Controller):
             }
             auth_info = request.session.authenticate(request.env, credential)
             request.params["login_success"] = True
-            return request.redirect(_get_login_redirect_url(auth_info["uid"], redirect=redirect))
+            # Portal customers have no backend access; land them on the portal home
+            # instead of the generic "You are logged in" page.
+            target = redirect or "/my/home"
+            return request.redirect(_get_login_redirect_url(auth_info["uid"], redirect=target))
         except Exception as error:  # noqa: BLE001 - public route must not expose internals
             _logger.info("WhatsApp login OTP verify failed: %s", error)
             otp = Otp.search_by_public_token(token)
@@ -94,6 +109,7 @@ class CCTextileWhatsAppLogin(http.Controller):
                 "whatsapp_step": "verify" if otp else "send",
                 "whatsapp_phone": otp.phone_e164 if otp else post.get("whatsapp_phone"),
                 "whatsapp_token": token if otp else False,
+                "whatsapp_purpose": otp.purpose if otp else post.get("whatsapp_purpose"),
                 "redirect": redirect,
             })
 

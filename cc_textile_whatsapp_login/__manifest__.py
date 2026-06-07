@@ -13,6 +13,7 @@
     ],
     "data": [
         "security/ir.model.access.csv",
+        "data/config_parameters.xml",
         "views/res_config_settings_views.xml",
         "views/login_templates.xml",
     ],

@@ -2,7 +2,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from odoo import fields
-from odoo.exceptions import AccessDenied, UserError
+from odoo.exceptions import AccessDenied, UserError, ValidationError
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 
 
@@ -27,7 +27,7 @@ class TestWhatsAppLogin(TransactionCase):
             "phone": "+91 98765 43210",
         })
 
-    def _create_sent_otp(self, phone="+919876543210", code="123456"):
+    def _create_sent_otp(self, phone="+919876543210", code="123456", purpose="login", signup_name=False):
         token = "public-token"
         return self.Otp.create({
             "phone_e164": phone,
@@ -37,6 +37,8 @@ class TestWhatsAppLogin(TransactionCase):
             "expires_at": fields.Datetime.now() + timedelta(minutes=5),
             "last_sent_at": fields.Datetime.now(),
             "max_attempts": 5,
+            "purpose": purpose,
+            "signup_name": signup_name,
         })
 
     def test_verify_existing_portal_user(self):
@@ -78,41 +80,83 @@ class TestWhatsAppLogin(TransactionCase):
         otp = self.Otp.browse(otp.id)
         self.assertEqual(otp.state, "expired")
 
-    def test_duplicate_phone_is_rejected(self):
+    def test_duplicate_phone_is_blocked_by_constraint(self):
+        # Two customers can no longer share a WhatsApp number (unique constraint).
         user_2 = new_test_user(
             self.env,
             login="cc_textile_whatsapp_portal_2",
             groups="base.group_portal",
             password="password",
         )
-        user_2.partner_id.phone = "+91 98765 43210"
-        self._create_sent_otp()
-
-        with self.assertRaises(AccessDenied):
-            self.Otp.verify_for_login("public-token", "123456")
+        with self.assertRaises(ValidationError):
+            user_2.partner_id.phone = "+91 98765 43210"
 
     def test_internal_user_phone_is_not_allowed(self):
-        self.env.ref("base.user_admin").partner_id.phone = "+91 98765 43210"
+        # Clear the portal contact first so the number is free for the admin.
         self.portal_user.partner_id.phone = False
+        self.env.ref("base.user_admin").partner_id.phone = "+91 98765 43210"
         self._create_sent_otp()
 
         with self.assertRaises(AccessDenied):
             self.Otp.verify_for_login("public-token", "123456")
 
-    def test_auto_creates_portal_user_for_new_phone(self):
-        self._create_sent_otp(phone="+919111111111")
+    def test_login_internal_number_rejected_without_sending(self):
+        self.env.ref("base.user_admin").partner_id.phone = "+91 97777 77777"
+        with patch.object(type(self.Otp), "_send_interakt_message", return_value="msg-1") as send:
+            with self.assertRaises(UserError):
+                self.Otp.create_and_send("+91 97777 77777", purpose="login")
+        send.assert_not_called()
+
+    def test_signup_creates_portal_user_with_given_name(self):
+        self._create_sent_otp(phone="+919111111111", purpose="signup", signup_name="New Customer")
 
         _otp, user = self.Otp.verify_for_login("public-token", "123456")
 
         self.assertEqual(user.login, "whatsapp:+919111111111")
+        self.assertEqual(user.partner_id.name, "New Customer")
         self.assertTrue(user.has_group("base.group_portal"))
         self.assertFalse(user._is_internal())
 
-    def test_create_and_send_uses_interakt_without_storing_plain_code(self):
+    def test_login_for_existing_contact_without_user_creates_user(self):
+        # An admin-created contact (no portal user yet) can still log in.
+        partner = self.env["res.partner"].create({
+            "name": "Backend Customer",
+            "phone": "+91 93333 33333",
+        })
+        self.assertFalse(partner.user_ids)
+        self._create_sent_otp(phone="+919333333333", purpose="login")
+
+        _otp, user = self.Otp.verify_for_login("public-token", "123456")
+
+        self.assertEqual(user.partner_id, partner)
+        self.assertTrue(user.has_group("base.group_portal"))
+
+    def test_login_unknown_number_is_rejected_without_sending(self):
         with patch.object(type(self.Otp), "_send_interakt_message", return_value="msg-1") as send:
-            otp = self.Otp.create_and_send("+91 90000 00000")
+            with self.assertRaises(UserError):
+                self.Otp.create_and_send("+91 95555 55555", purpose="login")
+        send.assert_not_called()
+
+    def test_signup_existing_number_is_rejected_without_sending(self):
+        # portal_user already owns +91 98765 43210.
+        with patch.object(type(self.Otp), "_send_interakt_message", return_value="msg-1") as send:
+            with self.assertRaises(UserError):
+                self.Otp.create_and_send("+91 98765 43210", purpose="signup", name="Someone")
+        send.assert_not_called()
+
+    def test_signup_requires_name(self):
+        with patch.object(type(self.Otp), "_send_interakt_message", return_value="msg-1") as send:
+            with self.assertRaises(UserError):
+                self.Otp.create_and_send("+91 96666 66666", purpose="signup", name="")
+        send.assert_not_called()
+
+    def test_create_and_send_signup_uses_interakt_without_storing_plain_code(self):
+        with patch.object(type(self.Otp), "_send_interakt_message", return_value="msg-1") as send:
+            otp = self.Otp.create_and_send("+91 90000 00000", purpose="signup", name="Brand New")
 
         send.assert_called_once()
+        self.assertEqual(otp.purpose, "signup")
+        self.assertEqual(otp.signup_name, "Brand New")
         self.assertTrue(otp.get_public_token())
         self.assertEqual(otp.interakt_message_id, "msg-1")
         self.assertNotIn("000000", otp.code_hash)

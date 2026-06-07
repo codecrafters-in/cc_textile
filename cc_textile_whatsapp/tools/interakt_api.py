@@ -105,8 +105,14 @@ class InteraktApi:
         except urllib.error.HTTPError as error:
             body = error.read().decode() if error.fp else ""
             self._log("Interakt HTTP error %s" % error.code, body)
+            detail = self._error_detail(body)
+            message = (
+                _("Interakt rejected the message (HTTP %(code)s): %(detail)s", code=error.code, detail=detail)
+                if detail
+                else _("Interakt rejected the message (HTTP %s).", error.code)
+            )
             raise InteraktError(
-                _("Interakt rejected the message (HTTP %s).", error.code),
+                message,
                 self._failure_type_from_status(error.code),
                 body,
             )
@@ -123,6 +129,24 @@ class InteraktApi:
                 result,
             )
         return self._extract_uid(result)
+
+    @staticmethod
+    def _error_detail(body):
+        """Pull a human-readable reason out of Interakt's error response body."""
+        if not body:
+            return ""
+        try:
+            data = json.loads(body)
+        except json.JSONDecodeError:
+            return body.strip()[:300]
+        if isinstance(data, dict):
+            for key in ("message", "error", "detail", "description"):
+                if data.get(key):
+                    return str(data[key])[:300]
+            errors = data.get("errors")
+            if errors:
+                return json.dumps(errors)[:300]
+        return json.dumps(data)[:300]
 
     @staticmethod
     def _parse(body):

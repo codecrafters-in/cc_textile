@@ -6,6 +6,7 @@ class ResConfigSettings(models.TransientModel):
 
     cc_textile_whatsapp_login_enabled = fields.Boolean(
         string="Enable WhatsApp Login",
+        default=True,
         config_parameter="cc_textile_whatsapp_login.enabled",
     )
     cc_textile_whatsapp_default_country_code = fields.Char(

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Enable WhatsApp login out of the box. noupdate so an admin who turns it
+         off in Settings is not overridden on the next module upgrade. -->
+    <data noupdate="1">
+        <record id="config_whatsapp_login_enabled" model="ir.config_parameter">
+            <field name="key">cc_textile_whatsapp_login.enabled</field>
+            <field name="value">True</field>
+        </record>
+    </data>
+</odoo>
