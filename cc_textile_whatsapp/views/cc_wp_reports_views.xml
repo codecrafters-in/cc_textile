@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cc_wp_reports_view_form" model="ir.ui.view">
+        <field name="name">cc.wp.reports.form</field>
+        <field name="model">cc.wp.reports</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger"
+                            invisible="active"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. Account Approved"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="model_id" options="{'no_create': True}"/>
+                            <field name="model" invisible="1"/>
+                            <field name="code"/>
+                            <field name="category"/>
+                            <field name="phone_field" placeholder="partner_id"/>
+                        </group>
+                        <group>
+                            <field name="report_type" widget="radio"/>
+                            <field name="interakt_template_name" invisible="report_type != 'template'"
+                                   required="report_type == 'template'"/>
+                            <field name="lang_code" invisible="report_type != 'template'"/>
+                            <field name="active"/>
+                            <field name="sequence"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-warning" role="alert" invisible="report_type != 'free_text'">
+                        Free-text messages are only delivered inside an open 24h customer-service
+                        window. Use an Interakt template for proactive messages.
+                    </div>
+                    <notebook>
+                        <page string="Body" name="body">
+                            <field name="body" placeholder="Message body with {{1}} or {{name}} placeholders..."/>
+                            <field name="footer_text" placeholder="Footer (optional)"/>
+                        </page>
+                        <page string="Variables" name="variables">
+                            <field name="variable_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="line_type"/>
+                                    <field name="name"/>
+                                    <field name="field_type"/>
+                                    <field name="field_name"
+                                           invisible="field_type != 'field'"
+                                           required="field_type == 'field'"/>
+                                    <field name="demo_value"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Access" name="access">
+                            <group>
+                                <field name="group_ids" widget="many2many_tags"/>
+                                <field name="domain" widget="domain" options="{'model': 'model'}"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="cc_wp_reports_view_list" model="ir.ui.view">
+        <field name="name">cc.wp.reports.list</field>
+        <field name="model">cc.wp.reports</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="model_id"/>
+                <field name="report_type"/>
+                <field name="interakt_template_name"/>
+                <field name="category"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="cc_wp_reports_view_search" model="ir.ui.view">
+        <field name="name">cc.wp.reports.search</field>
+        <field name="model">cc.wp.reports</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="model_id"/>
+                <filter name="templates" string="Templates" domain="[('report_type', '=', 'template')]"/>
+                <filter name="free_text" string="Free Text" domain="[('report_type', '=', 'free_text')]"/>
+                <separator/>
+                <filter name="group_model" string="Model" context="{'group_by': 'model_id'}"/>
+                <filter name="group_category" string="Category" context="{'group_by': 'category'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="cc_wp_reports_action" model="ir.actions.act_window">
+        <field name="name">WhatsApp Reports</field>
+        <field name="res_model">cc.wp.reports</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

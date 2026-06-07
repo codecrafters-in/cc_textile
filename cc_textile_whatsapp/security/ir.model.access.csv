@@ -1,0 +1,10 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_cc_wp_account_user,cc.wp.account user,model_cc_wp_account,group_cc_whatsapp_user,1,0,0,0
+access_cc_wp_account_admin,cc.wp.account admin,model_cc_wp_account,group_cc_whatsapp_admin,1,1,1,1
+access_cc_wp_reports_user,cc.wp.reports user,model_cc_wp_reports,group_cc_whatsapp_user,1,0,0,0
+access_cc_wp_reports_admin,cc.wp.reports admin,model_cc_wp_reports,group_cc_whatsapp_admin,1,1,1,1
+access_cc_wp_reports_variable_user,cc.wp.reports.variable user,model_cc_wp_reports_variable,group_cc_whatsapp_user,1,0,0,0
+access_cc_wp_reports_variable_admin,cc.wp.reports.variable admin,model_cc_wp_reports_variable,group_cc_whatsapp_admin,1,1,1,1
+access_cc_wp_message_user,cc.wp.message user,model_cc_wp_message,group_cc_whatsapp_user,1,1,1,0
+access_cc_wp_message_admin,cc.wp.message admin,model_cc_wp_message,group_cc_whatsapp_admin,1,1,1,1
+access_cc_wp_composer_user,cc.wp.composer user,model_cc_wp_composer,group_cc_whatsapp_user,1,1,1,1

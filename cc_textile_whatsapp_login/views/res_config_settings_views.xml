@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_whatsapp_login" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.cc.textile.whatsapp.login</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="website_sale.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <setting id="ecommerce_access_setting" position="after">
+                <setting id="cc_textile_whatsapp_login_setting"
+                         string="WhatsApp Login"
+                         help="Let customers sign in with a one-time code sent over WhatsApp (Interakt).">
+                    <field name="cc_textile_whatsapp_login_enabled"/>
+                    <div class="content-group mt16"
+                         invisible="not cc_textile_whatsapp_login_enabled">
+                        <div class="row mb-2">
+                            <label for="cc_textile_whatsapp_default_country_code"
+                                   class="col-lg-6 o_light_label"/>
+                            <field name="cc_textile_whatsapp_default_country_code"
+                                   class="col-lg-6"/>
+                        </div>
+                        <div class="row mb-2">
+                            <label for="cc_textile_whatsapp_otp_validity_minutes"
+                                   class="col-lg-6 o_light_label"/>
+                            <field name="cc_textile_whatsapp_otp_validity_minutes"
+                                   class="col-lg-6"/>
+                        </div>
+                        <div class="row mb-2">
+                            <label for="cc_textile_whatsapp_resend_cooldown_seconds"
+                                   class="col-lg-6 o_light_label"/>
+                            <field name="cc_textile_whatsapp_resend_cooldown_seconds"
+                                   class="col-lg-6"/>
+                        </div>
+                        <div class="row mb-2">
+                            <label for="cc_textile_whatsapp_max_attempts"
+                                   class="col-lg-6 o_light_label"/>
+                            <field name="cc_textile_whatsapp_max_attempts"
+                                   class="col-lg-6"/>
+                        </div>
+                        <div class="row mb-2">
+                            <field name="cc_textile_whatsapp_auto_create_portal"
+                                   class="col-auto ms-3 me-1"/>
+                            <label for="cc_textile_whatsapp_auto_create_portal"
+                                   class="col o_light_label"/>
+                        </div>
+                        <div class="text-muted mt-2">
+                            <i class="fa fa-info-circle me-1" role="img"/>
+                            Set the Interakt API key under
+                            <b>WhatsApp &#8250; Configuration &#8250; Accounts</b>.
+                        </div>
+                    </div>
+                </setting>
+            </setting>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_cc_whatsapp_root" name="WhatsApp" sequence="90"
+              web_icon="cc_textile_whatsapp,static/description/icon.png"
+              groups="group_cc_whatsapp_user"/>
+
+    <menuitem id="menu_cc_whatsapp_messages" name="Messages" parent="menu_cc_whatsapp_root"
+              action="cc_wp_message_action" sequence="10"/>
+
+    <menuitem id="menu_cc_whatsapp_config" name="Configuration" parent="menu_cc_whatsapp_root"
+              sequence="90" groups="group_cc_whatsapp_admin"/>
+
+    <menuitem id="menu_cc_whatsapp_reports" name="Reports" parent="menu_cc_whatsapp_config"
+              action="cc_wp_reports_action" sequence="10"/>
+
+    <menuitem id="menu_cc_whatsapp_accounts" name="Accounts" parent="menu_cc_whatsapp_config"
+              action="cc_wp_account_action" sequence="20"/>
+</odoo>

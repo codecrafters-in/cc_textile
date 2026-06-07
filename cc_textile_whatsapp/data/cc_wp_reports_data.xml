@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+
+    <!-- =========================  OTP  ========================= -->
+    <record id="report_otp" model="cc.wp.reports">
+        <field name="name">Login OTP</field>
+        <field name="code">otp</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">login_otp</field>
+        <field name="lang_code">en</field>
+        <field name="category">otp</field>
+        <field name="body">Your login code is {{code}}. It expires in {{minutes}} minutes.</field>
+    </record>
+    <record id="report_otp_var_code" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_otp"/>
+        <field name="name">code</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">10</field>
+        <field name="demo_value">123456</field>
+    </record>
+    <record id="report_otp_var_button" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_otp"/>
+        <field name="name">code</field>
+        <field name="line_type">button</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">10</field>
+        <field name="demo_value">123456</field>
+    </record>
+    <record id="report_otp_var_minutes" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_otp"/>
+        <field name="name">minutes</field>
+        <field name="line_type">none</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">20</field>
+        <field name="demo_value">5</field>
+    </record>
+
+    <!-- ====================  SIGNUP PENDING  ==================== -->
+    <record id="report_signup_pending" model="cc.wp.reports">
+        <field name="name">Signup Pending</field>
+        <field name="code">signup_pending</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">signup_pending</field>
+        <field name="lang_code">en</field>
+        <field name="category">signup_pending</field>
+        <field name="body">Hello {{name}}
+
+Thank you for your inquiry.
+
+Your wholesale account request has been received successfully ✅
+
+Our team is reviewing your details
+Thank you 🙏</field>
+    </record>
+    <record id="report_signup_pending_var_name" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_signup_pending"/>
+        <field name="name">name</field>
+        <field name="line_type">body</field>
+        <field name="field_type">field</field>
+        <field name="field_name">name</field>
+        <field name="sequence">10</field>
+    </record>
+
+    <!-- ======================  APPROVED  ======================= -->
+    <record id="report_approved" model="cc.wp.reports">
+        <field name="name">Account Approved</field>
+        <field name="code">approved</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">approved</field>
+        <field name="lang_code">en</field>
+        <field name="category">approved</field>
+        <field name="body">Congratulations {{name}}
+
+Your account has been Approved
+You can now:
+✔️ View collection &amp; price
+✔️ Place orders directly
+✔️ Receive new launch updates
+
+🔗 Login Here:
+{{website_link}}
+
+If you face any issue, reply on this WhatsApp anytime 😊</field>
+    </record>
+    <record id="report_approved_var_name" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_approved"/>
+        <field name="name">name</field>
+        <field name="line_type">body</field>
+        <field name="field_type">field</field>
+        <field name="field_name">name</field>
+        <field name="sequence">10</field>
+    </record>
+    <record id="report_approved_var_link" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_approved"/>
+        <field name="name">website_link</field>
+        <field name="line_type">body</field>
+        <field name="field_type">portal_url</field>
+        <field name="sequence">20</field>
+    </record>
+
+    <!-- ======================  REJECTED  ======================= -->
+    <record id="report_rejected" model="cc.wp.reports">
+        <field name="name">Account Rejected</field>
+        <field name="code">rejected</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">rejected</field>
+        <field name="lang_code">en</field>
+        <field name="category">rejected</field>
+        <field name="body">Currently, your account request could not be approved
+
+Reason: {{reason}}
+
+Thank you for understanding 🙏</field>
+    </record>
+    <record id="report_rejected_var_reason" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_rejected"/>
+        <field name="name">reason</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">10</field>
+        <field name="demo_value">Incomplete details</field>
+    </record>
+
+    <!-- ==================  REJECTED (NO REASON)  ================ -->
+    <record id="report_rejected_no_reason" model="cc.wp.reports">
+        <field name="name">Account Rejected (No Reason)</field>
+        <field name="code">rejected_no_reason</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">rejected_no_reason</field>
+        <field name="lang_code">en</field>
+        <field name="category">rejected</field>
+        <field name="body">Currently, your account request could not be approved
+
+Please reply on this WhatsApp to know the reason and how to proceed.
+
+Thank you for understanding 🙏</field>
+    </record>
+
+</odoo>

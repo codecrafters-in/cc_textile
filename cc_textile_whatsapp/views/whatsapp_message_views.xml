@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cc_wp_message_view_list" model="ir.ui.view">
+        <field name="name">cc.wp.message.list</field>
+        <field name="model">cc.wp.message</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="state == 'error'" decoration-success="state in ('delivered', 'read')"
+                  decoration-muted="state == 'cancel'" create="false">
+                <field name="create_date"/>
+                <field name="mobile_number"/>
+                <field name="report_id"/>
+                <field name="category"/>
+                <field name="message_type"/>
+                <field name="state" widget="badge"
+                       decoration-success="state in ('sent', 'delivered', 'read')"
+                       decoration-danger="state == 'error'"/>
+                <field name="failure_reason" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="cc_wp_message_view_form" model="ir.ui.view">
+        <field name="name">cc.wp.message.form</field>
+        <field name="model">cc.wp.message</field>
+        <field name="arch" type="xml">
+            <form create="false">
+                <header>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="outgoing,sent,delivered,read"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="mobile_number"/>
+                            <field name="report_id"/>
+                            <field name="account_id"/>
+                            <field name="category"/>
+                            <field name="message_type"/>
+                        </group>
+                        <group>
+                            <field name="interakt_msg_uid"/>
+                            <field name="webhook_status"/>
+                            <field name="failure_type" invisible="state != 'error'"/>
+                            <field name="failure_reason" invisible="state != 'error'"/>
+                        </group>
+                    </group>
+                    <separator string="Body"/>
+                    <field name="body"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="cc_wp_message_action" model="ir.actions.act_window">
+        <field name="name">WhatsApp Messages</field>
+        <field name="res_model">cc.wp.message</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Composer wizard -->
+    <record id="cc_wp_composer_view_form" model="ir.ui.view">
+        <field name="name">cc.wp.composer.form</field>
+        <field name="model">cc.wp.composer</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="res_model" invisible="1"/>
+                <field name="res_ids" invisible="1"/>
+                <field name="batch_mode" invisible="1"/>
+                <field name="free_text_count" invisible="1"/>
+                <group>
+                    <field name="report_id" options="{'no_create': True}"/>
+                    <field name="phone" invisible="batch_mode"/>
+                </group>
+                <group string="Content">
+                    <field name="free_text_1" invisible="free_text_count &lt; 1"/>
+                    <field name="free_text_2" invisible="free_text_count &lt; 2"/>
+                    <field name="free_text_3" invisible="free_text_count &lt; 3"/>
+                    <field name="free_text_4" invisible="free_text_count &lt; 4"/>
+                    <field name="free_text_5" invisible="free_text_count &lt; 5"/>
+                </group>
+                <separator string="Preview"/>
+                <field name="preview"/>
+                <footer>
+                    <button name="action_send" type="object" string="Send" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>
