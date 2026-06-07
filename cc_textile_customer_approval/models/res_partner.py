@@ -1,7 +1,11 @@
+import logging
+
 from markupsafe import Markup
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+
+_logger = logging.getLogger(__name__)
 
 
 class ResPartner(models.Model):
@@ -117,6 +121,7 @@ class ResPartner(models.Model):
         })
         self._cc_textile_apply_customer_type_pricelist()
         self._cc_textile_post_state_message(_("Customer approved for website shop access."))
+        self._cc_textile_send_whatsapp("approved")
 
     def action_cc_textile_open_reject_wizard(self):
         self.ensure_one()
@@ -144,8 +149,10 @@ class ResPartner(models.Model):
             partner_reason = reason if reason is not False else partner.cc_textile_rejection_reason
             if partner_reason:
                 partner.message_post(body=_("Customer website shop access rejected. Reason: %s", partner_reason))
+                partner._cc_textile_send_whatsapp("rejected", values={"reason": partner_reason})
             else:
                 partner.message_post(body=_("Customer website shop access rejected."))
+                partner._cc_textile_send_whatsapp("rejected_no_reason")
 
     def action_cc_textile_block(self):
         self.write({"cc_textile_approval_state": "blocked"})
@@ -161,6 +168,25 @@ class ResPartner(models.Model):
     def _cc_textile_post_state_message(self, body):
         for partner in self:
             partner.message_post(body=body)
+
+    def _cc_textile_send_whatsapp(self, code, values=None):
+        """Best-effort WhatsApp send through the engine; never blocks the flow.
+
+        ``code`` is the cc.wp.reports code (e.g. 'signup_pending'); variables of
+        type *field* are resolved from the partner automatically.
+        """
+        if "cc.wp.reports" not in self.env:
+            return
+        report = self.env["cc.wp.reports"].sudo()._get_report(code)
+        if not report:
+            return
+        for partner in self:
+            if not partner._whatsapp_phone():
+                continue
+            try:
+                report.send(partner, values=values)
+            except Exception:  # noqa: BLE001 - notifications must never break the flow
+                _logger.exception("cc_textile_customer_approval: WhatsApp '%s' send failed", code)
 
     def _cc_textile_reviewer_users(self):
         user_ids = self.env["ir.config_parameter"].sudo().get_param(
