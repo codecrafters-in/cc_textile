@@ -1,3 +1,4 @@
+import base64
 import json
 import logging
 
@@ -53,34 +54,48 @@ def _cc_textile_state_message(partner):
     }
 
 
+def _cc_textile_truthy(value):
+    return str(value).strip().lower() in ("1", "yes", "true", "on")
+
+
 def _cc_textile_validate_approval_details(partner):
     required = [
-        (partner.commercial_company_name or partner.company_name, _("Company Name")),
-        (partner.phone, _("Phone")),
-        (partner.vat, _("GST Number")),
-        (partner.street, _("Street and Number")),
+        (partner.commercial_company_name or partner.company_name, _("Shop Name")),
+        (partner.phone, _("WhatsApp Number")),
         (partner.city, _("City")),
         (partner.state_id, _("State")),
-        (partner.zip, _("Zip Code")),
+        (partner.cc_textile_business_type, _("Business Type")),
+        (partner.cc_textile_interested_product, _("Interested Product")),
     ]
     missing = [label for value, label in required if not value]
+    if partner.cc_textile_gst_available and not partner.vat:
+        missing.append(_("GST Number"))
+    if partner.cc_textile_interested_product == "other" and not partner.cc_textile_interested_product_other:
+        missing.append(_("Other Requirement"))
     if missing:
-        return _("Please save these standard account fields first: %s", ", ".join(missing))
+        return _("Please save these account fields first: %s", ", ".join(missing))
     return False
 
 
 def _cc_textile_validate_approval_form(form_data):
     required = [
-        ("company_name", _("Company Name")),
-        ("phone", _("Phone")),
-        ("vat", _("GST Number")),
-        ("street", _("Street and Number")),
+        ("company_name", _("Shop Name")),
+        ("phone", _("WhatsApp Number")),
         ("city", _("City")),
         ("state_id", _("State")),
-        ("zip", _("Zip Code")),
+        ("cc_textile_business_type", _("Business Type")),
+        ("cc_textile_interested_product", _("Interested Product")),
     ]
     missing_fields = [field_name for field_name, _label in required if not form_data.get(field_name)]
     missing_labels = [label for field_name, label in required if not form_data.get(field_name)]
+    if _cc_textile_truthy(form_data.get("cc_textile_gst_available")) and not form_data.get("vat"):
+        missing_fields.append("vat")
+        missing_labels.append(_("GST Number"))
+    if form_data.get("cc_textile_interested_product") == "other" and not (
+        form_data.get("cc_textile_interested_product_other") or ""
+    ).strip():
+        missing_fields.append("cc_textile_interested_product_other")
+        missing_labels.append(_("Other Requirement"))
     if missing_labels:
         return missing_fields, _("Please fill before submitting for approval: %s", ", ".join(missing_labels))
     return [], False
@@ -99,6 +114,10 @@ def _cc_textile_standard_details_snapshot(partner):
         "state_id": partner.state_id.id,
         "country_id": partner.country_id.id,
         "zip": partner.zip,
+        "business_type": partner.cc_textile_business_type or False,
+        "gst_available": partner.cc_textile_gst_available,
+        "interested_product": partner.cc_textile_interested_product or False,
+        "interested_product_other": partner.cc_textile_interested_product_other or False,
     }
 
 
@@ -118,7 +137,50 @@ def _cc_textile_submitted_details_snapshot(form_data):
         "state_id": _int_or_false(form_data.get("state_id")),
         "country_id": _int_or_false(form_data.get("country_id")),
         "zip": (form_data.get("zip") or form_data.get("zipcode") or "").strip() or False,
+        "business_type": (form_data.get("cc_textile_business_type") or "").strip() or False,
+        "gst_available": _cc_textile_truthy(form_data.get("cc_textile_gst_available")),
+        "interested_product": (form_data.get("cc_textile_interested_product") or "").strip() or False,
+        "interested_product_other": (form_data.get("cc_textile_interested_product_other") or "").strip() or False,
     }
+
+
+def _cc_textile_apply_business_fields(partner, form_data):
+    """Persist the B2B lead-qualification fields the parent address flow ignores.
+
+    These fields are intentionally kept out of ``_get_frontend_writable_fields``
+    so customers cannot set them through the generic address endpoint; we write
+    them here under sudo from validated form values.
+    """
+    interested_product = (form_data.get("cc_textile_interested_product") or "").strip() or False
+    gst_available = _cc_textile_truthy(form_data.get("cc_textile_gst_available"))
+    vals = {
+        "cc_textile_business_type": (form_data.get("cc_textile_business_type") or "").strip() or False,
+        "cc_textile_interested_product": interested_product,
+        "cc_textile_gst_available": gst_available,
+        "cc_textile_interested_product_other": (
+            (form_data.get("cc_textile_interested_product_other") or "").strip() or False
+            if interested_product == "other"
+            else False
+        ),
+    }
+    if not gst_available:
+        vals["vat"] = False
+    # The business card is stored on ``cc_textile_business_card`` (defined by
+    # cc_textile_tablet_sales, which depends on this module — so we cannot depend
+    # back on it). Write it only when that field is actually present.
+    files = getattr(request.httprequest, "files", None)
+    upload = files.get("cc_textile_business_card") if files else None
+    if upload and upload.filename and "cc_textile_business_card" in partner._fields:
+        vals["cc_textile_business_card"] = base64.b64encode(upload.read())
+        if "cc_textile_business_card_filename" in partner._fields:
+            vals["cc_textile_business_card_filename"] = upload.filename
+    partner.write(vals)
+    # Auto-map the Customer Type from the declared business type (pre-fill only;
+    # a reviewer's explicit choice is never overwritten).
+    if not partner.cc_textile_customer_type_id:
+        customer_type = partner._cc_textile_customer_type_from_business_type()
+        if customer_type:
+            partner.cc_textile_customer_type_id = customer_type
 
 
 class CCTextileAuthSignupHome(AuthSignupHome):
@@ -143,6 +205,19 @@ class CCTextileAuthSignupHome(AuthSignupHome):
 
 
 class CCTextileCustomerPortal(CustomerPortal):
+    # This module is B2B-only: every portal user is an approval customer who logs
+    # in via WhatsApp OTP and may have no email. Relax the core mandatory-field
+    # set so Email/Street/Zip/Country are optional while WhatsApp number (phone),
+    # name, city and state stay required.
+    def _get_mandatory_address_fields(self, country_sudo):
+        return {"city", "state_id"}
+
+    def _get_mandatory_billing_address_fields(self, country_sudo):
+        return {"name", "phone"} | self._get_mandatory_address_fields(country_sudo)
+
+    def _get_mandatory_delivery_address_fields(self, country_sudo):
+        return {"name", "phone"} | self._get_mandatory_address_fields(country_sudo)
+
     def _prepare_my_account_rendering_values(self, **kwargs):
         values = super()._prepare_my_account_rendering_values(**kwargs)
         values.update({
@@ -165,6 +240,10 @@ class CCTextileCustomerPortal(CustomerPortal):
     def portal_address_submit(self, partner_id=None, **form_data):
         partner = _cc_textile_current_customer_partner()
         is_approval_submit = partner and form_data.get("cc_textile_approval_submit") == "1"
+        # Email is optional on this B2B form (WhatsApp customers may have none). Keep
+        # any email the customer already has instead of wiping it when left blank.
+        if is_approval_submit and partner.email and not (form_data.get("email") or "").strip():
+            form_data["email"] = partner.email
         before = _cc_textile_standard_details_snapshot(partner) if partner else {}
         _logger.info(
             "CC Textile approval submit received: partner=%s is_approval_submit=%s fields=%s",
@@ -203,6 +282,7 @@ class CCTextileCustomerPortal(CustomerPortal):
         submitted = _cc_textile_submitted_details_snapshot(form_data)
         approval_partner = updated_partner or partner
         approval_partner.invalidate_recordset()
+        _cc_textile_apply_business_fields(approval_partner, form_data)
         error = _cc_textile_validate_approval_details(approval_partner)
         if error:
             _logger.info("CC Textile approval submit post-save validation failed: partner=%s error=%s", approval_partner.id, error)

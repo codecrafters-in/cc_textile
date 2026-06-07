@@ -5,6 +5,15 @@
         <field name="model">res.partner</field>
         <field name="inherit_id" ref="base.view_partner_form"/>
         <field name="arch" type="xml">
+            <!-- WhatsApp-OTP customers have no email, but the core form marks email
+                 required whenever the contact is a user (required="user_ids"),
+                 blocking reviewers from saving/approving. Drop that requirement. -->
+            <xpath expr="//field[@name='email'][not(@context)]" position="attributes">
+                <attribute name="required">0</attribute>
+            </xpath>
+            <xpath expr="//field[@name='email'][@context=&quot;{'gravatar_image': True}&quot;]" position="attributes">
+                <attribute name="required">0</attribute>
+            </xpath>
             <xpath expr="//div[@name='button_box']" position="inside">
                 <button name="action_cc_textile_approve" type="object" string="Approve B2B" class="oe_stat_button" icon="fa-check" invisible="cc_textile_approval_state == 'approved'"/>
                 <button name="action_cc_textile_open_reject_wizard" type="object" string="Reject B2B" class="oe_stat_button" icon="fa-ban" invisible="cc_textile_approval_state == 'rejected'"/>
@@ -16,6 +25,10 @@
                 <field name="cc_textile_approval_state"/>
                 <field name="cc_textile_details_submitted"/>
                 <field name="cc_textile_rejection_reason" readonly="1" invisible="cc_textile_approval_state != 'rejected'"/>
+                <field name="cc_textile_business_type" readonly="1"/>
+                <field name="cc_textile_interested_product" readonly="1"/>
+                <field name="cc_textile_interested_product_other" readonly="1" invisible="cc_textile_interested_product != 'other'"/>
+                <field name="cc_textile_gst_available" readonly="1"/>
             </xpath>
         </field>
     </record>

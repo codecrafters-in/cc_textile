@@ -1,7 +1,7 @@
 {
     "name": "CC Textile Customer Approval",
     "summary": "B2B customer details and approval gate for website shop access",
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.2.0",
     "category": "Website/Website",
     "license": "LGPL-3",
     "author": "CodeCrafters",
@@ -18,6 +18,11 @@
         "views/res_partner_views.xml",
         "views/website_templates.xml",
     ],
+    "assets": {
+        "web.assets_frontend": [
+            "cc_textile_customer_approval/static/src/js/b2b_form.js",
+        ],
+    },
     "post_init_hook": "post_init_hook",
     "installable": True,
     "application": False,

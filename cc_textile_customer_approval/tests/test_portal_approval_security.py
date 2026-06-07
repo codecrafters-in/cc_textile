@@ -25,6 +25,9 @@ class TestPortalApprovalSecurity(WebsiteSaleCommon, TransactionCase):
         cls.country = cls.env.ref("base.us")
         cls.state = cls.env.ref("base.state_us_39")
         cls.customer_type = cls.env.ref("cc_textile_customer_approval.customer_type_retailer")
+        cls.customer_type_wholesaler = cls.env.ref(
+            "cc_textile_customer_approval.customer_type_wholesaler"
+        )
 
     def _approval_form_values(self, **extra):
         values = {
@@ -39,6 +42,9 @@ class TestPortalApprovalSecurity(WebsiteSaleCommon, TransactionCase):
             "state_id": str(self.state.id),
             "country_id": str(self.country.id),
             "zip": "18503",
+            "cc_textile_business_type": "wholesaler",
+            "cc_textile_gst_available": "yes",
+            "cc_textile_interested_product": "kurti",
             "cc_textile_approval_submit": "1",
             "callback": "/my/account",
         }
@@ -86,10 +92,15 @@ class TestPortalApprovalSecurity(WebsiteSaleCommon, TransactionCase):
             response = CCTextileCustomerPortal.portal_address_submit.__wrapped__(
                 controller,
                 partner_id=self.portal_partner.id,
+                # Declares "wholesaler" but tries to force a VIP customer type and an
+                # approved state directly.
                 **self._approval_form_values(
+                    cc_textile_business_type="wholesaler",
                     cc_textile_approval_state="approved",
                     cc_textile_details_submitted="1",
-                    cc_textile_customer_type_id=str(self.customer_type.id),
+                    cc_textile_customer_type_id=str(
+                        self.env.ref("cc_textile_customer_approval.customer_type_vip").id
+                    ),
                 )
             )
 
@@ -97,4 +108,55 @@ class TestPortalApprovalSecurity(WebsiteSaleCommon, TransactionCase):
         self.portal_partner.invalidate_recordset()
         self.assertEqual(self.portal_partner.cc_textile_approval_state, "pending")
         self.assertTrue(self.portal_partner.cc_textile_details_submitted)
-        self.assertFalse(self.portal_partner.cc_textile_customer_type_id)
+        # The directly-posted VIP type is ignored; the customer type is server-derived
+        # from the declared business type (wholesaler).
+        self.assertEqual(
+            self.portal_partner.cc_textile_customer_type_id,
+            self.customer_type_wholesaler,
+        )
+
+    def test_approval_requires_business_type_and_interested_product(self):
+        controller = CCTextileCustomerPortal()
+        self.portal_partner.write({
+            "cc_textile_details_submitted": False,
+            "cc_textile_customer_type_id": False,
+        })
+
+        with MockRequest(
+            self.env(user=self.portal_user),
+            website=self.website,
+        ) as request:
+            request.session.uid = self.portal_user.id
+            response = CCTextileCustomerPortal.portal_address_submit.__wrapped__(
+                controller,
+                partner_id=self.portal_partner.id,
+                **self._approval_form_values(
+                    cc_textile_business_type="",
+                    cc_textile_interested_product="",
+                )
+            )
+
+        payload = json.loads(response)
+        self.assertIn("cc_textile_business_type", payload["invalid_fields"])
+        self.assertIn("cc_textile_interested_product", payload["invalid_fields"])
+        self.portal_partner.invalidate_recordset()
+        self.assertFalse(self.portal_partner.cc_textile_details_submitted)
+
+    def test_gst_number_required_only_when_available(self):
+        controller = CCTextileCustomerPortal()
+
+        with MockRequest(
+            self.env(user=self.portal_user),
+            website=self.website,
+        ) as request:
+            request.session.uid = self.portal_user.id
+            response = CCTextileCustomerPortal.portal_address_submit.__wrapped__(
+                controller,
+                partner_id=self.portal_partner.id,
+                **self._approval_form_values(
+                    cc_textile_gst_available="yes",
+                    vat="",
+                )
+            )
+
+        self.assertIn("vat", json.loads(response)["invalid_fields"])

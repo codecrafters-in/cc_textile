@@ -5,6 +5,11 @@
         <field name="code">retailer</field>
         <field name="sequence">10</field>
     </record>
+    <record id="customer_type_semi_wholesaler" model="cc.textile.customer.type">
+        <field name="name">Semi Wholesaler</field>
+        <field name="code">semi_wholesaler</field>
+        <field name="sequence">15</field>
+    </record>
     <record id="customer_type_wholesaler" model="cc.textile.customer.type">
         <field name="name">Wholesaler</field>
         <field name="code">wholesaler</field>

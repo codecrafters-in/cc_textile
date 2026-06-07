@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!-- Relabel the shared address fields and make the WhatsApp number (phone) the
+         required contact instead of email. Applies to every address form on this
+         B2B-only site (the new B2B-specific fields below are added only to the
+         account form). -->
+    <template id="address_form_fields_b2b_customer_approval" inherit_id="portal.address_form_fields" name="B2B Address Field Labels">
+        <xpath expr="//label[@for='o_email']" position="replace">
+            <label class="col-form-label label-optional" for="o_email">Email</label>
+        </xpath>
+        <xpath expr="//label[@for='o_phone']" position="replace">
+            <label class="col-form-label" for="o_phone">WhatsApp Number</label>
+        </xpath>
+        <xpath expr="//label[@for='o_company_name']" position="replace">
+            <label class="col-form-label fw-normal" for="o_company_name">Shop Name</label>
+        </xpath>
+        <xpath expr="//label[@for='o_vat']" position="replace">
+            <label class="col-form-label fw-normal label-optional" for="o_vat">GST Number</label>
+        </xpath>
+        <xpath expr="//input[@name='required_fields']" position="attributes">
+            <attribute name="t-att-value">'name,phone'</attribute>
+        </xpath>
+    </template>
+
     <template id="portal_my_details_b2b_customer_approval" inherit_id="portal.portal_my_details" name="B2B Approval on My Account">
         <xpath expr="//div[@name='address_details']" position="inside">
             <div t-if="cc_textile_b2b_partner" class="col-12 mb-3" style="order: -10;">
@@ -12,6 +34,62 @@
                     Your account details were saved and submitted for approval.
                 </div>
             </div>
+        </xpath>
+
+        <!-- Drop the account module's "Receive invoices" / "Electronic format" block. -->
+        <xpath expr="//t[@t-if='len(invoice_sending_methods) &gt; 1 and invoice_edi_format']" position="replace"/>
+        <xpath expr="//div[@t-if='len(invoice_sending_methods) &gt; 1']" position="replace"/>
+        <xpath expr="//t[@t-if='invoice_edi_formats']" position="replace"/>
+
+        <!-- B2B lead-qualification fields, only on the account form. -->
+        <xpath expr="//div[@name='address_details']" position="inside">
+            <t t-if="cc_textile_b2b_partner">
+                <t t-set="cc_bt" t-value="cc_textile_b2b_partner.cc_textile_business_type"/>
+                <t t-set="cc_ip" t-value="cc_textile_b2b_partner.cc_textile_interested_product"/>
+                <div class="w-100"/>
+                <div id="cc_textile_div_business_type" class="col-lg-6 mb-2">
+                    <label class="col-form-label" for="cc_textile_business_type">Business Type</label>
+                    <select id="cc_textile_business_type" name="cc_textile_business_type" class="form-select" required="required">
+                        <option value="">Select...</option>
+                        <option value="wholesaler" t-att-selected="cc_bt == 'wholesaler'">Wholesaler</option>
+                        <option value="semi_wholesaler" t-att-selected="cc_bt == 'semi_wholesaler'">Semi Wholesaler</option>
+                        <option value="retailer" t-att-selected="cc_bt == 'retailer'">Retailer</option>
+                    </select>
+                </div>
+                <div id="cc_textile_div_gst_available" class="col-lg-6 mb-2">
+                    <label class="col-form-label d-block">GST Number Available?</label>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="cc_textile_gst_available" id="cc_textile_gst_yes" value="yes" t-att-checked="cc_textile_b2b_partner.cc_textile_gst_available or None"/>
+                        <label class="form-check-label" for="cc_textile_gst_yes">Yes</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="cc_textile_gst_available" id="cc_textile_gst_no" value="no" t-att-checked="(not cc_textile_b2b_partner.cc_textile_gst_available) or None"/>
+                        <label class="form-check-label" for="cc_textile_gst_no">No</label>
+                    </div>
+                </div>
+                <div class="w-100"/>
+                <div id="cc_textile_div_interested_product" class="col-lg-6 mb-2">
+                    <label class="col-form-label" for="cc_textile_interested_product">Interested Product</label>
+                    <select id="cc_textile_interested_product" name="cc_textile_interested_product" class="form-select" required="required">
+                        <option value="">Select...</option>
+                        <option value="kurti" t-att-selected="cc_ip == 'kurti'">Kurti</option>
+                        <option value="3pcs" t-att-selected="cc_ip == '3pcs'">3 Pcs</option>
+                        <option value="cord_set" t-att-selected="cc_ip == 'cord_set'">Cord Set</option>
+                        <option value="all" t-att-selected="cc_ip == 'all'">All</option>
+                        <option value="other" t-att-selected="cc_ip == 'other'">Other</option>
+                    </select>
+                </div>
+                <div id="cc_textile_div_interested_product_other" class="col-lg-6 mb-2">
+                    <label class="col-form-label" for="cc_textile_interested_product_other">Other Requirement</label>
+                    <input type="text" id="cc_textile_interested_product_other" name="cc_textile_interested_product_other" class="form-control" t-att-value="cc_textile_b2b_partner.cc_textile_interested_product_other"/>
+                </div>
+                <div class="w-100"/>
+                <div id="cc_textile_div_business_card" class="col-lg-6 mb-2">
+                    <label class="col-form-label label-optional" for="cc_textile_business_card">Business Card</label>
+                    <input type="file" id="cc_textile_business_card" name="cc_textile_business_card" class="form-control" accept="image/*,.pdf"/>
+                    <small class="form-text text-muted">Optional. Upload your business or visiting card.</small>
+                </div>
+            </t>
         </xpath>
         <xpath expr="//t[@t-call='portal.address_footer']" position="replace">
             <div class="d-flex flex-column flex-md-row align-items-center justify-content-between mt32 mb32">

@@ -30,15 +30,38 @@ class ResPartner(models.Model):
         tracking=True,
     )
     cc_textile_business_type = fields.Selection(
-        selection=[("retailer", "Retailer"), ("wholesaler", "Wholesaler")],
+        selection=[
+            ("wholesaler", "Wholesaler"),
+            ("semi_wholesaler", "Semi Wholesaler"),
+            ("retailer", "Retailer"),
+        ],
         string="Business Type",
         tracking=True,
-        help="Legacy field kept for existing records. Use Customer Type for new approvals.",
+        help="Business type the customer declares on the approval form. "
+        "Pre-fills the Customer Type a reviewer assigns.",
     )
     cc_textile_customer_type_id = fields.Many2one(
         "cc.textile.customer.type",
         string="Customer Type",
         tracking=True,
+    )
+    cc_textile_gst_available = fields.Boolean(
+        string="GST Number Available",
+        tracking=True,
+    )
+    cc_textile_interested_product = fields.Selection(
+        selection=[
+            ("kurti", "Kurti"),
+            ("3pcs", "3 Pcs"),
+            ("cord_set", "Cord Set"),
+            ("all", "All"),
+            ("other", "Other"),
+        ],
+        string="Interested Product",
+        tracking=True,
+    )
+    cc_textile_interested_product_other = fields.Char(
+        string="Other Requirement",
     )
     cc_textile_rejection_reason = fields.Text(
         string="Rejection Reason",
@@ -69,6 +92,16 @@ class ResPartner(models.Model):
             pricelist = partner.cc_textile_customer_type_id.pricelist_id
             if pricelist and partner.property_product_pricelist != pricelist:
                 partner.property_product_pricelist = pricelist
+
+    def _cc_textile_customer_type_from_business_type(self):
+        """Match the self-declared business type to a Customer Type by code."""
+        self.ensure_one()
+        code = self.cc_textile_business_type
+        if not code:
+            return self.env["cc.textile.customer.type"]
+        return self.env["cc.textile.customer.type"].sudo().search(
+            [("code", "=", code)], limit=1
+        )
 
     def cc_textile_is_approved_for_shop(self):
         self.ensure_one()
