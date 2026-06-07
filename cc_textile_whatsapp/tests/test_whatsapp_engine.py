@@ -21,7 +21,7 @@ class TestWhatsAppEngine(TransactionCase):
             "phone": "+91 98765 43210",
         })
         cls.otp_report = cls.env.ref("cc_textile_whatsapp.report_otp")
-        cls.approved_report = cls.env.ref("cc_textile_whatsapp.report_approved")
+        cls.approved_report = cls.env.ref("cc_textile_whatsapp.report_test_notify")
 
     # ------------------------------------------------------------------
     # Number helpers

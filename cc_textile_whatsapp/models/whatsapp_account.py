@@ -3,7 +3,7 @@ import secrets
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
-from ..tools.interakt_api import InteraktApi, InteraktError
+from ..tools.interakt_api import InteraktApi
 
 
 class CcWpAccount(models.Model):
@@ -90,24 +90,23 @@ class CcWpAccount(models.Model):
         self.ensure_one()
         if not self.api_key:
             raise UserError(_("Set the Interakt API key first."))
-        test_number = self.env.user.partner_id._whatsapp_phone()
-        if not test_number:
-            raise UserError(_("Add a phone number to your user to run a test message."))
-        country_code, phone_number = self.env["cc.wp.reports"]._split_number(test_number)
-        try:
-            self._api().send_text(country_code, phone_number, _("Interakt connection test from Odoo."))
-        except InteraktError as error:
-            raise UserError(
-                _("Connection failed: %s", error)
-                + _("\n\nNote: free-text messages only deliver inside an open 24h session.")
-            )
+        report = self.env["cc.wp.reports"]._get_report("test_notify")
+        if not report:
+            raise UserError(_("The 'Test Notification' WhatsApp report is missing."))
+        partner = self.env.user.partner_id
+        if not partner._whatsapp_phone():
+            raise UserError(_("Add a WhatsApp number to your user to run a test."))
+        # The test_notify template has no variables — just send it to my own number.
+        message = report.send(partner, account=self)
+        if message.state == "error":
+            raise UserError(_("Connection failed: %s", message.failure_reason))
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",
             "params": {
                 "type": "success",
                 "title": _("Interakt"),
-                "message": _("Test request accepted by Interakt."),
+                "message": _("Test template sent to %s.", partner._whatsapp_phone()),
                 "sticky": False,
             },
         }

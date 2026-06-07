@@ -13,10 +13,10 @@
     ],
     "data": [
         "security/ir.model.access.csv",
-        "data/config_parameters.xml",
         "views/res_config_settings_views.xml",
         "views/login_templates.xml",
     ],
+    "post_init_hook": "post_init_hook",
     "installable": True,
     "application": False,
 }

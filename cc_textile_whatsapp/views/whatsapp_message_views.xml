@@ -46,6 +46,8 @@
                     </group>
                     <separator string="Body"/>
                     <field name="body"/>
+                    <separator string="Interakt Payload (debug)"/>
+                    <field name="payload_json"/>
                 </sheet>
             </form>
         </field>

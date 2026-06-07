@@ -311,7 +311,4 @@ class CCTextileCustomerPortal(CustomerPortal):
         )
         if should_request_review:
             approval_partner._cc_textile_notify_reviewers(is_resubmission=is_resubmission)
-            # Tell the customer on WhatsApp that their request is received and under
-            # review (best-effort; never blocks the submit).
-            approval_partner._cc_textile_whatsapp_notify("signup_pending", category="signup_pending")
         return json.dumps({"redirectUrl": "/my/account?cc_b2b_submitted=1"})
