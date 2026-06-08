@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Amazon-style, category-first homepage. Injected into the (empty) default
+        homepage #wrap so the site has real content out of the box. Built with
+        Bootstrap utilities + a few classes already shipped by cc_textile_homepage
+        (category scroll/chips). Product prices respect agent price-hiding; the
+        shop/category links go through the existing B2B-gated routes.
+    -->
+
+    <!-- Reusable product card -->
+    <template id="cc_home_product_card" name="CC Textile: Home Product Card">
+        <a t-att-href="product.website_url"
+           class="cc_home_product_card text-decoration-none text-body flex-shrink-0">
+            <div class="card border-0 h-100 bg-transparent">
+                <div class="ratio bg-light rounded overflow-hidden" style="--bs-aspect-ratio: 130%;">
+                    <img t-attf-src="/web/image/product.template/#{product.id}/image_512"
+                         class="w-100 h-100" style="object-fit: cover;" t-att-alt="product.name" loading="lazy"/>
+                </div>
+                <div class="pt-2">
+                    <div class="small fw-medium text-truncate" t-out="product.name"/>
+                    <t t-if="not website.cc_textile_is_current_user_agent()">
+                        <t t-set="ci" t-value="product._get_combination_info(only_template=True)"/>
+                        <div class="d-flex align-items-baseline gap-1">
+                            <span class="fw-bold text-primary"
+                                  t-out="ci['price']"
+                                  t-options="{'widget': 'monetary', 'display_currency': website.currency_id}"/>
+                            <del t-if="ci.get('has_discounted_price')" class="text-muted small"
+                                 t-out="ci['list_price']"
+                                 t-options="{'widget': 'monetary', 'display_currency': website.currency_id}"/>
+                        </div>
+                    </t>
+                </div>
+            </div>
+        </a>
+    </template>
+
+    <!-- Reusable horizontal product rail -->
+    <template id="cc_home_product_rail" name="CC Textile: Home Product Rail">
+        <section t-if="rail_products" class="container my-4 my-md-5">
+            <div class="cc_textile_section_header">
+                <h2 t-out="rail_title"/>
+                <a t-att-href="rail_url or '/shop'">View all <i class="fa fa-angle-right ms-1"/></a>
+            </div>
+            <div class="cc_home_rail d-flex flex-nowrap gap-3 overflow-auto pb-2">
+                <t t-foreach="rail_products" t-as="product">
+                    <t t-call="cc_textile_theme.cc_home_product_card"/>
+                </t>
+            </div>
+        </section>
+    </template>
+
+    <!-- Homepage content -->
+    <template id="cc_textile_homepage_content" inherit_id="website.homepage"
+              name="CC Textile: Amazon-style Homepage">
+        <xpath expr="//div[@id='wrap']" position="inside">
+
+            <!-- HERO -->
+            <section class="container mt-3 mt-md-4">
+                <div class="cc_home_hero d-flex align-items-center text-white overflow-hidden">
+                    <div class="p-4 p-md-5">
+                        <div class="cc_textile_eyebrow text-white-50">New Season · Wholesale</div>
+                        <h1 class="fw-bold display-6 mb-2">Fresh collections,<br/>ready to ship</h1>
+                        <p class="opacity-75 mb-4">Kurtis, cord sets, dupattas &amp; ready bundles — curated for your shop.</p>
+                        <a href="/shop" class="btn btn-light btn-lg fw-semibold px-4 rounded-pill">Shop now</a>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SHOP BY CATEGORY -->
+            <t t-set="cc_categories"
+               t-value="request.env['product.public.category'].sudo().search([('parent_id', '=', False)], limit=14)"/>
+            <section t-if="cc_categories" class="container my-4 my-md-5">
+                <div class="cc_textile_section_header">
+                    <h2>Shop by Category</h2>
+                    <a href="/shop">View all <i class="fa fa-angle-right ms-1"/></a>
+                </div>
+                <div class="cc_textile_category_scroll">
+                    <t t-foreach="cc_categories" t-as="c">
+                        <a t-attf-href="/shop/category/#{request.env['ir.http']._slug(c)}"
+                           class="cc_textile_category_chip">
+                            <span t-if="c.image_128" class="cc_textile_category_chip_image"
+                                  t-attf-style="background-image: url('/web/image/product.public.category/#{c.id}/image_512');"/>
+                            <span t-else=""
+                                  class="cc_textile_category_chip_image d-flex align-items-center justify-content-center bg-primary text-white"
+                                  style="font-size: 1.6rem; font-weight: 700;"
+                                  t-out="(c.name or '?')[:1].upper()"/>
+                            <span t-out="c.name"/>
+                        </a>
+                    </t>
+                </div>
+            </section>
+
+            <!-- PROMO BANNERS -->
+            <section class="container my-4 my-md-5">
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <a href="/shop" class="cc_promo_primary d-block text-decoration-none text-white rounded-4 overflow-hidden p-4 p-md-5 h-100">
+                            <div class="cc_textile_eyebrow text-white-50">Ready Stock</div>
+                            <h3 class="fw-bold">Bundles that sell</h3>
+                            <span class="btn btn-sm btn-light rounded-pill mt-2">Explore bundles</span>
+                        </a>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <a href="/shop" class="cc_promo_soft d-block text-decoration-none rounded-4 overflow-hidden p-4 p-md-5 h-100">
+                            <div class="cc_textile_eyebrow text-primary">Festive Edit</div>
+                            <h3 class="fw-bold text-dark">Cord sets &amp; co-ords</h3>
+                            <span class="btn btn-sm btn-primary rounded-pill mt-2">Shop the edit</span>
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <!-- NEW ARRIVALS -->
+            <t t-set="cc_new_products"
+               t-value="request.env['product.template'].search(
+                            [('website_published', '=', True)], order='create_date desc', limit=20
+                        ).filtered(lambda p: p._cc_textile_is_visible_for_current_website_customer())[:12]"/>
+            <t t-call="cc_textile_theme.cc_home_product_rail">
+                <t t-set="rail_title">New Arrivals</t>
+                <t t-set="rail_products" t-value="cc_new_products"/>
+                <t t-set="rail_url" t-value="'/shop'"/>
+            </t>
+
+            <!-- FEATURED / POPULAR -->
+            <t t-set="cc_featured_products"
+               t-value="request.env['product.template'].search(
+                            [('website_published', '=', True)]
+                        ).filtered(lambda p: p._cc_textile_is_visible_for_current_website_customer())
+                         .sorted(key=lambda p: p.sales_count, reverse=True)[:12]"/>
+            <t t-call="cc_textile_theme.cc_home_product_rail">
+                <t t-set="rail_title">Popular Right Now</t>
+                <t t-set="rail_products" t-value="cc_featured_products"/>
+                <t t-set="rail_url" t-value="'/shop'"/>
+            </t>
+
+        </xpath>
+    </template>
+</odoo>

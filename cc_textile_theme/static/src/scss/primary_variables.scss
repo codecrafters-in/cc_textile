@@ -1,0 +1,78 @@
+//==============================================================================
+// CC Textile Theme — palette-driven colours
+//==============================================================================
+// Loaded in `web._assets_primary_variables`, AFTER Odoo's website primary
+// variables, so `$o-color-palettes` / `$o-selected-color-palettes-names` exist.
+//
+// We register several brand palettes. The active one is chosen in
+//   Website > Edit > Theme > Colors
+// (or by `post_init_hook`). Because the whole theme reads `var(--bs-primary)`
+// & friends, switching the palette recolours every screen — no code changes.
+//------------------------------------------------------------------------------
+
+$o-color-palettes: map-merge(
+    $o-color-palettes,
+    (
+        // Default — matches the indigo design reference.
+        'cc-indigo': (
+            'o-color-1': #4f46e5, // primary  — indigo (buttons, prices, links, active nav)
+            'o-color-2': #7c6cf6, // secondary — violet
+            'o-color-3': #f4f5fb, // light    — page tint / surfaces
+            'o-color-4': #ffffff, // white    — cards
+            'o-color-5': #1f2430, // dark     — body text / footer
+            'menu': 4,
+            'footer': 5,
+            'copyright-custom': 'black-15',
+        ),
+        // Textile maroon + gold.
+        'cc-textile': (
+            'o-color-1': #7b1e3b,
+            'o-color-2': #c9a227,
+            'o-color-3': #faf6f1,
+            'o-color-4': #ffffff,
+            'o-color-5': #2a2118,
+            'menu': 4,
+            'footer': 5,
+            'copyright-custom': 'black-15',
+        ),
+        // Emerald.
+        'cc-emerald': (
+            'o-color-1': #0e9f6e,
+            'o-color-2': #34d399,
+            'o-color-3': #f1faf6,
+            'o-color-4': #ffffff,
+            'o-color-5': #14241d,
+            'menu': 4,
+            'footer': 5,
+            'copyright-custom': 'black-15',
+        ),
+        // Royal blue.
+        'cc-blue': (
+            'o-color-1': #2563eb,
+            'o-color-2': #60a5fa,
+            'o-color-3': #f3f6fc,
+            'o-color-4': #ffffff,
+            'o-color-5': #1e293b,
+            'menu': 4,
+            'footer': 5,
+            'copyright-custom': 'black-15',
+        ),
+    )
+);
+
+// Offer our palettes first in the configurator (indigo first = the design ref).
+$o-selected-color-palettes-names: join(
+    ('cc-indigo', 'cc-textile', 'cc-emerald', 'cc-blue'),
+    $o-selected-color-palettes-names
+);
+
+//------------------------------------------------------------------------------
+// Shape language (soft, rounded — like the design reference). Set before
+// Bootstrap reads its `!default`s so these win globally.
+//------------------------------------------------------------------------------
+$border-radius:      .65rem;
+$border-radius-sm:   .45rem;
+$border-radius-lg:   1rem;
+$border-radius-xl:   1.25rem;
+$border-radius-xxl:  1.5rem;
+$border-radius-pill: 50rem;

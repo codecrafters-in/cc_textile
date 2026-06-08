@@ -1,0 +1,53 @@
+{
+    "name": "CC Textile Theme",
+    "summary": "Myntra-style mobile-first storefront theme for CC Textile (one module)",
+    "description": """
+CC Textile Theme
+================
+A fashion-ecommerce look & feel for the CC Textile B2B storefront:
+
+* Elegant ethnic palette (deep maroon + gold on cream), Bootstrap-first, minimal custom CSS.
+* App-like mobile experience with a fixed bottom navigation (Home, Shop, Wishlist, Cart, Account).
+* Restyled shop grid (Myntra cards), product page and cart.
+* Amazon/Flipkart-style "My Account" dashboard that aggregates every existing feature
+  (B2B approval status & form, orders with order-now approval badges, invoices, quotations,
+  addresses, wishlist).
+
+The theme only restyles and arranges existing pieces; it does not fork business logic. Agent
+price-hiding, image watermarking, the B2B approval gate, set/bundle selectors and the "Order Now"
+checkout keep working exactly as before.
+    """,
+    "version": "19.0.1.0.0",
+    "category": "Website/Website",
+    "license": "LGPL-3",
+    "author": "CodeCrafters",
+    "website": "https://www.codecrafters.in",
+    "depends": [
+        "website_sale",
+        "website_sale_wishlist",
+        "cc_textile_homepage",
+        "cc_textile_website_agent",
+        "cc_textile_customer_approval",
+        "cc_textile_website_order_now",
+    ],
+    "data": [
+        "views/layout.xml",
+        "views/homepage.xml",
+        "views/shop.xml",
+        "views/portal_account.xml",
+    ],
+    "assets": {
+        "web._assets_primary_variables": [
+            # Appended after website's primary variables so o-make-palette /
+            # $o-color-palettes / $o-selected-color-palettes-names already exist.
+            "cc_textile_theme/static/src/scss/primary_variables.scss",
+        ],
+        "web.assets_frontend": [
+            "cc_textile_theme/static/src/scss/theme.scss",
+            "cc_textile_theme/static/src/js/bottom_nav.js",
+        ],
+    },
+    "post_init_hook": "post_init_hook",
+    "installable": True,
+    "application": False,
+}

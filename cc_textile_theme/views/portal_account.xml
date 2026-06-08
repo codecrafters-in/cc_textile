@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Amazon/Flipkart-style "My Account" dashboard.
+
+        Design rule: aggregate + restyle, never fork. The standard portal already
+        renders document tiles (Quotations, Sale Orders, Invoices, Addresses,
+        Security) and cc_textile_customer_approval already renders the B2B
+        approval banner + the "Submit for Approval" account form. We only:
+          1. add a friendly greeting + quick actions at the top,
+          2. add a Wishlist tile to the document grid,
+          3. show the order-now approval status as a badge in the orders list.
+        Everything keeps its existing behaviour and routes.
+    -->
+
+    <!-- 1 + 2: greeting and Wishlist tile on /my/home -->
+    <template id="cc_textile_portal_my_home" inherit_id="portal.portal_my_home"
+              name="CC Textile: Account Dashboard">
+        <!-- Profile header above everything (incl. the B2B approval banner). -->
+        <xpath expr="//div[@id='oe_structure_portal_my_home_1']" position="before">
+            <t t-set="cc_account_partner" t-value="request.env.user.partner_id"/>
+            <div t-if="cc_account_partner and not request.env.user._is_internal()"
+                 class="text-center mb-4">
+                <img class="cc_account_avatar mb-2"
+                     t-attf-src="/web/image/res.partner/#{cc_account_partner.id}/avatar_256"
+                     t-att-alt="cc_account_partner.name"/>
+                <h4 class="mb-1 fw-bold" t-out="cc_account_partner.name"/>
+                <div t-if="cc_account_partner.cc_textile_customer_type_id">
+                    <span class="cc_member_badge text-uppercase"
+                          t-out="cc_account_partner.cc_textile_customer_type_id.name"/>
+                </div>
+                <div t-if="cc_account_partner.email" class="text-muted small mt-1"
+                     t-out="cc_account_partner.email"/>
+                <div class="d-flex justify-content-center gap-2 mt-3">
+                    <a href="/shop" class="btn btn-primary btn-sm rounded-pill px-3">
+                        <i class="fa fa-shopping-bag me-1"/>Shop
+                    </a>
+                    <a href="/shop/wishlist" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                        <i class="fa fa-heart-o me-1"/>Wishlist
+                    </a>
+                </div>
+            </div>
+        </xpath>
+
+        <!-- Wishlist document tile, alongside the standard portal tiles. -->
+        <xpath expr="//div[@id='portal_common_category']" position="inside">
+            <t t-call="portal.portal_docs_entry">
+                <t t-set="icon" t-value="'/cc_textile_theme/static/src/img/wishlist.svg'"/>
+                <t t-set="title">Wishlist</t>
+                <t t-set="text">Items you saved for later</t>
+                <t t-set="url" t-value="'/shop/wishlist'"/>
+                <t t-set="config_card" t-value="True"/>
+            </t>
+        </xpath>
+    </template>
+
+    <!-- 3: order-now approval badge in the My Orders list -->
+    <template id="cc_textile_portal_my_orders_badge" inherit_id="sale.portal_my_orders"
+              name="CC Textile: Order Approval Badge in List">
+        <xpath expr="//td[1]/a" position="after">
+            <t t-if="order.cc_textile_order_now_requires_approval">
+                <span t-attf-class="badge ms-2 #{
+                    'text-bg-success' if order.cc_textile_order_now_approval_state == 'approved'
+                    else 'text-bg-danger' if order.cc_textile_order_now_approval_state == 'rejected'
+                    else 'text-bg-warning'}"
+                    t-out="dict(order._fields['cc_textile_order_now_approval_state'].selection).get(order.cc_textile_order_now_approval_state)"/>
+            </t>
+        </xpath>
+    </template>
+</odoo>

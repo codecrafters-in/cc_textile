@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Add a Myntra-style "% OFF" badge to the shop/wishlist product tile.
+        Rendered inside the existing `.product_price` block so that the agent
+        price-hiding override (which adds `d-none` to that block) also hides this
+        badge for website agents. The card look itself (3:4 image, hover,
+        2-line title) is handled by theme.scss with Bootstrap utilities.
+    -->
+    <template id="cc_textile_tile_discount_badge" inherit_id="website_sale.products_item"
+              name="CC Textile: Tile Discount Badge">
+        <xpath expr="//div[hasclass('product_price')]" position="inside">
+            <t t-if="template_price_vals and template_price_vals.get('base_price')
+                     and template_price_vals['base_price'] &gt; template_price_vals['price_reduce']">
+                <span class="badge rounded-pill text-bg-secondary ms-1 align-middle"
+                      aria-label="Discount">
+                    <t t-out="int(round((template_price_vals['base_price'] - template_price_vals['price_reduce']) / template_price_vals['base_price'] * 100))"/>% OFF
+                </span>
+            </t>
+        </xpath>
+    </template>
+</odoo>
