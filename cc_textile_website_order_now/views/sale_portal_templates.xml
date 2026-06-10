@@ -1,5 +1,81 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!-- Highlighted card on /my, shown only while the customer has website
+         orders waiting for approval (the alert category hides at count 0). -->
+    <template
+        id="portal_my_home_pending_orders"
+        inherit_id="sale.portal_my_home_sale"
+        name="Portal My Home: Pending Website Orders"
+    >
+        <div id="portal_alert_category" position="inside">
+            <t t-call="portal.portal_docs_entry">
+                <t t-set="bg_color" t-value="'alert alert-warning align-items-center'"/>
+                <t t-set="placeholder_count" t-value="'cc_textile_pending_order_count'"/>
+                <t t-set="title">Orders waiting for approval</t>
+                <t t-set="url" t-value="'/my/pending-orders'"/>
+                <t t-set="show_count" t-value="True"/>
+            </t>
+        </div>
+    </template>
+
+    <template
+        id="portal_breadcrumbs_pending_orders"
+        inherit_id="portal.portal_breadcrumbs"
+        name="Portal Breadcrumbs: Pending Website Orders"
+    >
+        <xpath expr="//ol[hasclass('o_portal_submenu')]" position="inside">
+            <li
+                t-if="page_name == 'cc_textile_pending_orders'"
+                class="breadcrumb-item active"
+            >
+                Pending Orders
+            </li>
+        </xpath>
+    </template>
+
+    <template id="portal_my_pending_orders" name="My Pending Orders">
+        <t t-call="portal.portal_layout">
+            <t t-set="breadcrumbs_searchbar" t-value="True"/>
+            <t t-call="portal.portal_searchbar">
+                <t t-set="title">Pending Orders</t>
+            </t>
+            <div t-if="not orders" class="alert alert-info" role="status">
+                You have no orders waiting for approval right now.
+            </div>
+            <t t-if="orders" t-call="portal.portal_table">
+                <thead>
+                    <tr class="active">
+                        <th>Order</th>
+                        <th class="d-none d-md-table-cell">Order Date</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-end">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr t-foreach="orders" t-as="order">
+                        <td>
+                            <a t-attf-href="/my/orders/#{order.id}">
+                                <t t-out="order.name"/>
+                            </a>
+                        </td>
+                        <td class="d-none d-md-table-cell">
+                            <span t-out="order.date_order" t-options="{'widget': 'date'}"/>
+                        </td>
+                        <td class="text-end">
+                            <span
+                                t-out="order.amount_total"
+                                t-options="{'widget': 'monetary', 'display_currency': order.currency_id}"
+                            />
+                        </td>
+                        <td class="text-end">
+                            <span class="badge text-bg-warning">Waiting for approval</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </t>
+        </t>
+    </template>
+
     <template id="sale_order_portal_website_order_approval" inherit_id="sale.sale_order_portal_template" name="Website Order Approval Portal Status">
         <xpath expr="//div[@t-if=&quot;sale_order.state == 'cancel'&quot;]" position="before">
             <div

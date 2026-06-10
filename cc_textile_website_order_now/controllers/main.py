@@ -46,6 +46,7 @@ class WebsiteSaleOrderNow(WebsiteSale):
 
         order_sudo._recompute_cart()
         order_sudo._check_cart_is_ready_to_be_paid()
+        order_sudo._portal_ensure_token()
         order_sudo._cc_textile_mark_order_now_pending()
         order_sudo._cc_textile_send_order_now_pending_email()
         order_sudo._cc_textile_notify_order_now_users()

@@ -228,6 +228,25 @@ class TestWebsiteOrderNow(WebsiteSaleCommon, TransactionCase):
         self.assertEqual(partner.l10n_in_pan_entity_id.name, VALID_PAN)
         self.assertTrue(partner.cc_textile_pan_image)
 
+    def test_pending_orders_portal_domain(self):
+        from odoo.addons.cc_textile_website_order_now.controllers.portal import (
+            CcTextileOrderNowPortal,
+        )
+        portal_controller = CcTextileOrderNowPortal()
+        product = self._create_order_now_product("Pending Portal Product", qty=5.0)
+        order = self._create_order(product)
+        domain = portal_controller._cc_textile_prepare_pending_orders_domain(self.order_partner)
+
+        self.assertFalse(self.env["sale.order"].search(domain))
+
+        response, _req = self._confirm_order_now(order)
+        self.assertEqual(response.location, "/shop/confirmation")
+        self.assertIn(order, self.env["sale.order"].search(domain))
+        self.assertTrue(order.access_token)
+
+        order.with_user(self.approval_manager).action_cc_textile_approve_order_now()
+        self.assertFalse(self.env["sale.order"].search(domain))
+
     def test_order_now_pending_draft_is_not_reused_as_abandoned_cart(self):
         product = self._create_order_now_product("Pending Cart Product", qty=3.0)
         order = self._create_order(product, qty=2.0, partner=self.env.user.partner_id)

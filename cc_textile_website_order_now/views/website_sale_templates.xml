@@ -160,7 +160,7 @@
                         is needed.
                     </p>
                     <div class="d-flex flex-column flex-md-row justify-content-center gap-2">
-                        <a href="/my/orders" class="btn btn-primary">Track my order</a>
+                        <a t-att-href="order.get_portal_url()" class="btn btn-primary">Track my order</a>
                         <a href="/shop" class="btn btn-link">Continue shopping</a>
                     </div>
                 </div>
