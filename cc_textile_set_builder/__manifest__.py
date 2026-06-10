@@ -1,6 +1,6 @@
 {
     'name': 'CC Textile Set Builder',
-    'version': '19.0.1.1.1',
+    'version': '19.0.1.2.0',
     'category': 'Sales/Sales',
     'summary': 'Create textile set combo products from matching component templates.',
     'author': 'CodeCrafters',
@@ -37,7 +37,9 @@
         'web.assets_frontend': [
             'cc_textile_set_builder/static/src/js/textile_set_selector.js',
             'cc_textile_set_builder/static/src/js/max_saleable_quantity_warning.js',
+            'cc_textile_set_builder/static/src/js/bundle_matrix.js',
             'cc_textile_set_builder/static/src/scss/textile_set_selector.scss',
+            'cc_textile_set_builder/static/src/scss/bundle_matrix.scss',
         ],
     },
     'installable': True,

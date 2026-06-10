@@ -53,14 +53,79 @@
                 </div>
             </t>
             <t t-if="product.sudo().cc_textile_bundle_id">
+                <t t-set="cc_textile_bundle" t-value="product.sudo().cc_textile_bundle_id"/>
+                <t t-set="cc_textile_bundle_matrix" t-value="cc_textile_bundle._cc_textile_get_website_matrix_data()"/>
                 <div class="o_wsale_product_details_content_section cc_textile_bundle_summary mb-4">
                     <h6>This bundle includes</h6>
-                    <ul class="list-unstyled mb-0">
-                        <t t-foreach="product.sudo().cc_textile_bundle_id.line_ids.sorted('sequence')" t-as="bundle_line">
+                    <t t-if="cc_textile_bundle_matrix.get('rows')">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered text-center cc_textile_bundle_matrix mb-2">
+                                <thead>
+                                    <tr>
+                                        <th class="text-start small text-muted fw-normal align-middle">
+                                            <t t-out="cc_textile_bundle_matrix.get('row_attribute')"/>
+                                            <t t-if="cc_textile_bundle_matrix.get('row_attribute')"> / </t>
+                                            <t t-out="cc_textile_bundle_matrix.get('col_attribute')"/>
+                                        </th>
+                                        <th
+                                            t-foreach="cc_textile_bundle_matrix.get('columns')"
+                                            t-as="cc_textile_column"
+                                            t-out="cc_textile_column"
+                                        />
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="cc_textile_bundle_matrix.get('rows')" t-as="cc_textile_row">
+                                        <th class="text-start" t-out="cc_textile_row.get('name')"/>
+                                        <td t-foreach="cc_textile_row.get('cells')" t-as="cc_textile_cell">
+                                            <span
+                                                t-if="cc_textile_cell.get('qty')"
+                                                class="cc_textile_bundle_matrix_qty fw-bold"
+                                                t-att-data-cc-bundle-base-qty="cc_textile_cell.get('qty')"
+                                                t-out="cc_textile_cell.get('label')"
+                                            />
+                                            <span t-else="" class="text-muted">&#8211;</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <ul t-if="cc_textile_bundle_matrix.get('extras')" class="list-unstyled mb-1">
+                            <li
+                                t-foreach="cc_textile_bundle_matrix.get('extras')"
+                                t-as="cc_textile_extra"
+                                class="d-flex justify-content-between gap-3 py-1"
+                            >
+                                <span t-out="cc_textile_extra.get('name')"/>
+                                <span class="text-muted">
+                                    x <span
+                                        class="cc_textile_bundle_matrix_qty"
+                                        t-att-data-cc-bundle-base-qty="cc_textile_extra.get('qty')"
+                                        t-out="cc_textile_extra.get('label')"
+                                    />
+                                </span>
+                            </li>
+                        </ul>
+                        <div class="small text-muted cc_textile_bundle_matrix_total">
+                            Total:
+                            <span
+                                class="cc_textile_bundle_matrix_qty fw-bold"
+                                t-att-data-cc-bundle-base-qty="cc_textile_bundle_matrix.get('total', {}).get('qty')"
+                                t-out="cc_textile_bundle_matrix.get('total', {}).get('label')"
+                            />
+                            pieces
+                        </div>
+                    </t>
+                    <ul t-else="" class="list-unstyled mb-0">
+                        <t t-foreach="cc_textile_bundle.line_ids.sorted('sequence')" t-as="bundle_line">
                             <li class="d-flex justify-content-between gap-3 py-1">
                                 <span t-out="bundle_line.product_id.display_name"/>
                                 <span class="text-muted">
-                                    x <t t-out="bundle_line.quantity"/>
+                                    x <span
+                                        class="cc_textile_bundle_matrix_qty"
+                                        t-att-data-cc-bundle-base-qty="bundle_line.quantity"
+                                        t-out="cc_textile_bundle._cc_textile_format_matrix_qty(bundle_line.quantity)"
+                                    />
                                 </span>
                             </li>
                         </t>

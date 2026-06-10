@@ -1,3 +1,5 @@
+import json
+
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 
@@ -121,6 +123,136 @@ class CcTextileBundle(models.Model):
                 '%s x %s' % (line.quantity, line.product_id.display_name)
                 for line in bundle.line_ids.sorted('sequence')
             )
+
+    @api.model
+    def _cc_textile_format_matrix_qty(self, qty):
+        return '%g' % qty
+
+    @api.model
+    def _cc_textile_line_attribute_values(self, line):
+        """Map attribute -> attribute value for a bundle line component.
+
+        Regular variants expose their attributes directly; set option kit
+        products are single-variant templates, so their color/size comes from
+        the generating set option's ``option_key``.
+        """
+        values_by_attribute = {
+            ptav.attribute_id: ptav.product_attribute_value_id
+            for ptav in line.product_id.product_template_attribute_value_ids
+        }
+        if values_by_attribute:
+            return values_by_attribute
+
+        option = line.product_id.product_tmpl_id.cc_textile_set_option_id
+        if not option:
+            return {}
+        try:
+            option_key = json.loads(option.option_key or '{}')
+        except ValueError:
+            return {}
+        value_ids = [int(value_id) for value_id in option_key.values() if value_id]
+        values = self.env['product.attribute.value'].browse(value_ids).exists()
+        return {value.attribute_id: value for value in values}
+
+    def _cc_textile_get_website_matrix_data(self):
+        """Return size/color style matrix data for the website bundle summary.
+
+        The attribute whose values appear on the most bundle lines becomes one
+        axis; among the two retained attributes, the one with more distinct
+        values becomes the columns. Lines without both axis values are listed
+        separately in ``extras``. Returns an empty dict when the bundle
+        components carry no variant attributes at all.
+        """
+        self.ensure_one()
+        lines = self.line_ids.sorted('sequence')
+
+        line_values = []
+        lines_per_attribute = {}
+        for line in lines:
+            values_by_attribute = self._cc_textile_line_attribute_values(line)
+            line_values.append((line, values_by_attribute))
+            for attribute in values_by_attribute:
+                lines_per_attribute.setdefault(attribute, 0)
+                lines_per_attribute[attribute] += 1
+
+        if not lines_per_attribute:
+            return {}
+
+        def ordered_values(attribute):
+            values = {
+                values_by_attribute[attribute]
+                for _line, values_by_attribute in line_values
+                if attribute in values_by_attribute
+            }
+            return sorted(values, key=lambda value: (value.sequence, value.id))
+
+        axis_attributes = sorted(
+            lines_per_attribute,
+            key=lambda attribute: (-lines_per_attribute[attribute], attribute.sequence, attribute.id),
+        )[:2]
+        if len(axis_attributes) == 1:
+            col_attribute, row_attribute = axis_attributes[0], None
+        else:
+            first, second = axis_attributes
+            if len(ordered_values(second)) > len(ordered_values(first)):
+                col_attribute, row_attribute = second, first
+            else:
+                col_attribute, row_attribute = first, second
+
+        cell_qty = {}
+        extra_lines = []
+        for line, values_by_attribute in line_values:
+            col_value = values_by_attribute.get(col_attribute)
+            row_value = values_by_attribute.get(row_attribute) if row_attribute else None
+            if not col_value or (row_attribute and not row_value):
+                extra_lines.append(line)
+                continue
+            key = (row_value.id if row_value else 0, col_value.id)
+            cell_qty[key] = cell_qty.get(key, 0.0) + line.quantity
+
+        used_column_ids = {col_id for _row_id, col_id in cell_qty}
+        used_row_ids = {row_id for row_id, _col_id in cell_qty}
+        columns = [value for value in ordered_values(col_attribute) if value.id in used_column_ids]
+        rows = (
+            [value for value in ordered_values(row_attribute) if value.id in used_row_ids]
+            if row_attribute
+            else [None]
+        )
+        if not columns:
+            return {}
+
+        def cell(row_value, col_value):
+            qty = cell_qty.get((row_value.id if row_value else 0, col_value.id), 0.0)
+            return {
+                'qty': qty,
+                'label': self._cc_textile_format_matrix_qty(qty) if qty else '',
+            }
+
+        total_qty = sum(line.quantity for line in lines)
+        return {
+            'col_attribute': col_attribute.name,
+            'row_attribute': row_attribute.name if row_attribute else '',
+            'columns': [value.name for value in columns],
+            'rows': [
+                {
+                    'name': row_value.name if row_value else '',
+                    'cells': [cell(row_value, col_value) for col_value in columns],
+                }
+                for row_value in rows
+            ],
+            'extras': [
+                {
+                    'name': line.product_id.display_name,
+                    'qty': line.quantity,
+                    'label': self._cc_textile_format_matrix_qty(line.quantity),
+                }
+                for line in extra_lines
+            ],
+            'total': {
+                'qty': total_qty,
+                'label': self._cc_textile_format_matrix_qty(total_qty),
+            },
+        }
 
     def action_open_bundle_product(self):
         self.ensure_one()

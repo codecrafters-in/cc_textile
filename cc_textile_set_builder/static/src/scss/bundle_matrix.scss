@@ -1,0 +1,20 @@
+.cc_textile_bundle_summary {
+    .cc_textile_bundle_matrix {
+        th,
+        td {
+            vertical-align: middle;
+        }
+
+        thead th {
+            background-color: rgba(0, 0, 0, 0.04);
+        }
+
+        .cc_textile_bundle_matrix_qty {
+            transition: color 0.15s ease-in-out;
+        }
+    }
+
+    &.cc_textile_bundle_multiplied .cc_textile_bundle_matrix_qty {
+        color: var(--bs-primary, inherit);
+    }
+}
