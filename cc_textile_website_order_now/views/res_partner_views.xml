@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_partner_form_cc_textile_pan" model="ir.ui.view">
+        <field name="name">res.partner.form.cc.textile.pan</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <page name="sales_purchases" position="inside">
+                <group name="cc_textile_pan" string="PAN Card">
+                    <field name="cc_textile_pan_image" widget="image"/>
+                </group>
+            </page>
+        </field>
+    </record>
+</odoo>

@@ -1,3 +1,8 @@
+import base64
+import io
+
+from werkzeug.datastructures import FileStorage
+
 from odoo import Command
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import Form, TransactionCase, new_test_user, tagged
@@ -5,6 +10,7 @@ from odoo.tests import Form, TransactionCase, new_test_user, tagged
 from odoo.addons.website_sale.models.website import CART_SESSION_CACHE_KEY
 from odoo.addons.website_sale.tests.common import MockRequest, WebsiteSaleCommon
 from odoo.addons.cc_textile_website_order_now.controllers.main import WebsiteSaleOrderNow
+from odoo.addons.cc_textile_website_order_now.tests.test_tax_identity import PAN_IMAGE, VALID_PAN
 
 
 @tagged("post_install", "-at_install", "cc_textile_website_order_now")
@@ -55,6 +61,7 @@ class TestWebsiteOrderNow(WebsiteSaleCommon, TransactionCase):
             "country_id": cls.env.ref("base.us").id,
             "state_id": cls.env.ref("base.state_us_39").id,
         })
+        cls.order_partner._cc_textile_set_pan(VALID_PAN, PAN_IMAGE)
 
     @classmethod
     def _create_order_now_product(cls, name="Order Now Product", qty=5.0, price=100.0):
@@ -170,6 +177,56 @@ class TestWebsiteOrderNow(WebsiteSaleCommon, TransactionCase):
         self.assertFalse(req.session.get(CART_SESSION_CACHE_KEY))
         self.assertEqual(req.session.get("website_sale_cart_quantity"), 0)
         self.assertFalse(req.cart)
+
+    def _create_partner_without_identity(self, name, email):
+        return self.env["res.partner"].create({
+            "name": name,
+            "email": email,
+            "phone": "+1 555 987 6543",
+            "street": "220 Vine St",
+            "city": "Scranton",
+            "zip": "18503",
+            "country_id": self.env.ref("base.us").id,
+            "state_id": self.env.ref("base.state_us_39").id,
+        })
+
+    def test_order_now_blocked_without_tax_identity(self):
+        product = self._create_order_now_product("No Identity Product")
+        partner = self._create_partner_without_identity(
+            "No Identity Customer", "no-identity@example.com"
+        )
+        order = self._create_order(product, partner=partner)
+
+        response, _req = self._confirm_order_now(order)
+
+        self.assertIn("/shop/payment?cc_textile_pan_error=", response.location)
+        self.assertEqual(order.state, "draft")
+        self.assertNotEqual(order.cc_textile_order_now_approval_state, "pending")
+        self.assertEqual(partner._cc_textile_get_tax_identity(), {})
+
+    def test_order_now_saves_submitted_pan(self):
+        product = self._create_order_now_product("Submitted PAN Product")
+        partner = self._create_partner_without_identity(
+            "Submitted PAN Customer", "submitted-pan@example.com"
+        )
+        order = self._create_order(product, partner=partner)
+        pan_file = FileStorage(
+            stream=io.BytesIO(base64.b64decode(PAN_IMAGE)),
+            filename="pan.png",
+            content_type="image/png",
+        )
+
+        with MockRequest(self.env, website=self.website, sale_order_id=order.id) as req:
+            req.cart = order
+            response = self.controller.cc_textile_order_now_confirm(
+                cc_textile_pan_number=" aaapa1234a ",
+                cc_textile_pan_image=pan_file,
+            )
+
+        self.assertEqual(response.location, "/shop/confirmation")
+        self.assertEqual(order.cc_textile_order_now_approval_state, "pending")
+        self.assertEqual(partner.l10n_in_pan_entity_id.name, VALID_PAN)
+        self.assertTrue(partner.cc_textile_pan_image)
 
     def test_order_now_pending_draft_is_not_reused_as_abandoned_cart(self):
         product = self._create_order_now_product("Pending Cart Product", qty=3.0)

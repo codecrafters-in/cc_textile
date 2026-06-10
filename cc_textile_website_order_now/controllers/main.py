@@ -1,3 +1,6 @@
+import base64
+from urllib.parse import quote_plus
+
 from psycopg2.errors import LockNotAvailable
 
 from odoo import _
@@ -26,6 +29,9 @@ class WebsiteSaleOrderNow(WebsiteSale):
         if redirection := self._check_cart_and_addresses(order_sudo):
             return redirection
 
+        if redirection := self._cc_textile_ensure_tax_identity(order_sudo, post):
+            return redirection
+
         errors = self._get_shop_payment_errors(order_sudo)
         if errors:
             first_error = errors[0]
@@ -47,3 +53,29 @@ class WebsiteSaleOrderNow(WebsiteSale):
         request.session["sale_last_order_id"] = order_sudo.id
         request.website._cc_textile_clear_order_now_cart_session()
         return request.redirect("/shop/confirmation")
+
+    def _cc_textile_ensure_tax_identity(self, order_sudo, post):
+        """Block order confirmation until the customer has a GST or PAN on file.
+
+        When neither exists yet, save the PAN number and card photo submitted
+        with the Order Now form. Returns a redirection back to the confirm page
+        with an error message when the submitted data is invalid, None when the
+        order may proceed.
+        """
+        partner_sudo = order_sudo.partner_id.sudo()
+        if partner_sudo._cc_textile_get_tax_identity():
+            return None
+
+        pan_file = post.get("cc_textile_pan_image")
+        pan_image_b64 = False
+        if pan_file is not None and hasattr(pan_file, "read"):
+            file_content = pan_file.read()
+            pan_image_b64 = base64.b64encode(file_content) if file_content else False
+
+        try:
+            partner_sudo._cc_textile_set_pan(post.get("cc_textile_pan_number"), pan_image_b64)
+        except ValidationError as error:
+            return request.redirect(
+                "/shop/payment?cc_textile_pan_error=%s" % quote_plus(str(error))
+            )
+        return None

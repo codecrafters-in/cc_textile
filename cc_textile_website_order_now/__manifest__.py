@@ -1,7 +1,7 @@
 {
     "name": "CC Textile Website Order Now",
     "summary": "Confirm website sale orders without online payment",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Website/Website",
     "license": "LGPL-3",
     "author": "CodeCrafters",
@@ -11,6 +11,7 @@
         "website_sale_stock",
         "sale_stock",
         "mail",
+        "l10n_in",
     ],
     "data": [
         "security/ir.model.access.csv",
@@ -19,6 +20,7 @@
         "data/rejection_reason_data.xml",
         "views/res_config_settings_views.xml",
         "views/rejection_reason_views.xml",
+        "views/res_partner_views.xml",
         "wizard/reject_order_wizard_views.xml",
         "views/sale_order_views.xml",
         "views/sale_portal_templates.xml",
