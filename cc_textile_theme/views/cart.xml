@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Show "qty × unit price" under each cart line total so customers can
+         read how the line total is built. Hidden for website agents, who must
+         never see prices. -->
+    <template
+        id="cc_textile_cart_line_unit_price"
+        inherit_id="website_sale.cart_lines_price"
+        name="CC Textile: Cart Line Unit Price"
+    >
+        <xpath expr="//h6[@name='website_sale_cart_line_price']" position="after">
+            <t t-set="cc_textile_displayed_qty" t-value="line._get_displayed_quantity()"/>
+            <small
+                t-if="line._is_sellable() and cc_textile_displayed_qty and not website.cc_textile_is_current_user_agent()"
+                class="cc_textile_cart_unit_price d-block text-muted text-end text-nowrap"
+            >
+                <t t-out="cc_textile_displayed_qty"/>
+                <span class="mx-1">&#215;</span>
+                <span
+                    t-out="line._get_cart_display_price() / cc_textile_displayed_qty"
+                    t-options="{'widget': 'monetary', 'display_currency': website_sale_order.currency_id}"
+                />
+            </small>
+        </xpath>
+    </template>
+
+</odoo>
