@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Inherit the Order Now extension (not website_sale.navigation_buttons)
+         so the tax identity anchor is guaranteed to exist. -->
+    <template
+        id="navigation_buttons_transport_partner"
+        inherit_id="cc_textile_website_order_now.navigation_buttons_order_now"
+        name="Order Now Transport Partner Input"
+    >
+        <xpath expr="//t[@t-call='cc_textile_website_order_now.cc_textile_tax_identity_block']" position="after">
+            <div name="cc_textile_transport_partner" class="mb-3 text-start">
+                <label class="form-label small mb-1" for="cc_textile_transport_partner_name">
+                    Transport Partner (optional)
+                </label>
+                <input
+                    type="text"
+                    class="form-control"
+                    id="cc_textile_transport_partner_name"
+                    name="cc_textile_transport_partner_name"
+                    maxlength="100"
+                    placeholder="e.g. VRL Logistics"
+                    t-att-value="website_sale_order.cc_textile_transport_partner_name
+                                 or website_sale_order.partner_id.sudo().commercial_partner_id.cc_textile_transport_partner_name
+                                 or ''"
+                />
+            </div>
+        </xpath>
+    </template>
+</odoo>
