@@ -102,6 +102,7 @@ class TestManualInwardReference(TransactionCase):
             "lines": [{
                 "description": "White wall putty packets",
                 "quantity": 10,
+                "unit": "pcs",
                 "unit_text": "packets",
                 "notes": "Check brand",
                 "photos": [{
@@ -146,6 +147,7 @@ class TestManualInwardReference(TransactionCase):
             "lines": [{
                 "description": "Tile boxes",
                 "quantity": 2,
+                "unit": "pcs",
                 "unit_text": "boxes",
                 "photos": [{
                     "name": "tiles.png",
@@ -284,3 +286,88 @@ class TestManualInwardReference(TransactionCase):
         entry.action_mark_done()
 
         self.assertEqual(entry.state, "done")
+
+    def test_other_unit_requires_and_stores_custom_name(self):
+        from odoo.exceptions import UserError
+
+        base_line = {
+            "description": "Fabric rolls",
+            "quantity": 4,
+            "unit": "other",
+            "sub_qty": 25,
+            "sub_unit": "pcs",
+            "photos": [{
+                "name": "roll.png",
+                "type": "image/png",
+                "data": self.photo_data,
+            }],
+        }
+
+        # "Others" without a unit name is rejected.
+        with self.assertRaises(UserError):
+            self.env["cc.textile.manual.inward"].cc_textile_tablet_create_entry({
+                "vendor_id": self.vendor.id,
+                "warehouse_id": self.warehouse.id,
+                "lines": [dict(base_line)],
+            })
+
+        payload = self.env["cc.textile.manual.inward"].cc_textile_tablet_create_entry({
+            "vendor_id": self.vendor.id,
+            "warehouse_id": self.warehouse.id,
+            "lines": [dict(base_line, unit_text="Roll")],
+        })
+
+        entry = self.env["cc.textile.manual.inward"].browse(payload["id"])
+        line = entry.line_ids
+        self.assertEqual(line.unit, "other")
+        self.assertEqual(line.unit_text, "Roll")
+        self.assertEqual(line.sub_qty, 25.0)
+        line_payload = payload["lines"][0]
+        self.assertEqual(line_payload["unit_label"], "Roll")
+        self.assertEqual(line_payload["unit_text"], "Roll")
+
+    def test_unit_label_falls_back_to_selection_label(self):
+        payload = self.env["cc.textile.manual.inward"].cc_textile_tablet_create_entry({
+            "vendor_id": self.vendor.id,
+            "warehouse_id": self.warehouse.id,
+            "lines": [{
+                "description": "Kurti sets",
+                "quantity": 3,
+                "unit": "set",
+                "sub_qty": 5,
+                "sub_unit": "pcs",
+                "photos": [{
+                    "name": "set.png",
+                    "type": "image/png",
+                    "data": self.photo_data,
+                }],
+            }],
+        })
+        self.assertEqual(payload["lines"][0]["unit_label"], "Set")
+
+    def test_update_line_unit_text(self):
+        payload = self.env["cc.textile.manual.inward"].cc_textile_tablet_create_entry({
+            "vendor_id": self.vendor.id,
+            "warehouse_id": self.warehouse.id,
+            "lines": [{
+                "description": "Boxes of buttons",
+                "quantity": 2,
+                "unit": "other",
+                "unit_text": "Box",
+                "sub_qty": 100,
+                "sub_unit": "pcs",
+                "photos": [{
+                    "name": "box.png",
+                    "type": "image/png",
+                    "data": self.photo_data,
+                }],
+            }],
+        })
+        line_id = payload["lines"][0]["id"]
+
+        updated = self.env["cc.textile.manual.inward"].cc_textile_tablet_update_line(
+            line_id, {"unit_text": "Carton"}
+        )
+
+        self.assertEqual(updated["lines"][0]["unit_text"], "Carton")
+        self.assertEqual(updated["lines"][0]["unit_label"], "Carton")

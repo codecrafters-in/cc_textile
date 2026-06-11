@@ -201,12 +201,23 @@
                                                 <input class="cc-ti-input" style="margin-bottom:12px;" placeholder="What did you receive?" t-model="state.item.description"/>
 
                                                 <label class="cc-ti-label">Unit *</label>
-                                                <div class="cc-ti-unit-group">
-                                                    <t t-foreach="[['pcs','Pcs'],['set','Set'],['bundle','Bundle']]" t-as="opt" t-key="opt[0]">
-                                                        <button type="button" t-attf-class="cc-ti-unit-btn #{state.item.unit === opt[0] ? 'is-active' : ''}" t-on-click="() => this.setItemUnit(opt[0])">
-                                                            <t t-esc="opt[1]"/>
-                                                        </button>
-                                                    </t>
+                                                <div class="cc-ti-unit-row">
+                                                    <select class="cc-ti-unit-select" t-on-change="onUnitSelectChange">
+                                                        <t t-foreach="unitOptions" t-as="opt" t-key="opt[0]">
+                                                            <option t-att-value="opt[0]" t-att-selected="state.item.unit === opt[0] ? 'selected' : undefined"><t t-esc="opt[1]"/></option>
+                                                        </t>
+                                                    </select>
+                                                    <div t-if="showSubQty" class="cc-ti-unit-breakdown">
+                                                        <span class="cc-ti-unit-eq">1</span>
+                                                        <input t-if="state.item.unit === 'other'" class="cc-ti-unit-name" placeholder="Roll, Box..." t-model="state.item.unit_text"/>
+                                                        <span t-else="" class="cc-ti-unit-eq" t-esc="itemUnitLabel"/>
+                                                        <span class="cc-ti-unit-eq">=</span>
+                                                        <input class="cc-ti-unit-subqty" type="number" min="0" step="0.01" t-model.number="state.item.sub_qty"/>
+                                                        <input class="cc-ti-unit-subunit" placeholder="pcs" t-model="state.item.sub_unit"/>
+                                                    </div>
+                                                    <div t-else="" class="cc-ti-unit-breakdown is-muted">
+                                                        <i class="fa fa-info-circle me-1"/>Counted in pieces — no breakdown needed
+                                                    </div>
                                                 </div>
 
                                                 <label class="cc-ti-label">Quantity *</label>
@@ -215,20 +226,7 @@
                                                     <input class="cc-ti-qty-input" type="number" min="1" t-model.number="state.item.quantity"/>
                                                     <button class="cc-ti-qty-btn" type="button" t-on-click="incrementQuantity">+</button>
                                                 </div>
-
-                                                <div t-if="showSubQty" class="cc-ti-subqty-block">
-                                                    <strong><i class="fa fa-info-circle me-1"/>Inner breakdown</strong> — e.g. 1 <t t-esc="state.item.unit === 'set' ? 'Set' : 'Bundle'"/> = how many pieces?
-                                                    <div class="cc-ti-subqty-row">
-                                                        <div>
-                                                            <label class="cc-ti-label" style="font-size:11px;">Inner Qty</label>
-                                                            <input type="number" min="0" step="0.01" t-model.number="state.item.sub_qty"/>
-                                                        </div>
-                                                        <div>
-                                                            <label class="cc-ti-label" style="font-size:11px;">Inner Unit</label>
-                                                            <input placeholder="pcs, meters..." t-model="state.item.sub_unit"/>
-                                                        </div>
-                                                    </div>
-                                                </div>
+                                                <div t-if="itemTotalPcsHint" class="cc-ti-total-hint" t-esc="itemTotalPcsHint"/>
 
                                                 <!-- Color multi-select dropdown -->
                                                 <label class="cc-ti-label">Color <span style="font-weight:400;color:var(--cc-ti-muted);">(optional, multi-select)</span></label>
@@ -312,7 +310,7 @@
                                                 <t t-if="showSubQty and combinationRows.length">
                                                     <label class="cc-ti-label" style="margin-top:4px;">
                                                         Qty per variant
-                                                        <span style="font-weight:400;color:var(--cc-ti-muted);"> — how many of each in each <t t-esc="state.item.unit"/></span>
+                                                        <span style="font-weight:400;color:var(--cc-ti-muted);"> — how many of each in each <t t-esc="itemUnitLabel"/></span>
                                                     </label>
                                                     <div class="cc-ti-combo-table">
                                                         <div class="cc-ti-combo-header">
@@ -362,7 +360,7 @@
                                                         <div class="cc-ti-line-info">
                                                             <strong t-esc="line.description"/>
                                                             <small>
-                                                                <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/>
+                                                                <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit_label || line.unit"/>
                                                                 <t t-if="line.sub_qty and line.unit !== 'pcs'"> · each = <t t-esc="line.sub_qty"/> <t t-esc="line.sub_unit || 'pcs'"/></t>
                                                                 <t t-if="(line.color_ids || []).length"> · <t t-foreach="line.color_ids" t-as="c" t-key="c.id"><span t-if="c.html_color" class="cc-ti-swatch" t-att-style="'background:' + c.html_color"/><t t-esc="c.name"/><t t-if="!c_last">, </t></t></t>
                                                                 <t t-if="(line.size_ids || []).length"> / <t t-foreach="line.size_ids" t-as="s" t-key="s.id"><t t-esc="s.name"/><t t-if="!s_last">, </t></t></t>
@@ -428,7 +426,7 @@
                                                     <div class="cc-ti-line-info" style="flex:2;min-width:140px;">
                                                         <strong t-esc="line.description"/>
                                                         <small>
-                                                            <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/>
+                                                            <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit_label || line.unit"/>
                                                             <t t-if="line.sub_qty and line.unit !== 'pcs'">
                                                                 <br/>each = <t t-esc="line.sub_qty"/> <t t-esc="line.sub_unit || 'pcs'"/>
                                                             </t>
@@ -538,7 +536,7 @@
                                             <div class="cc-ti-summary-line-info">
                                                 <strong t-esc="line.description"/>
                                                 <small>
-                                                    <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/>
+                                                    <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit_label || line.unit"/>
                                                     <t t-if="(line.color_ids||[]).length"> · <t t-foreach="line.color_ids" t-as="c" t-key="c.id"><t t-esc="c.name"/><t t-if="!c_last">,</t></t></t>
                                                 </small>
                                             </div>
@@ -694,12 +692,23 @@
                                                     <label class="cc-ti-label">Item Description *</label>
                                                     <input class="cc-ti-input" style="margin-bottom:12px;" placeholder="What did you receive?" t-model="state.item.description"/>
                                                     <label class="cc-ti-label">Unit *</label>
-                                                    <div class="cc-ti-unit-group">
-                                                        <t t-foreach="[['pcs','Pcs'],['set','Set'],['bundle','Bundle']]" t-as="opt" t-key="opt[0]">
-                                                            <button type="button" t-attf-class="cc-ti-unit-btn #{state.item.unit === opt[0] ? 'is-active' : ''}" t-on-click="() => this.setItemUnit(opt[0])">
-                                                                <t t-esc="opt[1]"/>
-                                                            </button>
-                                                        </t>
+                                                    <div class="cc-ti-unit-row">
+                                                        <select class="cc-ti-unit-select" t-on-change="onUnitSelectChange">
+                                                            <t t-foreach="unitOptions" t-as="opt" t-key="opt[0]">
+                                                                <option t-att-value="opt[0]" t-att-selected="state.item.unit === opt[0] ? 'selected' : undefined"><t t-esc="opt[1]"/></option>
+                                                            </t>
+                                                        </select>
+                                                        <div t-if="showSubQty" class="cc-ti-unit-breakdown">
+                                                            <span class="cc-ti-unit-eq">1</span>
+                                                            <input t-if="state.item.unit === 'other'" class="cc-ti-unit-name" placeholder="Roll, Box..." t-model="state.item.unit_text"/>
+                                                            <span t-else="" class="cc-ti-unit-eq" t-esc="itemUnitLabel"/>
+                                                            <span class="cc-ti-unit-eq">=</span>
+                                                            <input class="cc-ti-unit-subqty" type="number" min="0" step="0.01" t-model.number="state.item.sub_qty"/>
+                                                            <input class="cc-ti-unit-subunit" placeholder="pcs" t-model="state.item.sub_unit"/>
+                                                        </div>
+                                                        <div t-else="" class="cc-ti-unit-breakdown is-muted">
+                                                            <i class="fa fa-info-circle me-1"/>Counted in pieces — no breakdown needed
+                                                        </div>
                                                     </div>
                                                     <label class="cc-ti-label">Quantity *</label>
                                                     <div class="cc-ti-qty-row">
@@ -707,19 +716,7 @@
                                                         <input class="cc-ti-qty-input" type="number" min="1" t-model.number="state.item.quantity"/>
                                                         <button class="cc-ti-qty-btn" type="button" t-on-click="incrementQuantity">+</button>
                                                     </div>
-                                                    <div t-if="showSubQty" class="cc-ti-subqty-block">
-                                                        <strong><i class="fa fa-info-circle me-1"/>Inner breakdown</strong> — e.g. 1 <t t-esc="state.item.unit === 'set' ? 'Set' : 'Bundle'"/> = how many pieces?
-                                                        <div class="cc-ti-subqty-row">
-                                                            <div>
-                                                                <label class="cc-ti-label" style="font-size:11px;">Inner Qty</label>
-                                                                <input type="number" min="0" step="0.01" t-model.number="state.item.sub_qty"/>
-                                                            </div>
-                                                            <div>
-                                                                <label class="cc-ti-label" style="font-size:11px;">Inner Unit</label>
-                                                                <input placeholder="pcs, meters..." t-model="state.item.sub_unit"/>
-                                                            </div>
-                                                        </div>
-                                                    </div>
+                                                    <div t-if="itemTotalPcsHint" class="cc-ti-total-hint" t-esc="itemTotalPcsHint"/>
                                                     <label class="cc-ti-label">Color <span style="font-weight:400;color:var(--cc-ti-muted);">(optional, multi-select)</span></label>
                                                     <div class="cc-ti-dropdown-wrap" style="margin-bottom:8px;">
                                                         <button type="button" class="cc-ti-dropdown-toggle" t-on-click.stop="toggleColorDropdown">
@@ -781,7 +778,7 @@
                                                         </t>
                                                     </div>
                                                     <t t-if="showSubQty and combinationRows.length">
-                                                        <label class="cc-ti-label" style="margin-top:4px;">Qty per variant <span style="font-weight:400;color:var(--cc-ti-muted);"> — how many of each in each <t t-esc="state.item.unit"/></span></label>
+                                                        <label class="cc-ti-label" style="margin-top:4px;">Qty per variant <span style="font-weight:400;color:var(--cc-ti-muted);"> — how many of each in each <t t-esc="itemUnitLabel"/></span></label>
                                                         <div class="cc-ti-combo-table">
                                                             <div class="cc-ti-combo-header">
                                                                 <span t-if="state.item.color_ids.length">Color</span>
@@ -835,7 +832,7 @@
                                                             <div t-else="" class="cc-ti-line-thumb"><i class="fa fa-image"/></div>
                                                             <div class="cc-ti-line-info">
                                                                 <strong t-esc="line.description"/>
-                                                                <small><t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/></small>
+                                                                <small><t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit_label || line.unit"/></small>
                                                             </div>
                                                             <button class="cc-ti-btn-danger" style="min-height:32px;padding:0 10px;" type="button" t-on-click="() => this.removeItem(line_index)"><i class="fa fa-trash"/></button>
                                                         </div>
@@ -860,7 +857,7 @@
                                                             <div class="cc-ti-line-info">
                                                                 <strong t-esc="exline.description"/>
                                                                 <small>
-                                                                    <t t-esc="exline.quantity"/> <span style="text-transform:capitalize;" t-esc="exline.unit"/>
+                                                                    <t t-esc="exline.quantity"/> <span style="text-transform:capitalize;" t-esc="exline.unit_label || exline.unit"/>
                                                                     <t t-if="(exline.color_ids || []).length"> · <t t-foreach="exline.color_ids" t-as="c" t-key="c.id"><t t-esc="c.name"/><t t-if="!c_last">, </t></t></t>
                                                                     <t t-if="(exline.size_ids || []).length"> / <t t-foreach="exline.size_ids" t-as="s" t-key="s.id"><t t-esc="s.name"/><t t-if="!s_last">, </t></t></t>
                                                                 </small>
@@ -903,7 +900,7 @@
                                                         <div class="cc-ti-line-info" style="flex:2;min-width:140px;">
                                                             <strong t-esc="line.description"/>
                                                             <small>
-                                                                <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/>
+                                                                <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit_label || line.unit"/>
                                                                 <t t-if="line.sub_qty and line.unit !== 'pcs'"> · each = <t t-esc="line.sub_qty"/> <t t-esc="line.sub_unit || 'pcs'"/></t>
                                                                 <t t-if="(line.color_ids || []).length"> · <t t-foreach="line.color_ids" t-as="c" t-key="c.id"><span t-if="c.html_color" class="cc-ti-swatch" t-att-style="'background:' + c.html_color"/><t t-esc="c.name"/><t t-if="!c_last">, </t></t></t>
                                                                 <t t-if="(line.size_ids || []).length"> / <t t-foreach="line.size_ids" t-as="s" t-key="s.id"><t t-esc="s.name"/><t t-if="!s_last">, </t></t></t>
@@ -981,7 +978,7 @@
                                                 <div t-else="" class="cc-ti-summary-thumb" style="display:flex;align-items:center;justify-content:center;color:var(--cc-ti-muted);"><i class="fa fa-image"/></div>
                                                 <div class="cc-ti-summary-line-info">
                                                     <strong t-esc="line.description"/>
-                                                    <small><t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/></small>
+                                                    <small><t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit_label || line.unit"/></small>
                                                 </div>
                                                 <div t-if="state.addingToEntry.can_add_lines and state.editStep === 'items'" style="display:flex;gap:4px;flex:0 0 auto;">
                                                     <button class="cc-ti-btn-ghost" style="min-height:28px;padding:0 8px;font-size:12px;" type="button" t-on-click="() => this.startEditExistingLine(line)" t-att-disabled="state.saving">
@@ -1008,7 +1005,7 @@
                                                     <div t-else="" class="cc-ti-summary-thumb" style="display:flex;align-items:center;justify-content:center;color:var(--cc-ti-muted);"><i class="fa fa-image"/></div>
                                                     <div class="cc-ti-summary-line-info">
                                                         <strong t-esc="line.description"/>
-                                                        <small><t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/></small>
+                                                        <small><t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit_label || line.unit"/></small>
                                                     </div>
                                                 </div>
                                             </t>
@@ -1098,7 +1095,7 @@
                                                         <div class="cc-ti-line-info">
                                                             <strong t-esc="line.description"/>
                                                             <small>
-                                                                <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/>
+                                                                <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit_label || line.unit"/>
                                                                 <t t-if="line.sub_qty and line.unit !== 'pcs'"> · each = <t t-esc="line.sub_qty"/> <t t-esc="line.sub_unit || 'pcs'"/></t>
                                                                 <t t-if="(line.color_ids || []).length"> · <t t-foreach="line.color_ids" t-as="c" t-key="c.id"><span t-if="c.html_color" class="cc-ti-swatch" t-att-style="'background:' + c.html_color"/><t t-esc="c.name"/><t t-if="!c_last">, </t></t></t>
                                                                 <t t-if="(line.size_ids || []).length"> / <t t-foreach="line.size_ids" t-as="s" t-key="s.id"><t t-esc="s.name"/><t t-if="!s_last">, </t></t></t>
@@ -1291,10 +1288,23 @@
                                     <label class="cc-ti-label">Description *</label>
                                     <input class="cc-ti-input" style="margin-bottom:12px;" placeholder="What did you receive?" t-model="state.item.description"/>
                                     <label class="cc-ti-label">Unit *</label>
-                                    <div class="cc-ti-unit-group" style="margin-bottom:12px;">
-                                        <t t-foreach="[['pcs','Pcs'],['set','Set'],['bundle','Bundle']]" t-as="opt" t-key="opt[0]">
-                                            <button type="button" t-attf-class="cc-ti-unit-btn #{state.item.unit === opt[0] ? 'is-active' : ''}" t-on-click="() => this.setItemUnit(opt[0])"><t t-esc="opt[1]"/></button>
-                                        </t>
+                                    <div class="cc-ti-unit-row" style="margin-bottom:12px;">
+                                        <select class="cc-ti-unit-select" t-on-change="onUnitSelectChange">
+                                            <t t-foreach="unitOptions" t-as="opt" t-key="opt[0]">
+                                                <option t-att-value="opt[0]" t-att-selected="state.item.unit === opt[0] ? 'selected' : undefined"><t t-esc="opt[1]"/></option>
+                                            </t>
+                                        </select>
+                                        <div t-if="showSubQty" class="cc-ti-unit-breakdown">
+                                            <span class="cc-ti-unit-eq">1</span>
+                                            <input t-if="state.item.unit === 'other'" class="cc-ti-unit-name" placeholder="Roll, Box..." t-model="state.item.unit_text"/>
+                                            <span t-else="" class="cc-ti-unit-eq" t-esc="itemUnitLabel"/>
+                                            <span class="cc-ti-unit-eq">=</span>
+                                            <input class="cc-ti-unit-subqty" type="number" min="0" step="0.01" t-model.number="state.item.sub_qty"/>
+                                            <input class="cc-ti-unit-subunit" placeholder="pcs" t-model="state.item.sub_unit"/>
+                                        </div>
+                                        <div t-else="" class="cc-ti-unit-breakdown is-muted">
+                                            <i class="fa fa-info-circle me-1"/>Counted in pieces — no breakdown needed
+                                        </div>
                                     </div>
                                     <label class="cc-ti-label">Quantity *</label>
                                     <div class="cc-ti-qty-row" style="margin-bottom:12px;">
@@ -1302,13 +1312,7 @@
                                         <input class="cc-ti-qty-input" type="number" min="1" t-model.number="state.item.quantity"/>
                                         <button class="cc-ti-qty-btn" type="button" t-on-click="incrementQuantity">+</button>
                                     </div>
-                                    <div t-if="showSubQty" class="cc-ti-subqty-block" style="margin-bottom:12px;">
-                                        <strong><i class="fa fa-info-circle me-1"/>Inner breakdown</strong>
-                                        <div class="cc-ti-subqty-row">
-                                            <div><label class="cc-ti-label" style="font-size:11px;">Inner Qty</label><input type="number" min="0" step="0.01" t-model.number="state.item.sub_qty"/></div>
-                                            <div><label class="cc-ti-label" style="font-size:11px;">Inner Unit</label><input placeholder="pcs, meters..." t-model="state.item.sub_unit"/></div>
-                                        </div>
-                                    </div>
+                                    <div t-if="itemTotalPcsHint" class="cc-ti-total-hint" style="margin-bottom:12px;" t-esc="itemTotalPcsHint"/>
                                     <!-- Color multi-select dropdown -->
                                     <label class="cc-ti-label">Color <span style="font-weight:400;color:var(--cc-ti-muted);">(optional, multi-select)</span></label>
                                     <div class="cc-ti-dropdown-wrap" style="margin-bottom:8px;">
@@ -1389,7 +1393,7 @@
                                     <t t-if="showSubQty and combinationRows.length">
                                         <label class="cc-ti-label" style="margin-top:4px;">
                                             Qty per variant
-                                            <span style="font-weight:400;color:var(--cc-ti-muted);"> — how many of each in each <t t-esc="state.item.unit"/></span>
+                                            <span style="font-weight:400;color:var(--cc-ti-muted);"> — how many of each in each <t t-esc="itemUnitLabel"/></span>
                                         </label>
                                         <div class="cc-ti-combo-table">
                                             <div class="cc-ti-combo-header">
@@ -1447,7 +1451,7 @@
                                                     </button>
                                                     <div class="cc-ti-line-info">
                                                         <strong t-esc="line.description"/>
-                                                        <small><t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/></small>
+                                                        <small><t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit_label || line.unit"/></small>
                                                     </div>
                                                     <button class="cc-ti-btn-danger" style="min-height:32px;padding:0 10px;" type="button" t-on-click="() => this.removeItem(line_index)"><i class="fa fa-trash"/></button>
                                                 </div>
@@ -1487,7 +1491,7 @@
                                                 <div class="cc-ti-line-info" style="flex:2;min-width:140px;">
                                                     <strong t-esc="line.description"/>
                                                     <small>
-                                                        <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/>
+                                                        <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit_label || line.unit"/>
                                                         <t t-if="line.sub_qty and line.unit !== 'pcs'"> · each = <t t-esc="line.sub_qty"/> <t t-esc="line.sub_unit || 'pcs'"/></t>
                                                         <t t-if="(line.color_ids || []).length"> · <t t-foreach="line.color_ids" t-as="c" t-key="c.id"><span t-if="c.html_color" class="cc-ti-swatch" t-att-style="'background:' + c.html_color"/><t t-esc="c.name"/><t t-if="!c_last">, </t></t></t>
                                                         <t t-if="(line.size_ids || []).length"> / <t t-foreach="line.size_ids" t-as="s" t-key="s.id"><t t-esc="s.name"/><t t-if="!s_last">, </t></t></t>
@@ -1587,7 +1591,7 @@
                                                     <div class="cc-ti-line-info" style="flex:1;min-width:0;">
                                                         <strong t-esc="line.description"/>
                                                         <small>
-                                                            <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit"/>
+                                                            <t t-esc="line.quantity"/> <span style="text-transform:capitalize;" t-esc="line.unit_label || line.unit"/>
                                                             <t t-if="(line.color_ids||[]).length"> · <t t-foreach="line.color_ids" t-as="c" t-key="c.id"><t t-esc="c.name"/><t t-if="!c_last">, </t></t></t>
                                                         </small>
                                                     </div>

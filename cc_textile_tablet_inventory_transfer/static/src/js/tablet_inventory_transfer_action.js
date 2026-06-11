@@ -117,6 +117,7 @@ export class TabletInventoryTransferAction extends Component {
             this.state.item.description.trim()
             && Number(this.state.item.quantity || 0) > 0
             && this.state.item.unit
+            && (this.state.item.unit !== "other" || (this.state.item.unit_text || "").trim())
         );
         if (this.state.editingLine) {
             // Editing an existing server line: photos already saved, new ones optional
@@ -126,12 +127,43 @@ export class TabletInventoryTransferAction extends Component {
     }
 
     get showSubQty() {
-        return this.state.item.unit === "set" || this.state.item.unit === "bundle";
+        return this.state.item.unit !== "pcs";
+    }
+
+    get unitOptions() {
+        return [["pcs", "Pcs"], ["set", "Set"], ["bundle", "Bundle"], ["other", "Others"]];
+    }
+
+    get itemUnitLabel() {
+        const unit = this.state.item.unit;
+        if (unit === "other") {
+            return (this.state.item.unit_text || "").trim() || _t("Unit");
+        }
+        const match = this.unitOptions.find((opt) => opt[0] === unit);
+        return match ? match[1] : unit;
+    }
+
+    get itemTotalPcsHint() {
+        if (!this.showSubQty) {
+            return "";
+        }
+        const qty = Number(this.state.item.quantity || 0);
+        const subQty = Number(this.state.item.sub_qty || 0);
+        if (qty <= 0 || subQty <= 0) {
+            return "";
+        }
+        const subUnit = (this.state.item.sub_unit || "pcs").trim() || "pcs";
+        const label = this.itemUnitLabel;
+        return `≈ ${qty} ${label}${qty > 1 ? "s" : ""} × ${subQty} ${subUnit} = ${qty * subQty} ${subUnit}`;
     }
 
     setItemUnit(unit) {
         this.state.item.unit = unit;
         this.syncCombinationRows();
+    }
+
+    onUnitSelectChange(ev) {
+        this.setItemUnit(ev.target.value);
     }
 
     get filteredColors() {
@@ -465,7 +497,8 @@ export class TabletInventoryTransferAction extends Component {
             description: this.state.item.description.trim(),
             quantity: Number(this.state.item.quantity || 0),
             unit: this.state.item.unit || "pcs",
-            unit_text: this.state.item.unit_text || "",
+            unit_text: this.state.item.unit === "other" ? (this.state.item.unit_text || "").trim() : "",
+            unit_label: this.itemUnitLabel,
             sub_qty: this.showSubQty ? Number(this.state.item.sub_qty || 0) : 0,
             sub_unit: this.showSubQty ? (this.state.item.sub_unit || "").trim() : "",
             color_ids: [...this.state.item.color_ids],
@@ -736,7 +769,7 @@ export class TabletInventoryTransferAction extends Component {
             description: line.description,
             quantity: line.quantity,
             unit: line.unit || "pcs",
-            unit_text: "",
+            unit_text: line.unit_text || "",
             sub_qty: line.sub_qty || 1,
             sub_unit: line.sub_unit || "pcs",
             color_ids: [...(line.color_ids || [])],
@@ -771,6 +804,7 @@ export class TabletInventoryTransferAction extends Component {
                     description: this.state.item.description.trim(),
                     quantity: Number(this.state.item.quantity || 0),
                     unit: this.state.item.unit || "pcs",
+                    unit_text: this.state.item.unit === "other" ? (this.state.item.unit_text || "").trim() : "",
                     sub_qty: this.showSubQty ? Number(this.state.item.sub_qty || 0) : 0,
                     sub_unit: this.showSubQty ? (this.state.item.sub_unit || "").trim() : "",
                     notes: this.state.item.notes.trim(),

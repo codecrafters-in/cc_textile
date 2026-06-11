@@ -610,6 +610,8 @@ class TextileManualInward(models.Model):
             write_vals["quantity"] = qty
         if "unit" in vals:
             write_vals["unit"] = vals["unit"] or "pcs"
+        if "unit_text" in vals:
+            write_vals["unit_text"] = (vals["unit_text"] or "").strip()
         if "sub_qty" in vals:
             write_vals["sub_qty"] = float(vals["sub_qty"] or 0.0)
         if "sub_unit" in vals:
@@ -793,7 +795,9 @@ class TextileManualInward(models.Model):
         if float(line_values.get("quantity") or 0.0) <= 0:
             raise UserError(_("Each item quantity must be greater than zero."))
         if not line_values.get("unit"):
-            raise UserError(_("Each item needs a unit (Pcs, Set, or Bundle)."))
+            raise UserError(_("Each item needs a unit (Pcs, Set, Bundle or Others)."))
+        if line_values.get("unit") == "other" and not (line_values.get("unit_text") or "").strip():
+            raise UserError(_("Type the unit name when selecting Others (e.g. Roll, Box)."))
         if not line_values.get("photos"):
             raise UserError(_("Each tablet item needs at least one photo."))
 
@@ -898,9 +902,9 @@ class TextileManualInwardLine(models.Model):
     )
     source_photo_count = fields.Integer(compute="_compute_photo_counts")
     verification_photo_count = fields.Integer(compute="_compute_photo_counts")
-    unit_text = fields.Char(string="Unit Seen")  # deprecated — use unit
+    unit_text = fields.Char(string="Unit Name")  # custom unit name when unit == "other"
     unit = fields.Selection(
-        [("pcs", "Pcs"), ("set", "Set"), ("bundle", "Bundle")],
+        [("pcs", "Pcs"), ("set", "Set"), ("bundle", "Bundle"), ("other", "Others")],
         string="Unit",
         default="pcs",
         required=True,
@@ -941,7 +945,7 @@ class TextileManualInwardLine(models.Model):
     purchase_line_id = fields.Many2one("purchase.order.line", readonly=True, copy=False)
     stock_move_id = fields.Many2one("stock.move", readonly=True, copy=False)
 
-    _TRACKED_FIELDS = {"description", "quantity", "unit", "sub_qty", "sub_unit"}
+    _TRACKED_FIELDS = {"description", "quantity", "unit", "unit_text", "sub_qty", "sub_unit"}
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -1106,6 +1110,12 @@ class TextileManualInwardLine(models.Model):
             self.write({field_name: [Command.link(attachment.id) for attachment in attachments]})
         return attachments
 
+    def _cc_textile_unit_label(self):
+        self.ensure_one()
+        if self.unit == "other" and (self.unit_text or "").strip():
+            return self.unit_text.strip()
+        return dict(self._fields["unit"].selection).get(self.unit, self.unit or "pcs")
+
     def _cc_textile_tablet_line_payload(self):
         self.ensure_one()
         return {
@@ -1114,6 +1124,7 @@ class TextileManualInwardLine(models.Model):
             "quantity": self.quantity,
             "unit": self.unit or "pcs",
             "unit_text": self.unit_text or "",
+            "unit_label": self._cc_textile_unit_label(),
             "sub_qty": self.sub_qty or 0.0,
             "sub_unit": self.sub_unit or "",
             "color_ids": [
@@ -1138,7 +1149,7 @@ class TextileManualInwardLine(models.Model):
         return {
             "description": self.description or "",
             "quantity": self.quantity,
-            "unit": self.unit or "pcs",
+            "unit": self._cc_textile_unit_label(),
             "sub_qty": self.sub_qty or 0.0,
             "sub_unit": self.sub_unit or "",
             "colors": [v.name for v in self.color_ids],

@@ -1,7 +1,7 @@
 {
     "name": "CC Textile Tablet Inventory Transfer",
     "summary": "Tablet-friendly manual inward references for later office receipt processing",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Inventory/Inventory",
     "license": "LGPL-3",
     "author": "CodeCrafters",

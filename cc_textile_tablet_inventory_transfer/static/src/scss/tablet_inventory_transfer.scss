@@ -700,37 +700,80 @@
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Unit toggle (Pcs / Set / Bundle)
+// Unit dropdown + inline inner breakdown (1 Set = 12 pcs)
 // ─────────────────────────────────────────────────────────────────────────────
 
-.cc-ti-unit-group {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
+.cc-ti-unit-row {
+    display: flex;
+    align-items: stretch;
     gap: 8px;
+    flex-wrap: wrap;
     margin-bottom: 14px;
 }
 
-.cc-ti-unit-btn {
+.cc-ti-unit-select {
+    flex: 0 0 130px;
     min-height: 46px;
     border: 1px solid var(--cc-ti-border);
     border-radius: 8px;
     background: #fff;
-    color: #344054;
+    color: #101323;
     font-weight: 700;
     font-size: 14px;
+    padding: 0 12px;
+    outline: 0;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s, color 0.15s;
 
-    &.is-active {
-        background: var(--cc-ti-purple);
-        border-color: var(--cc-ti-purple);
-        color: #fff;
+    &:focus { border-color: var(--cc-ti-purple); }
+}
+
+.cc-ti-unit-breakdown {
+    flex: 1 1 210px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 46px;
+    background: #eef6ff;
+    border: 1px solid #bcd9f8;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+    color: #0055a5;
+
+    .cc-ti-unit-eq {
+        font-weight: 700;
+        white-space: nowrap;
     }
 
-    &:not(.is-active):hover {
-        border-color: var(--cc-ti-purple);
-        color: var(--cc-ti-purple);
+    input {
+        border: 1px solid #bcd9f8;
+        border-radius: 6px;
+        padding: 6px 8px;
+        font-size: 13px;
+        outline: 0;
+        background: #fff;
+        min-width: 0;
+
+        &:focus { border-color: var(--cc-ti-purple); }
     }
+
+    .cc-ti-unit-name { flex: 1 1 80px; }
+    .cc-ti-unit-subqty { flex: 0 1 64px; text-align: center; font-weight: 700; }
+    .cc-ti-unit-subunit { flex: 0 1 76px; }
+
+    &.is-muted {
+        background: var(--cc-ti-bg);
+        border-color: var(--cc-ti-border);
+        color: var(--cc-ti-muted);
+        font-size: 12px;
+    }
+}
+
+.cc-ti-total-hint {
+    margin: -8px 0 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--cc-ti-muted);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -778,38 +821,6 @@
     &:focus { border-color: var(--cc-ti-purple); }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Sub-qty info block
-// ─────────────────────────────────────────────────────────────────────────────
-
-.cc-ti-subqty-block {
-    background: #eef6ff;
-    border: 1px solid #bcd9f8 !important;
-    border-radius: 8px;
-    padding: 12px 14px;
-    margin-bottom: 14px;
-    font-size: 13px;
-    color: #0055a5;
-
-    .cc-ti-subqty-row {
-        display: grid;
-        grid-template-columns: 1fr 1.5fr;
-        gap: 8px;
-        margin-top: 8px;
-    }
-
-    input {
-        width: 100%;
-        border: 1px solid #bcd9f8;
-        border-radius: 6px;
-        padding: 6px 10px;
-        font-size: 13px;
-        outline: 0;
-        background: #fff;
-
-        &:focus { border-color: var(--cc-ti-purple); }
-    }
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Attribute chips (color / size pickers)
