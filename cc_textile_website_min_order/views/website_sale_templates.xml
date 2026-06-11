@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- website_sale.total is re-rendered on every cart update, so this
+         warning appears/disappears live as the customer changes quantities. -->
+    <template
+        id="total_min_order_warning"
+        inherit_id="website_sale.total"
+        name="Minimum Order Warning"
+    >
+        <xpath expr="//table" position="before">
+            <t t-set="cc_textile_min_order_amount" t-value="website_sale_order.sudo()._cc_textile_min_order_shortfall()"/>
+            <div
+                t-if="cc_textile_min_order_amount"
+                name="cc_textile_min_order_warning"
+                class="alert alert-warning small mb-3"
+                role="alert"
+            >
+                <i class="fa fa-exclamation-triangle me-1" role="presentation"/>
+                Minimum order amount is
+                <span
+                    t-out="cc_textile_min_order_amount"
+                    t-options="{'widget': 'monetary', 'display_currency': website_sale_order.currency_id}"
+                    style="white-space: nowrap;"
+                />.
+                Add
+                <span
+                    t-out="cc_textile_min_order_amount - website_sale_order.amount_total"
+                    t-options="{'widget': 'monetary', 'display_currency': website_sale_order.currency_id}"
+                    style="white-space: nowrap;"
+                />
+                more to place your order.
+            </div>
+        </xpath>
+    </template>
+</odoo>

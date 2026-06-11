@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_min_order" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.cc.textile.website.min.order</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="website_sale.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <setting id="automatic_invoice_generation_setting" position="after">
+                <setting
+                    id="cc_textile_min_order_amount_setting"
+                    string="Minimum Order Amount"
+                    help="Block website checkout when the order total is below this amount. Set 0 for no minimum."
+                >
+                    <div class="content-group">
+                        <label for="cc_textile_min_order_amount" class="o_light_label me-2"/>
+                        <field name="cc_textile_min_order_amount" class="oe_inline"/>
+                    </div>
+                </setting>
+            </setting>
+        </field>
+    </record>
+</odoo>
