@@ -14,6 +14,39 @@
         sequence="2"
         groups="sales_team.group_sale_salesman"/>
 
+    <!-- ── Tablet Orders To Approve ──────────────────────────────────────── -->
+    <record id="sale_order_view_search_tablet_approval" model="ir.ui.view">
+        <field name="name">sale.order.search.cc.textile.tablet.approval</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.sale_order_view_search_inherit_sale"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='sales']" position="after">
+                <filter
+                    string="Tablet Approval Pending"
+                    name="cc_textile_tablet_approval_pending"
+                    domain="[('cc_textile_order_now_requires_approval', '=', True), ('cc_textile_order_now_approval_state', '=', 'pending'), ('cc_textile_order_now_source', '=', 'tablet')]"
+                />
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_tablet_orders_to_approve" model="ir.actions.act_window">
+        <field name="name">Tablet Orders To Approve</field>
+        <field name="res_model">sale.order</field>
+        <field name="view_mode">list,kanban,form,calendar,pivot,graph,activity</field>
+        <field name="search_view_id" ref="sale.sale_order_view_search_inherit_sale"/>
+        <field name="domain">[('cc_textile_order_now_requires_approval', '=', True), ('cc_textile_order_now_approval_state', '=', 'pending'), ('cc_textile_order_now_source', '=', 'tablet')]</field>
+        <field name="context">{'search_default_cc_textile_tablet_approval_pending': 1}</field>
+    </record>
+
+    <menuitem
+        id="menu_tablet_orders_to_approve"
+        name="Tablet Orders To Approve"
+        parent="sale.sale_order_menu"
+        action="action_tablet_orders_to_approve"
+        groups="sales_team.group_sale_manager"
+        sequence="3"/>
+
     <!-- ── Transport Partners ────────────────────────────────────────────── -->
 
     <!-- List view for transport partners -->
@@ -41,6 +74,7 @@
             <xpath expr="//field[@name='website']" position="after">
                 <field name="is_transport" widget="boolean_toggle"/>
                 <field name="cc_textile_alt_phone" placeholder="Alternative contact number"/>
+                <field name="cc_textile_last_transport_id" readonly="1" invisible="not cc_textile_last_transport_id"/>
             </xpath>
             <!-- Business Card tab — after Contacts, before Sales & Purchase -->
             <xpath expr="//page[@name='sales_purchases']" position="before">

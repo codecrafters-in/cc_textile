@@ -79,6 +79,11 @@
                 />
                 <field name="cc_textile_order_now_requires_approval" column_invisible="True"/>
                 <field
+                    name="cc_textile_order_now_source"
+                    optional="hide"
+                    invisible="not cc_textile_order_now_requires_approval"
+                />
+                <field
                     name="cc_textile_order_now_rejection_reason_id"
                     optional="hide"
                     invisible="cc_textile_order_now_approval_state != 'rejected'"
@@ -96,17 +101,17 @@
                 <filter
                     string="Website Approval Pending"
                     name="cc_textile_website_approval_pending"
-                    domain="[('cc_textile_order_now_requires_approval', '=', True), ('cc_textile_order_now_approval_state', '=', 'pending')]"
+                    domain="[('cc_textile_order_now_requires_approval', '=', True), ('cc_textile_order_now_approval_state', '=', 'pending'), ('cc_textile_order_now_source', '!=', 'tablet')]"
                 />
                 <filter
                     string="Website Approved"
                     name="cc_textile_website_approval_approved"
-                    domain="[('cc_textile_order_now_requires_approval', '=', True), ('cc_textile_order_now_approval_state', '=', 'approved')]"
+                    domain="[('cc_textile_order_now_requires_approval', '=', True), ('cc_textile_order_now_approval_state', '=', 'approved'), ('cc_textile_order_now_source', '!=', 'tablet')]"
                 />
                 <filter
                     string="Website Rejected"
                     name="cc_textile_website_approval_rejected"
-                    domain="[('cc_textile_order_now_requires_approval', '=', True), ('cc_textile_order_now_approval_state', '=', 'rejected')]"
+                    domain="[('cc_textile_order_now_requires_approval', '=', True), ('cc_textile_order_now_approval_state', '=', 'rejected'), ('cc_textile_order_now_source', '!=', 'tablet')]"
                 />
             </xpath>
         </field>
@@ -117,7 +122,7 @@
         <field name="res_model">sale.order</field>
         <field name="view_mode">list,kanban,form,calendar,pivot,graph,activity</field>
         <field name="search_view_id" ref="sale.sale_order_view_search_inherit_sale"/>
-        <field name="domain">[('cc_textile_order_now_requires_approval', '=', True), ('cc_textile_order_now_approval_state', '=', 'pending')]</field>
+        <field name="domain">[('cc_textile_order_now_requires_approval', '=', True), ('cc_textile_order_now_approval_state', '=', 'pending'), ('cc_textile_order_now_source', '!=', 'tablet')]</field>
         <field name="context">{'search_default_cc_textile_website_approval_pending': 1}</field>
     </record>
 

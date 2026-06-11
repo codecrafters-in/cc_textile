@@ -769,3 +769,32 @@ class TestSmallBills(TransactionCase):
 
         self.assertEqual(action["res_model"], "account.payment")
         self.assertFalse(wizard.cc_textile_show_small_bill_payment)
+
+    def test_small_bill_refs_on_order_and_invoice(self):
+        order = self._create_order()
+        bill, invoice = self._create_invoice_with_small_bill(order)
+
+        self.assertTrue(bill.name)
+        self.assertIn(bill.name, order.cc_textile_small_bill_ref)
+        found = self.env["sale.order"].search([
+            ("cc_textile_small_bill_ref", "ilike", bill.name),
+        ])
+        self.assertIn(order, found)
+
+        small_invoice = invoice.cc_textile_small_invoice_ids.filtered(
+            lambda row: row.state in ("confirmed", "done")
+        )[:1]
+        self.assertTrue(small_invoice.name)
+        self.assertIn(small_invoice.name, invoice.cc_textile_small_invoice_ref)
+        found_moves = self.env["account.move"].search([
+            ("cc_textile_small_invoice_ref", "ilike", small_invoice.name),
+        ])
+        self.assertIn(invoice, found_moves)
+
+    def test_small_bill_ref_cleared_when_bill_cancelled(self):
+        order = self._create_order()
+        bill = self._create_manual_small_bill(order)
+
+        self.assertIn(bill.name, order.cc_textile_small_bill_ref)
+        self._cancel_small_bill(bill, user=self.manager)
+        self.assertFalse(order.cc_textile_small_bill_ref)

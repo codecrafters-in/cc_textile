@@ -30,6 +30,11 @@
                     groups="cc_textile_small_bills.group_small_bills_enabled"
                     invisible="cc_textile_small_invoice_count == 0"
                 />
+                <field
+                    name="cc_textile_small_invoice_ref"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
+                    invisible="not cc_textile_small_invoice_ref"
+                />
             </xpath>
             <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='price_subtotal']" position="after">
                 <field
@@ -62,6 +67,25 @@
                     optional="show"
                     invisible="cc_textile_small_invoice_count == 0"
                     column_invisible="context.get('default_move_type') not in ('out_invoice', 'out_refund', 'out_receipt')"
+                />
+                <field
+                    name="cc_textile_small_invoice_ref"
+                    optional="hide"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
+                />
+            </xpath>
+        </field>
+    </record>
+
+    <record id="account_move_view_search_small_bills" model="ir.ui.view">
+        <field name="name">account.move.search.cc.textile.small.bills</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_account_invoice_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field
+                    name="cc_textile_small_invoice_ref"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
                 />
             </xpath>
         </field>

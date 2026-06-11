@@ -28,6 +28,11 @@
                     readonly="cc_textile_has_active_invoice"
                 />
                 <field name="cc_textile_has_small_bill" invisible="1"/>
+                <field
+                    name="cc_textile_small_bill_ref"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
+                    invisible="not cc_textile_small_bill_ref"
+                />
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='price_subtotal']" position="after">
                 <field
@@ -51,6 +56,27 @@
                     string="Has Small Bills"
                     name="cc_textile_has_small_bills"
                     domain="[('cc_textile_has_small_bill', '=', True)]"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
+                />
+            </xpath>
+            <xpath expr="//field[@name='name']" position="after">
+                <field
+                    name="cc_textile_small_bill_ref"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
+                />
+            </xpath>
+        </field>
+    </record>
+
+    <record id="sale_order_view_tree_small_bills" model="ir.ui.view">
+        <field name="name">sale.order.list.cc.textile.small.bills</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.sale_order_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='state']" position="after">
+                <field
+                    name="cc_textile_small_bill_ref"
+                    optional="hide"
                     groups="cc_textile_small_bills.group_small_bills_enabled"
                 />
             </xpath>

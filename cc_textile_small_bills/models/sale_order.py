@@ -38,6 +38,12 @@ class SaleOrder(models.Model):
         compute="_compute_cc_textile_has_active_invoice",
         string="Has Active Invoice",
     )
+    cc_textile_small_bill_ref = fields.Char(
+        compute="_compute_cc_textile_small_bill_ref",
+        string="Small Bill Ref",
+        store=True,
+        help="Reference number(s) of the confirmed small bill(s) linked to this order.",
+    )
 
     @api.depends(
         "cc_textile_small_bill_ids.state",
@@ -49,6 +55,15 @@ class SaleOrder(models.Model):
             order.cc_textile_small_bill_count = len(bills)
             order.cc_textile_has_small_bill = bool(bills)
             order.cc_textile_small_bill_total = sum(bills.mapped("total_amount"))
+
+    @api.depends(
+        "cc_textile_small_bill_ids.name",
+        "cc_textile_small_bill_ids.state",
+    )
+    def _compute_cc_textile_small_bill_ref(self):
+        for order in self:
+            bills = order.cc_textile_small_bill_ids.filtered(lambda bill: bill.state == "confirmed")
+            order.cc_textile_small_bill_ref = ", ".join(bills.mapped("name")) or False
 
     @api.depends("invoice_ids.state")
     def _compute_cc_textile_has_active_invoice(self):

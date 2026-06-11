@@ -31,6 +31,13 @@ class AccountMove(models.Model):
         store=True,
     )
 
+    cc_textile_small_invoice_ref = fields.Char(
+        compute="_compute_cc_textile_small_invoice_ref",
+        string="Small Bill Invoice Ref",
+        store=True,
+        help="Reference number(s) of the small bill invoice(s) linked to this invoice.",
+    )
+
     @api.depends(
         "cc_textile_small_invoice_ids.state",
         "cc_textile_small_invoice_ids.payment_state",
@@ -40,6 +47,17 @@ class AccountMove(models.Model):
             invoices = move.cc_textile_small_invoice_ids.filtered(lambda invoice: invoice.state in ("confirmed", "done"))
             move.cc_textile_small_invoice_count = len(invoices)
             move.cc_textile_small_invoice_payment_state = invoices[:1].payment_state if invoices else False
+
+    @api.depends(
+        "cc_textile_small_invoice_ids.name",
+        "cc_textile_small_invoice_ids.state",
+    )
+    def _compute_cc_textile_small_invoice_ref(self):
+        for move in self:
+            invoices = move.cc_textile_small_invoice_ids.filtered(
+                lambda invoice: invoice.state in ("confirmed", "done")
+            )
+            move.cc_textile_small_invoice_ref = ", ".join(invoices.mapped("name")) or False
 
     def action_cc_textile_view_small_invoices(self):
         self.ensure_one()

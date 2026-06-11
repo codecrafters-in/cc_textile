@@ -615,7 +615,7 @@ class SaleOrder(models.Model):
         if notes_data:
             self._cc_textile_tablet_apply_notes(order, notes_data)
         self._cc_textile_tablet_ensure_warehouse(order)
-        order._cc_textile_mark_order_now_pending()
+        order._cc_textile_mark_order_now_pending(source="tablet")
         return order._cc_textile_tablet_payload()
 
     def _cc_textile_tablet_apply_logistics(self, order, logistics):
@@ -623,6 +623,11 @@ class SaleOrder(models.Model):
         transport_id = int(logistics.get("transport_id") or 0)
         if transport_id:
             vals["cc_textile_transport_id"] = transport_id
+        agent_id = int(logistics.get("agent_id") or 0)
+        if agent_id and not self.env["cc.textile.agent"].browse(agent_id).exists():
+            agent_id = 0
+        if agent_id:
+            vals["cc_textile_agent_id"] = agent_id
         if logistics.get("delivery_date"):
             try:
                 vals["commitment_date"] = fields.Datetime.from_string(logistics["delivery_date"])
@@ -633,6 +638,42 @@ class SaleOrder(models.Model):
             vals["payment_term_id"] = payment_term_id
         if vals:
             order.write(vals)
+        order._cc_textile_remember_logistics_on_partner()
+
+    def _cc_textile_remember_logistics_on_partner(self):
+        """Save transport/agent on the customer so the next order prefills them."""
+        for order in self:
+            commercial = order.partner_id.commercial_partner_id
+            if not commercial:
+                continue
+            partner_vals = {}
+            if (
+                order.cc_textile_transport_id
+                and commercial.cc_textile_last_transport_id != order.cc_textile_transport_id
+            ):
+                partner_vals["cc_textile_last_transport_id"] = order.cc_textile_transport_id.id
+            if (
+                order.cc_textile_agent_id
+                and commercial.cc_textile_agent_id != order.cc_textile_agent_id
+            ):
+                partner_vals["cc_textile_agent_id"] = order.cc_textile_agent_id.id
+            if partner_vals:
+                commercial.write(partner_vals)
+
+    @api.onchange("partner_id")
+    def _onchange_partner_id_cc_textile_transport(self):
+        for order in self:
+            if order.partner_id and not order.cc_textile_transport_id:
+                partner = order.partner_id
+                order.cc_textile_transport_id = (
+                    partner.cc_textile_last_transport_id
+                    or partner.commercial_partner_id.cc_textile_last_transport_id
+                )
+
+    def action_confirm(self):
+        res = super().action_confirm()
+        self._cc_textile_remember_logistics_on_partner()
+        return res
 
     def _cc_textile_tablet_apply_notes(self, order, notes_data):
         discount_type = notes_data.get("discount_type", "percent")
@@ -672,7 +713,9 @@ class SaleOrder(models.Model):
 
         if quantity is not None:
             quantity = float(quantity or 0.0)
-            order._cart_update_line_quantity(visible_line.id, quantity)
+            order.with_context(cc_textile_tablet_no_stock_cap=True)._cart_update_line_quantity(
+                visible_line.id, quantity
+            )
             if quantity <= 0:
                 return order._cc_textile_tablet_payload()
 
@@ -729,7 +772,7 @@ class SaleOrder(models.Model):
         self.env["sale.order.discount"].create(wizard_values).action_apply_discount()
 
     @api.model
-    def cc_textile_tablet_confirm_order(self, order_id):
+    def cc_textile_tablet_confirm_order(self, order_id, logistics=None):
         order = self.browse(order_id).exists()
         if not order:
             raise UserError(_("The tablet sales order was not found."))
@@ -737,8 +780,10 @@ class SaleOrder(models.Model):
             raise UserError(_("Add at least one product before confirming the order."))
         if order.state not in ("draft", "sent"):
             return order._cc_textile_tablet_payload()
+        if logistics:
+            self._cc_textile_tablet_apply_logistics(order, logistics)
         self._cc_textile_tablet_ensure_warehouse(order)
-        order._cc_textile_mark_order_now_pending()
+        order._cc_textile_mark_order_now_pending(source="tablet")
         return order._cc_textile_tablet_payload()
 
     @api.model
@@ -848,6 +893,9 @@ class SaleOrder(models.Model):
             "transport_id": self.cc_textile_transport_id.id if self.cc_textile_transport_id else False,
             "transport_name": self.cc_textile_transport_id.name if self.cc_textile_transport_id else "",
             "transport_phone": self.cc_textile_transport_id.phone if self.cc_textile_transport_id else "",
+            "agent_id": self.cc_textile_agent_id.id if self.cc_textile_agent_id else False,
+            "agent_name": self.cc_textile_agent_id.partner_id.name if self.cc_textile_agent_id else "",
+            "agent_mobile": (self.cc_textile_agent_id.partner_id.phone or "") if self.cc_textile_agent_id else "",
             "commitment_date": self.commitment_date.strftime("%Y-%m-%d") if self.commitment_date else "",
             "payment_term_id": self.payment_term_id.id if self.payment_term_id else False,
             "client_order_ref": self.client_order_ref or "",
@@ -928,11 +976,18 @@ class SaleOrder(models.Model):
 
     @api.model
     def _cc_textile_tablet_logistics_defaults(self, partner, order):
-        agent = partner.cc_textile_agent_id
+        agent = partner.cc_textile_agent_id or partner.commercial_partner_id.cc_textile_agent_id
+        transport = (
+            partner.cc_textile_last_transport_id
+            or partner.commercial_partner_id.cc_textile_last_transport_id
+        )
         return {
             "agent_id": agent.id if agent else False,
             "agent_name": agent.partner_id.name if agent else "",
             "agent_mobile": agent.partner_id.phone or "" if agent else "",
+            "transport_id": transport.id if transport else False,
+            "transport_name": transport.name if transport else "",
+            "transport_phone": transport.phone or "" if transport else "",
             "payment_term_id": order.payment_term_id.id if order.payment_term_id else False,
             "payment_term_name": order.payment_term_id.name if order.payment_term_id else "",
         }
@@ -1091,16 +1146,27 @@ class SaleOrder(models.Model):
                 quantities[product.id] += quantity
         return quantities
 
+    def _get_cart_and_free_qty(self, product):
+        if self.env.context.get("cc_textile_tablet_no_stock_cap"):
+            # Tablet flows allow over-ordering: report a huge free qty so the
+            # website_sale_stock cap in _verify_updated_quantity never bites.
+            return 0.0, 1e9
+        return super()._get_cart_and_free_qty(product)
+
     def _cc_textile_tablet_add_regular_product(self, product, quantity):
         self.ensure_one()
-        values = self._cart_add(product_id=product.id, quantity=quantity, uom_id=product.uom_id.id)
+        values = self.with_context(cc_textile_tablet_no_stock_cap=True)._cart_add(
+            product_id=product.id, quantity=quantity, uom_id=product.uom_id.id
+        )
         if not values.get("quantity"):
             raise UserError(values.get("warning") or _("The product is not available."))
         return values
 
     def _cc_textile_tablet_add_combo_product(self, product, combo_item, quantity):
         self.ensure_one()
-        values = self.with_context(skip_cart_verification=True)._cart_add(
+        values = self.with_context(
+            skip_cart_verification=True, cc_textile_tablet_no_stock_cap=True
+        )._cart_add(
             product_id=product.id,
             quantity=quantity,
             uom_id=product.uom_id.id,
@@ -1109,7 +1175,9 @@ class SaleOrder(models.Model):
         if not parent_line:
             raise UserError(values.get("warning") or _("The set could not be added."))
 
-        child_values = self.with_context(skip_cart_verification=True)._cart_add(
+        child_values = self.with_context(
+            skip_cart_verification=True, cc_textile_tablet_no_stock_cap=True
+        )._cart_add(
             product_id=combo_item.product_id.id,
             quantity=quantity,
             uom_id=combo_item.product_id.uom_id.id,
@@ -1276,16 +1344,19 @@ class SaleOrder(models.Model):
         product = product.with_context(warehouse_id=self._get_shop_warehouse_id())
         free_qty = product.free_qty
         cart_qty = cart_quantities.get(product.id, 0.0) if cart_quantities is not None else self._get_cart_qty(product.id)
-        max_qty = False
-        if product.is_storable and not product.allow_out_of_stock_order:
-            max_qty = max(free_qty - cart_qty, 0.0)
-        available_qty = max_qty if max_qty is not False else free_qty
+        # The tablet never caps quantities: over-ordering is allowed and the
+        # remaining free qty is shown as a (possibly negative) indicator.
+        available_qty = (free_qty - cart_qty) if product.is_storable else free_qty
         return {
             "free_qty": free_qty,
             "cart_qty": cart_qty,
             "available_qty": available_qty,
-            "max_qty": max_qty,
-            "is_available": max_qty is False or max_qty > 0,
+            "max_qty": False,
+            "is_available": (
+                not product.is_storable
+                or product.allow_out_of_stock_order
+                or available_qty > 0
+            ),
             "allow_out_of_stock_order": product.allow_out_of_stock_order,
             "is_storable": product.is_storable,
         }

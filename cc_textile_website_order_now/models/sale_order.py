@@ -24,6 +24,16 @@ class SaleOrder(models.Model):
         readonly=True,
         tracking=True,
     )
+    cc_textile_order_now_source = fields.Selection(
+        [
+            ("website", "Website"),
+            ("tablet", "Tablet"),
+        ],
+        string="Order Now Source",
+        default="website",
+        copy=False,
+        readonly=True,
+    )
     cc_textile_order_now_rejection_reason_id = fields.Many2one(
         "cc.textile.website.order.reject.reason",
         string="Website Rejection Reason",
@@ -76,7 +86,7 @@ class SaleOrder(models.Model):
         fallback_users = (self.website_id.salesperson_id or self.user_id).filtered(lambda user: not user.share)
         return users or fallback_users
 
-    def _cc_textile_mark_order_now_pending(self):
+    def _cc_textile_mark_order_now_pending(self, source="website"):
         for order in self:
             warehouse = order.website_id.warehouse_id or order.warehouse_id
             if not warehouse:
@@ -84,6 +94,7 @@ class SaleOrder(models.Model):
             order.write({
                 "cc_textile_order_now_requires_approval": True,
                 "cc_textile_order_now_approval_state": "pending",
+                "cc_textile_order_now_source": source,
                 "cc_textile_order_now_stock_company_id": warehouse.company_id.id,
                 "cc_textile_order_now_stock_warehouse_id": warehouse.id,
             })

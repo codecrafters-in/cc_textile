@@ -206,3 +206,25 @@ class TestAgentCommission(TransactionCase):
             "agent_id": self.agent.id,
         })
         self.assertIn(line, second_payout.line_ids)
+
+    def test_order_agent_prefilled_from_partner_and_saved_back(self):
+        from odoo.tests import Form
+
+        order_form = Form(self.env["sale.order"])
+        order_form.partner_id = self.customer
+        self.assertEqual(order_form.cc_textile_agent_id, self.agent)
+        with order_form.order_line.new() as line:
+            line.product_id = self.product
+            line.product_uom_qty = 1.0
+        order = order_form.save()
+
+        # Changing the agent on the order updates the customer on confirm.
+        other_agent_partner = self.env["res.partner"].create({"name": "Other Agent"})
+        other_agent = self.env["cc.textile.agent"].create({
+            "partner_id": other_agent_partner.id,
+        })
+        order.cc_textile_agent_id = other_agent
+        order.action_confirm()
+        self.assertEqual(
+            self.customer.commercial_partner_id.cc_textile_agent_id, other_agent
+        )

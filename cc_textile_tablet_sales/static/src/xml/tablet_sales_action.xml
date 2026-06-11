@@ -116,7 +116,7 @@
                                                             <div class="o_cc_ts_price" t-esc="state.selectedProduct.price_display"/>
                                                         </div>
                                                     </div>
-                                                    <div class="o_cc_ts_stock_badge" t-att-class="{'is-low': !state.selectedProduct.is_available}">
+                                                    <div class="o_cc_ts_stock_badge" t-att-class="{'is-low': !state.selectedProduct.is_available || state.selectedProduct.available_qty &lt; 0}">
                                                         <i class="fa fa-info-circle"/>
                                                         <span>Free Qty Available:</span>
                                                         <strong><t t-esc="formatQty(state.selectedProduct.available_qty)"/> <t t-esc="state.selectedProduct.uom"/></strong>
@@ -131,17 +131,17 @@
                                                         <h3 class="mt-3">Select Set Option</h3>
                                                         <div t-if="state.comboLoading" class="text-muted py-3">Loading options...</div>
                                                         <div class="o_cc_ts_option_list">
-                                                            <button t-foreach="state.comboOptions" t-as="option" t-key="option.id" class="o_cc_ts_option_card" t-att-disabled="!option.is_available" t-on-click="() => this.addSelectedProduct(option)">
+                                                            <button t-foreach="state.comboOptions" t-as="option" t-key="option.id" class="o_cc_ts_option_card" t-on-click="() => this.addSelectedProduct(option)">
                                                                 <img t-att-src="option.image_url" alt=""/>
                                                                 <div>
                                                                     <strong t-esc="option.name"/>
-                                                                    <small>Free: <t t-esc="formatQty(option.available_qty)"/></small>
+                                                                    <small t-att-class="{'text-danger': !option.is_available || option.available_qty &lt; 0}">Free: <t t-esc="formatQty(option.available_qty)"/></small>
                                                                 </div>
                                                                 <span t-esc="option.price_display"/>
                                                             </button>
                                                         </div>
                                                     </t>
-                                                    <button t-else="" class="o_cc_ts_primary w-100 mt-3" t-att-disabled="!state.selectedProduct.is_available || state.busy" t-on-click="() => this.addSelectedProduct()">
+                                                    <button t-else="" class="o_cc_ts_primary w-100 mt-3" t-att-disabled="state.busy" t-on-click="() => this.addSelectedProduct()">
                                                         <i class="fa fa-plus-circle me-2"/>Add to Order
                                                     </button>
                                                 </t>
@@ -192,11 +192,11 @@
                                                             <strong t-esc="product.name"/>
                                                             <small t-if="product.default_code">SKU: <t t-esc="product.default_code"/></small>
                                                             <span class="o_cc_ts_price" t-esc="product.price_display"/>
-                                                            <span t-if="!product.has_variants and !product.is_combo" class="o_cc_ts_free" t-att-class="{'is-low': !product.is_available}">
+                                                            <span t-if="!product.has_variants and !product.is_combo" class="o_cc_ts_free" t-att-class="{'is-low': !product.is_available || product.available_qty &lt; 0}">
                                                                 Free Qty: <t t-esc="formatQty(product.available_qty)"/>
                                                             </span>
                                                         </div>
-                                                        <button t-att-disabled="!product.is_available || state.busy" t-on-click="() => this.addProduct(product)">
+                                                        <button t-att-disabled="state.busy" t-on-click="() => this.addProduct(product)">
                                                             <t t-if="product.is_combo">Choose</t>
                                                             <t t-elif="product.has_variants">Select</t>
                                                             <t t-else="">Add</t>
@@ -332,7 +332,7 @@
                                                         </div>
                                                     </div>
                                                 </td>
-                                                <td data-label="Free Qty"><span t-att-class="{'text-danger': !line.is_available}"><t t-esc="formatQty(line.available_qty)"/></span></td>
+                                                <td data-label="Free Qty"><span t-att-class="{'text-danger': !line.is_available || line.available_qty &lt; 0}"><t t-esc="formatQty(line.available_qty)"/></span></td>
                                                 <td data-label="Unit Price">
                                                     <div class="o_cc_ts_price_input_wrap">
                                                         <span class="o_cc_ts_currency_sign">₹</span>
@@ -583,7 +583,7 @@
                                                             <small t-if="row.default_code" t-esc="row.default_code"/>
                                                         </td>
                                                         <td class="o_cc_ts_qar_qty">
-                                                            <span t-att-class="{'text-danger': !row.is_available}" t-esc="formatQty(row.available_qty)"/>
+                                                            <span t-att-class="{'text-danger': !row.is_available || row.available_qty &lt; 0}" t-esc="formatQty(row.available_qty)"/>
                                                         </td>
                                                         <td class="o_cc_ts_qar_price_col">
                                                             <t t-esc="row.price_display or row.final_price_display or ''"/>
@@ -593,9 +593,9 @@
                                                                 <button t-att-disabled="!canEditOrder" t-on-click="() => this.changeQuickAddQty(row.id, -1)">−</button>
                                                                 <input type="number" min="0"
                                                                     t-att-value="state.quickAddState.quantities[row.id] || 0"
-                                                                    t-att-disabled="!row.is_available or !canEditOrder"
+                                                                    t-att-disabled="!canEditOrder"
                                                                     t-on-change="(ev) => this.onQuickAddQtyInput(row.id, ev)"/>
-                                                                <button t-att-disabled="!row.is_available or !canEditOrder" t-on-click="() => this.changeQuickAddQty(row.id, 1)">+</button>
+                                                                <button t-att-disabled="!canEditOrder" t-on-click="() => this.changeQuickAddQty(row.id, 1)">+</button>
                                                             </div>
                                                         </td>
                                                     </tr>
@@ -691,10 +691,14 @@
                                 <small t-if="line.attributes" class="o_cc_ts_line_attrs" t-esc="line.attributes"/>
                                 <small t-elif="(line.linked_items || []).length" class="o_cc_ts_line_attrs" t-esc="line.linked_items[0].attributes || line.linked_items[0].name"/>
                                 <small t-esc="line.price_unit_display"/>
+                                <small t-if="line.is_storable" class="o_cc_ts_drawer_line_free" t-att-class="{'text-danger': line.available_qty &lt; 0 || !line.is_available}">
+                                    Free: <t t-esc="formatQty(line.available_qty)"/>
+                                </small>
                             </div>
                             <div class="o_cc_ts_drawer_line_qty">
                                 <button t-on-click="() => this.changeLineQuantity(line, -1)">−</button>
-                                <span t-esc="formatQty(line.quantity)"/>
+                                <input type="number" min="0" t-att-value="line.quantity"
+                                    t-on-change="(ev) => this.onLineInput(line, 'quantity', ev)"/>
                                 <button t-on-click="() => this.changeLineQuantity(line, 1)">+</button>
                             </div>
                             <span class="o_cc_ts_drawer_line_total" t-esc="line.subtotal_display"/>

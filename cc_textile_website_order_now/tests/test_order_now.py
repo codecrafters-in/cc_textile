@@ -150,6 +150,7 @@ class TestWebsiteOrderNow(WebsiteSaleCommon, TransactionCase):
         self.assertEqual(order.state, "draft")
         self.assertTrue(order.cc_textile_order_now_requires_approval)
         self.assertEqual(order.cc_textile_order_now_approval_state, "pending")
+        self.assertEqual(order.cc_textile_order_now_source, "website")
         self.assertEqual(order.cc_textile_order_now_stock_company_id, self.main_warehouse.company_id)
         self.assertEqual(order.cc_textile_order_now_stock_warehouse_id, self.main_warehouse)
         self.assertEqual(len(order.picking_ids), 1)

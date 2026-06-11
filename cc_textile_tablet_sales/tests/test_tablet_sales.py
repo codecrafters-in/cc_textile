@@ -128,7 +128,7 @@ class TestTextileTabletSales(TransactionCase):
 
         self.assertAlmostEqual(preview["lines"][0]["price_unit"], 64.0)
 
-    def test_add_product_caps_to_free_quantity(self):
+    def test_add_product_allows_over_ordering(self):
         product = self._create_product("Tablet Limited Stock", price=50.0, qty=4.0)
         order_payload = self._create_tablet_order()
 
@@ -141,7 +141,141 @@ class TestTextileTabletSales(TransactionCase):
         line = self.env["sale.order"].browse(order_payload["id"]).order_line.filtered(
             lambda order_line: order_line.product_id == product
         )
+        self.assertEqual(line.product_uom_qty, 10.0)
+
+    def test_update_line_allows_over_ordering_and_shows_negative_free(self):
+        product = self._create_product("Tablet Over Update", price=50.0, qty=5.0)
+        order_payload = self._create_tablet_order()
+        order_payload = self.env["sale.order"].cc_textile_tablet_add_product(
+            order_payload["id"],
+            product.id,
+            2,
+        )
+        line_payload = next(
+            line for line in order_payload["lines"] if line["product_id"] == product.id
+        )
+
+        order_payload = self.env["sale.order"].cc_textile_tablet_update_line(
+            line_payload["id"],
+            quantity=50,
+        )
+
+        line = self.env["sale.order"].browse(order_payload["id"]).order_line.filtered(
+            lambda order_line: order_line.product_id == product
+        )
+        self.assertEqual(line.product_uom_qty, 50.0)
+        line_payload = next(
+            payload_line for payload_line in order_payload["lines"]
+            if payload_line["product_id"] == product.id
+        )
+        self.assertEqual(line_payload["free_qty"], 5.0)
+        self.assertEqual(line_payload["available_qty"], -45.0)
+        self.assertFalse(line_payload["is_available"])
+
+    def test_preview_payload_negative_free_qty(self):
+        product = self._create_product("Tablet Negative Free", price=50.0, qty=5.0)
+
+        preview = self.env["sale.order"].cc_textile_tablet_preview_order(
+            self.partner.id,
+            [{
+                "local_id": "draft-1",
+                "product_id": product.id,
+                "quantity": 8.0,
+                "price_unit": 50.0,
+                "price_manually_set": False,
+                "discount": 0.0,
+            }],
+            False,
+            0.0,
+        )
+
+        self.assertEqual(preview["lines"][0]["free_qty"], 5.0)
+        self.assertEqual(preview["lines"][0]["available_qty"], -3.0)
+        self.assertFalse(preview["lines"][0]["is_available"])
+
+    def test_website_cart_add_still_caps(self):
+        # The over-ordering bypass must stay tablet-only: a plain _cart_add
+        # (website checkout path) still caps to the free quantity.
+        product = self._create_product("Website Capped Stock", price=50.0, qty=4.0)
+        order_payload = self._create_tablet_order()
+        order = self.env["sale.order"].browse(order_payload["id"])
+
+        order._cart_add(product_id=product.id, quantity=10, uom_id=product.uom_id.id)
+
+        line = order.order_line.filtered(lambda order_line: order_line.product_id == product)
         self.assertEqual(line.product_uom_qty, 4.0)
+
+    def test_tablet_logistics_saved_and_remembered(self):
+        product = self._create_product("Tablet Logistics Product", price=100.0, qty=10.0)
+        transport = self.env["res.partner"].create({
+            "name": "Logistic 1",
+            "is_transport": True,
+        })
+        agent_partner = self.env["res.partner"].create({"name": "Agent 1"})
+        agent = self.env["cc.textile.agent"].create({"partner_id": agent_partner.id})
+        draft_lines = [{
+            "local_id": "draft-1",
+            "product_id": product.id,
+            "quantity": 2.0,
+            "price_unit": 100.0,
+            "discount": 0.0,
+        }]
+
+        confirmed = self.env["sale.order"].cc_textile_tablet_confirm_order_from_tablet(
+            self.partner.id,
+            draft_lines,
+            {"transport_id": transport.id, "agent_id": agent.id},
+            False,
+        )
+
+        order = self.env["sale.order"].browse(confirmed["id"])
+        self.assertEqual(order.cc_textile_transport_id, transport)
+        self.assertEqual(order.cc_textile_agent_id, agent)
+        commercial = self.partner.commercial_partner_id
+        self.assertEqual(commercial.cc_textile_last_transport_id, transport)
+        self.assertEqual(commercial.cc_textile_agent_id, agent)
+        self.assertEqual(confirmed["transport_id"], transport.id)
+        self.assertEqual(confirmed["agent_id"], agent.id)
+
+        # The next order for the same customer prefills both.
+        draft = self.env["sale.order"].cc_textile_tablet_start_order(self.partner.id)
+        defaults = draft["logistics_defaults"]
+        self.assertEqual(defaults["transport_id"], transport.id)
+        self.assertEqual(defaults["transport_name"], "Logistic 1")
+        self.assertEqual(defaults["agent_id"], agent.id)
+        self.assertEqual(defaults["agent_name"], "Agent 1")
+
+    def test_tablet_orders_use_tablet_source(self):
+        product = self._create_product("Tablet Source Product", price=100.0, qty=10.0)
+        draft_lines = [{
+            "local_id": "draft-1",
+            "product_id": product.id,
+            "quantity": 2.0,
+            "price_unit": 100.0,
+            "discount": 0.0,
+        }]
+
+        confirmed = self.env["sale.order"].cc_textile_tablet_confirm_order_from_tablet(
+            self.partner.id,
+            draft_lines,
+            False,
+            False,
+        )
+
+        order = self.env["sale.order"].browse(confirmed["id"])
+        self.assertEqual(order.cc_textile_order_now_source, "tablet")
+        tablet_domain = [
+            ("cc_textile_order_now_requires_approval", "=", True),
+            ("cc_textile_order_now_approval_state", "=", "pending"),
+            ("cc_textile_order_now_source", "=", "tablet"),
+        ]
+        website_domain = [
+            ("cc_textile_order_now_requires_approval", "=", True),
+            ("cc_textile_order_now_approval_state", "=", "pending"),
+            ("cc_textile_order_now_source", "!=", "tablet"),
+        ]
+        self.assertIn(order, self.env["sale.order"].search(tablet_domain))
+        self.assertNotIn(order, self.env["sale.order"].search(website_domain))
 
     def test_add_textile_set_creates_combo_parent_and_option_line(self):
         option_product = self._create_product("Tablet Set Option Red M", price=0.0, qty=7.0)
@@ -246,6 +380,9 @@ class TestTextileTabletSales(TransactionCase):
         )
         self.assertTrue(confirmed["id"])
         order = self.env["sale.order"].browse(confirmed["id"])
-        self.assertEqual(order.state, "sale")
+        # Tablet orders stay draft until a manager approves them.
+        self.assertEqual(order.state, "draft")
+        self.assertTrue(order.cc_textile_order_now_requires_approval)
+        self.assertEqual(order.cc_textile_order_now_approval_state, "pending")
         self.assertEqual(order.partner_id, self.partner)
         self.assertEqual(order.pricelist_id, self.pricelist)

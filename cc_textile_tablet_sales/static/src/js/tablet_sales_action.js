@@ -574,7 +574,10 @@ export class TextileTabletSalesAction extends Component {
                     this.order.id,
                     this.notesForServer(),
                 ]);
-                this.state.order = await this.call("cc_textile_tablet_confirm_order", [this.order.id]);
+                this.state.order = await this.call("cc_textile_tablet_confirm_order", [
+                    this.order.id,
+                    this.logisticsForServer(),
+                ]);
             } else {
                 this.state.order = await this.call("cc_textile_tablet_confirm_order_from_tablet", [
                     this.order.partner.id,
@@ -745,9 +748,15 @@ export class TextileTabletSalesAction extends Component {
         this.state.logistics.agent_id = defaults.agent_id || null;
         this.state.logistics.agent_name = defaults.agent_name || "";
         this.state.logistics.agent_mobile = defaults.agent_mobile || "";
+        this.state.logistics.transport_id = defaults.transport_id || null;
+        this.state.logistics.transport_name = defaults.transport_name || "";
+        this.state.logistics.transport_phone = defaults.transport_phone || "";
         this.state.logistics.payment_term_id = defaults.payment_term_id || null;
         if (defaults.agent_name) {
             this.state.logisticsAgentQuery = defaults.agent_name;
+        }
+        if (defaults.transport_name) {
+            this.state.logisticsTransportQuery = defaults.transport_name;
         }
     }
 
@@ -991,9 +1000,9 @@ export class TextileTabletSalesAction extends Component {
                 transport_id: full.transport_id || null,
                 transport_name: full.transport_name || "",
                 transport_phone: full.transport_phone || "",
-                agent_id: null,
-                agent_name: "",
-                agent_mobile: "",
+                agent_id: full.agent_id || null,
+                agent_name: full.agent_name || "",
+                agent_mobile: full.agent_mobile || "",
                 delivery_date: full.commitment_date || "",
                 payment_term_id: full.payment_term_id || null,
             };
@@ -1004,6 +1013,8 @@ export class TextileTabletSalesAction extends Component {
             };
             this.state.logisticsTransportQuery = full.transport_name || "";
             this.state.logisticsTransportResults = [];
+            this.state.logisticsAgentQuery = full.agent_name || "";
+            this.state.logisticsAgentResults = [];
             this.state.discountType = "percent";
             this.state.discountValue = 0;
             this.state.productQuery = "";
