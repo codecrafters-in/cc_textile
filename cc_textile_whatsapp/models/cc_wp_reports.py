@@ -1,10 +1,14 @@
 import json
+import logging
 import re
+from urllib.parse import quote
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 from odoo.addons.phone_validation.tools import phone_validation
+
+_logger = logging.getLogger(__name__)
 
 PLACEHOLDER_RE = re.compile(r"{{\s*([\w.]+)\s*}}")
 
@@ -171,7 +175,38 @@ class CcWpReports(models.Model):
         )
         return {str(i): [var_values.get(v.name, v.demo_value or "")] for i, v in enumerate(buttons)}
 
-    def _build_payload(self, number, var_values):
+    def _attachment_public_url(self, attachment):
+        """Public URL WhatsApp/Interakt fetches the header document from.
+
+        WhatsApp downloads link-based media on its own cloud servers, so the URL
+        must be HTTPS, publicly reachable without a session, and **end with the
+        file extension** (a query string after ``.pdf`` trips Meta's media
+        validator → error 131053). We therefore serve it through our own
+        ``/cc_whatsapp/media/<id>/<token>/<file>.pdf`` route (token in the path,
+        no query string) rather than ``/web/content?...``.
+        """
+        attachment = attachment.sudo()
+        token = attachment.access_token or attachment.generate_access_token()[0]
+        icp = self.env["ir.config_parameter"].sudo()
+        # WhatsApp fetches the document from this URL on its own servers, so it
+        # must be a public HTTPS address — set web.base.url to your tunnel/domain.
+        base_url = (icp.get_param("web.base.url") or "").rstrip("/")
+        if any(host in base_url for host in ("localhost", "127.0.0.1", "0.0.0.0", "://192.168.", "://10.", "://172.")):
+            _logger.warning(
+                "cc_textile_whatsapp: web.base.url %r is not reachable from the "
+                "internet — WhatsApp cannot fetch header documents (error 131053). "
+                "Set web.base.url to a public HTTPS URL (your tunnel or domain).",
+                base_url,
+            )
+        # The path must end with the extension; force ``.pdf`` when missing.
+        name = attachment.name or "document.pdf"
+        if not name.lower().endswith(".pdf") and (attachment.mimetype or "") == "application/pdf":
+            name = "%s.pdf" % name
+        return "%s/cc_whatsapp/media/%s/%s/%s" % (
+            base_url, attachment.id, token, quote(name),
+        )
+
+    def _build_payload(self, number, var_values, attachment=None):
         """Build the Interakt payload + chatter preview from resolved values."""
         self.ensure_one()
         country_code, phone_number = self._split_number(number) if number else (False, False)
@@ -197,6 +232,11 @@ class CcWpReports(models.Model):
                 template["headerValues"] = header_values
             if button_values:
                 template["buttonValues"] = button_values
+            # A document-header template carries one PDF: the header value is the
+            # public URL Interakt fetches, plus the file name shown to the customer.
+            if attachment is not None:
+                template["headerValues"] = [self._attachment_public_url(attachment)]
+                template["fileName"] = attachment.name or "document.pdf"
             payload = {
                 "countryCode": country_code,
                 "phoneNumber": phone_number,
@@ -205,19 +245,24 @@ class CcWpReports(models.Model):
             }
         return {"number": number, "payload": payload, "body": preview}
 
-    def _render(self, record, values=None):
+    def _render(self, record, values=None, attachment=None):
         """Render this report for ``record``; returns dict(number, payload, body)."""
         self.ensure_one()
         values = dict(values or {})
         number = self._resolve_number(record)
         var_values = self.variable_ids._get_values(record, values)
-        return self._build_payload(number, var_values)
+        return self._build_payload(number, var_values, attachment=attachment)
 
     # ------------------------------------------------------------------
     # Sending (public API for other modules)
     # ------------------------------------------------------------------
-    def send(self, records, values=None, category=False, account=None):
-        """Render and queue a WhatsApp message per record. Returns the messages."""
+    def send(self, records, values=None, category=False, account=None, attachments=None):
+        """Render and queue a WhatsApp message per record. Returns the messages.
+
+        ``attachments`` attaches a PDF to a document-header template: pass a
+        single ``ir.attachment`` (used for every record) or a dict keyed by
+        record id. Interakt fetches the document by URL, so it must persist.
+        """
         self.ensure_one()
         account = account or self.env["cc.wp.account"]._get_default_account()
         if not account:
@@ -225,7 +270,8 @@ class CcWpReports(models.Model):
         Message = self.env["cc.wp.message"]
         messages = Message
         for record in records:
-            rendered = self._render(record, values)
+            attachment = attachments.get(record.id) if isinstance(attachments, dict) else attachments
+            rendered = self._render(record, values, attachment=attachment)
             common = {
                 "report_id": self.id,
                 "account_id": account.id,
@@ -233,6 +279,7 @@ class CcWpReports(models.Model):
                 "res_id": record.id,
                 "body": rendered["body"],
                 "category": category or self.category,
+                "attachment_id": attachment.id if attachment else False,
             }
             if not rendered["number"]:
                 messages |= Message.create({

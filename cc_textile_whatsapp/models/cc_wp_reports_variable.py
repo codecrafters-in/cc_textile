@@ -34,6 +34,7 @@ class CcWpReportsVariable(models.Model):
             ("user_name", "Current User Name"),
             ("user_phone", "Current User Phone"),
             ("portal_url", "Portal/Website URL"),
+            ("portal_path", "Record Portal Link"),
         ],
         default="free_text",
         required=True,
@@ -67,6 +68,18 @@ class CcWpReportsVariable(models.Model):
             return self.env.user.partner_id._whatsapp_phone() or ""
         if field_type == "portal_url":
             return self.env["ir.config_parameter"].sudo().get_param("web.base.url") or ""
+        if field_type == "portal_path":
+            # Absolute, token-bearing portal link for a WhatsApp dynamic URL
+            # button registered in Interakt with the "Full URL as a variable"
+            # method (``https://api.interakt.ai/cta?redirect={{1}}``). The base
+            # is website-aware so it works across multiple website domains.
+            if record and hasattr(record, "get_portal_url"):
+                record = record.sudo()
+                base = record.get_base_url() if hasattr(record, "get_base_url") else ""
+                if not base:
+                    base = self.env["ir.config_parameter"].sudo().get_param("web.base.url") or ""
+                return base + (record.get_portal_url() or "")
+            return ""
         if field_type == "field" and self.field_name:
             value = record
             for part in self.field_name.split("."):

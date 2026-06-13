@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="0">
+
+    <!-- =================  ORDER PENDING APPROVAL  =================
+         Interakt template `cc_order_pending`: document header (order PDF),
+         body {{1}} name, {{2}} order no, {{3}} amount, {{4}} item count,
+         and a static "View Order" URL button (configured in Interakt). -->
+    <record id="report_order_pending" model="cc.wp.reports">
+        <field name="name">Website Order Pending</field>
+        <field name="code">order_now_pending</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">cc_order_pending</field>
+        <field name="header_type">document</field>
+        <field name="lang_code">en</field>
+        <field name="category">manual</field>
+        <field name="body">Hello {{1}}, we've received your order {{2}}. Total: {{3}} ({{4}} item(s)). It is pending approval.</field>
+    </record>
+    <record id="report_order_pending_var_name" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_order_pending"/>
+        <field name="name">1</field>
+        <field name="line_type">body</field>
+        <field name="field_type">field</field>
+        <field name="field_name">partner_id.name</field>
+        <field name="sequence">10</field>
+    </record>
+    <record id="report_order_pending_var_order" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_order_pending"/>
+        <field name="name">2</field>
+        <field name="line_type">body</field>
+        <field name="field_type">field</field>
+        <field name="field_name">name</field>
+        <field name="sequence">20</field>
+    </record>
+    <record id="report_order_pending_var_amount" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_order_pending"/>
+        <field name="name">amount</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">30</field>
+        <field name="demo_value">0.00</field>
+    </record>
+    <record id="report_order_pending_var_items" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_order_pending"/>
+        <field name="name">items</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">40</field>
+        <field name="demo_value">1</field>
+    </record>
+
+    <!-- =====================  ORDER APPROVED  =====================
+         Interakt template `cc_order_approved`: document header (order PDF),
+         body {{1}} name, {{2}} order no, {{3}} amount, static View Order button. -->
+    <record id="report_order_approved" model="cc.wp.reports">
+        <field name="name">Website Order Approved</field>
+        <field name="code">order_now_approved</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">cc_order_approved</field>
+        <field name="header_type">document</field>
+        <field name="lang_code">en</field>
+        <field name="category">approved</field>
+        <field name="body">Good news {{1}}! Your order {{2}} ({{3}}) has been approved and confirmed.</field>
+    </record>
+    <record id="report_order_approved_var_name" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_order_approved"/>
+        <field name="name">1</field>
+        <field name="line_type">body</field>
+        <field name="field_type">field</field>
+        <field name="field_name">partner_id.name</field>
+        <field name="sequence">10</field>
+    </record>
+    <record id="report_order_approved_var_order" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_order_approved"/>
+        <field name="name">2</field>
+        <field name="line_type">body</field>
+        <field name="field_type">field</field>
+        <field name="field_name">name</field>
+        <field name="sequence">20</field>
+    </record>
+    <record id="report_order_approved_var_amount" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_order_approved"/>
+        <field name="name">amount</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">30</field>
+        <field name="demo_value">0.00</field>
+    </record>
+
+    <!-- =================  ORDER REJECTED (REASON)  =================
+         Interakt template `cc_order_rejected`: no header,
+         body {{1}} name, {{2}} order no, {{3}} reason. -->
+    <record id="report_order_rejected" model="cc.wp.reports">
+        <field name="name">Website Order Rejected</field>
+        <field name="code">order_now_rejected</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">cc_order_rejected</field>
+        <field name="lang_code">en</field>
+        <field name="category">rejected</field>
+        <field name="body">Hello {{1}}, unfortunately your order {{2}} could not be approved. Reason: {{3}}.</field>
+    </record>
+    <record id="report_order_rejected_var_name" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_order_rejected"/>
+        <field name="name">1</field>
+        <field name="line_type">body</field>
+        <field name="field_type">field</field>
+        <field name="field_name">partner_id.name</field>
+        <field name="sequence">10</field>
+    </record>
+    <record id="report_order_rejected_var_order" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_order_rejected"/>
+        <field name="name">2</field>
+        <field name="line_type">body</field>
+        <field name="field_type">field</field>
+        <field name="field_name">name</field>
+        <field name="sequence">20</field>
+    </record>
+    <record id="report_order_rejected_var_reason" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_order_rejected"/>
+        <field name="name">reason</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">30</field>
+        <field name="demo_value">Incomplete details</field>
+    </record>
+
+    <!-- =============  ORDER REJECTED (NO REASON)  =============
+         Interakt template `cc_order_rejected_no_reason`: no header,
+         body {{1}} name, {{2}} order no. -->
+    <record id="report_order_rejected_no_reason" model="cc.wp.reports">
+        <field name="name">Website Order Rejected (No Reason)</field>
+        <field name="code">order_now_rejected_no_reason</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">cc_order_rejected_no_reason</field>
+        <field name="lang_code">en</field>
+        <field name="category">rejected</field>
+        <field name="body">Hello {{1}}, unfortunately your order {{2}} could not be approved at this time. Please contact us.</field>
+    </record>
+    <record id="report_order_rejected_no_reason_var_name" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_order_rejected_no_reason"/>
+        <field name="name">1</field>
+        <field name="line_type">body</field>
+        <field name="field_type">field</field>
+        <field name="field_name">partner_id.name</field>
+        <field name="sequence">10</field>
+    </record>
+    <record id="report_order_rejected_no_reason_var_order" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_order_rejected_no_reason"/>
+        <field name="name">2</field>
+        <field name="line_type">body</field>
+        <field name="field_type">field</field>
+        <field name="field_name">name</field>
+        <field name="sequence">20</field>
+    </record>
+
+    <!-- ===============  INVOICE / DISPATCH DOCUMENTS  ===============
+         Interakt template `cc_invoice_dispatch`: document header (merged
+         invoice + LR PDF), body {{1}} name, {{2}} invoice no, {{3}} order no,
+         {{4}} LR no, {{5}} transport, {{6}} packages. Sent by manual button. -->
+    <record id="report_invoice_dispatch" model="cc.wp.reports">
+        <field name="name">Invoice Dispatch</field>
+        <field name="code">invoice_dispatch</field>
+        <field name="model_id" ref="account.model_account_move"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">cc_invoice_dispatch</field>
+        <field name="header_type">document</field>
+        <field name="lang_code">en</field>
+        <field name="category">manual</field>
+        <field name="body">Hi {{1}}, your invoice {{2}} for order {{3}} is ready. LR No: {{4}}, Transport: {{5}}, Packages: {{6}}.</field>
+    </record>
+    <record id="report_invoice_dispatch_var_name" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_invoice_dispatch"/>
+        <field name="name">1</field>
+        <field name="line_type">body</field>
+        <field name="field_type">field</field>
+        <field name="field_name">partner_id.name</field>
+        <field name="sequence">10</field>
+    </record>
+    <record id="report_invoice_dispatch_var_invoice" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_invoice_dispatch"/>
+        <field name="name">2</field>
+        <field name="line_type">body</field>
+        <field name="field_type">field</field>
+        <field name="field_name">name</field>
+        <field name="sequence">20</field>
+    </record>
+    <record id="report_invoice_dispatch_var_order" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_invoice_dispatch"/>
+        <field name="name">order</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">30</field>
+    </record>
+    <record id="report_invoice_dispatch_var_lr" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_invoice_dispatch"/>
+        <field name="name">lr</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">40</field>
+    </record>
+    <record id="report_invoice_dispatch_var_transport" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_invoice_dispatch"/>
+        <field name="name">transport</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">50</field>
+    </record>
+    <record id="report_invoice_dispatch_var_packages" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_invoice_dispatch"/>
+        <field name="name">packages</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">60</field>
+        <field name="demo_value">0</field>
+    </record>
+
+</odoo>

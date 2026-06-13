@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_move_form_whatsapp_dispatch" model="ir.ui.view">
+        <field name="name">account.move.form.cc.textile.whatsapp.dispatch</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="cc_textile_invoice_auto_delivery.view_move_form_delivery_details"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_cc_textile_send_whatsapp"
+                        string="Send on WhatsApp"
+                        type="object"
+                        icon="fa-whatsapp"
+                        invisible="move_type != 'out_invoice' or state != 'posted'"/>
+            </xpath>
+            <xpath expr="//page[@name='cc_textile_delivery_details']//field[@name='cc_textile_total_set']" position="after">
+                <field name="cc_textile_whatsapp_attachment_ids" widget="many2many_binary"
+                       string="WhatsApp Documents"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

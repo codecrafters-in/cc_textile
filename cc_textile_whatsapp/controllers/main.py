@@ -3,8 +3,33 @@ import logging
 
 from odoo import http
 from odoo.http import request
+from odoo.tools import consteq
 
 _logger = logging.getLogger(__name__)
+
+
+class CcWpMedia(http.Controller):
+    """Public, token-protected media URL for WhatsApp header documents.
+
+    WhatsApp/Interakt downloads header media by URL on its own cloud servers, so
+    the link must be public and end with the file extension (a query string
+    after ``.pdf`` trips Meta → error 131053). This route serves the attachment
+    at ``/cc_whatsapp/media/<id>/<token>/<file>.pdf`` — token in the path, no
+    query string — using the attachment's own access token for authorization.
+    """
+
+    @http.route(
+        "/cc_whatsapp/media/<int:attachment_id>/<string:token>/<string:filename>",
+        type="http", auth="public", methods=["GET"], csrf=False,
+    )
+    def cc_whatsapp_media(self, attachment_id, token, filename, **kwargs):
+        attachment = request.env["ir.attachment"].sudo().browse(attachment_id).exists()
+        if not attachment or not attachment.access_token or not consteq(attachment.access_token, token):
+            return request.not_found()
+        # Stream with the attachment's own mimetype (e.g. application/pdf),
+        # inline and without a redirect — the same primitive /web/content uses.
+        stream = request.env["ir.binary"]._get_stream_from(attachment)
+        return stream.get_response(as_attachment=False)
 
 
 class CcWpWebhook(http.Controller):

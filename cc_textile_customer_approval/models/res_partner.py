@@ -176,15 +176,33 @@ class ResPartner(models.Model):
         type *field* are resolved from the partner automatically.
         """
         if "cc.wp.reports" not in self.env:
+            _logger.warning(
+                "cc_textile_customer_approval: cc.wp.reports model not available — "
+                "skipping WhatsApp '%s'. Is cc_textile_whatsapp installed?", code,
+            )
             return
         report = self.env["cc.wp.reports"].sudo()._get_report(code)
         if not report:
+            _logger.warning(
+                "cc_textile_customer_approval: no WhatsApp report found for code '%s' — "
+                "skipping. Upgrade cc_textile_whatsapp so the report records load.",
+                code,
+            )
             return
         for partner in self:
             if not partner._whatsapp_phone():
+                _logger.warning(
+                    "cc_textile_customer_approval: %s has no WhatsApp number — skipping '%s'. "
+                    "Add a phone/mobile to the customer.",
+                    partner.display_name, code,
+                )
                 continue
             try:
                 report.send(partner, values=values)
+                _logger.info(
+                    "cc_textile_customer_approval: queued WhatsApp '%s' for %s to %s",
+                    code, partner.display_name, partner._whatsapp_phone(),
+                )
             except Exception:  # noqa: BLE001 - notifications must never break the flow
                 _logger.exception("cc_textile_customer_approval: WhatsApp '%s' send failed", code)
 

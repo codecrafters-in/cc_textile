@@ -54,6 +54,7 @@ class CcWpMessage(models.Model):
 
     interakt_msg_uid = fields.Char(string="Interakt Message Id", copy=False, index=True)
     mail_message_id = fields.Many2one("mail.message", string="Chatter Message", ondelete="cascade")
+    attachment_id = fields.Many2one("ir.attachment", string="Attachment", ondelete="set null")
 
     model = fields.Char(string="Document Model", index=True)
     res_id = fields.Many2oneReference(model_field="model", string="Document", index=True)
