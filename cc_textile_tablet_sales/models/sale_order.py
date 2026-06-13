@@ -1,4 +1,5 @@
 from collections import defaultdict
+from datetime import datetime, timedelta
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
@@ -18,9 +19,56 @@ class SaleOrder(models.Model):
     cc_textile_tablet_notes = fields.Text(string="Tablet Notes")
 
     @api.model
+    def _cc_textile_tablet_populated_categories(self):
+        """Categories that actually have sellable products, as a 2-level tree.
+
+        Empty categories (e.g. an unused "Goods") are dropped. The catalog root
+        is hidden and its children become the top level, so real groups like
+        Bottom / Kurti / Sets / Dupatta are top-level chips and their sub
+        categories (Jeans, Cotton, …) are returned with parent_id pointing at
+        them for drill-down filtering.
+        """
+        products = self.env["product.product"].search([
+            ("active", "=", True),
+            ("sale_ok", "=", True),
+            ("product_tmpl_id.cc_textile_set_option_id", "=", False),
+        ])
+        populated = set()
+        for category in products.mapped("categ_id"):
+            node = category
+            while node:
+                populated.add(node.id)
+                node = node.parent_id
+        if not populated:
+            return []
+        records = self.env["product.category"].browse(list(populated)).exists()
+        # A "root" is a populated category whose parent is not itself populated
+        # (the catalog root). We hide roots and re-base their children.
+        roots = {
+            category.id
+            for category in records
+            if not category.parent_id or category.parent_id.id not in populated
+        }
+        result = []
+        for category in records.sorted(lambda c: (c.parent_path or "", c.name)):
+            if category.id in roots:
+                continue
+            parent = category.parent_id
+            effective_parent = (
+                parent.id if (parent and parent.id in populated and parent.id not in roots) else False
+            )
+            result.append({
+                "id": category.id,
+                "name": category.name,
+                "short_name": category.name,
+                "parent_id": effective_parent,
+            })
+        return result
+
+    @api.model
     def cc_textile_tablet_bootstrap(self):
         customer_types = self.env["cc.textile.customer.type"].search([("active", "=", True)])
-        categories = self.env["product.category"].search([], order="parent_path, name", limit=120)
+        categories = self._cc_textile_tablet_populated_categories()
         website = self._cc_textile_tablet_default_website()
         return {
             "user": {
@@ -36,15 +84,7 @@ class SaleOrder(models.Model):
                 }
                 for customer_type in customer_types
             ],
-            "categories": [
-                {
-                    "id": category.id,
-                    "name": category.display_name,
-                    "parent_id": category.parent_id.id,
-                    "short_name": category.name,
-                }
-                for category in categories
-            ],
+            "categories": categories,
             "website": {
                 "id": website.id,
                 "name": website.display_name if website else "",
@@ -282,6 +322,269 @@ class SaleOrder(models.Model):
             "pending": self.search_count([("state", "in", ["draft", "sent"])]),
             "confirmed": self.search_count([("state", "in", ["sale", "done"])]),
             "cancel": self.search_count([("state", "=", "cancel")]),
+        }
+
+    # Number of variants under the low-stock threshold counted on the dashboard.
+    _CC_TABLET_LOW_STOCK_THRESHOLD = 10
+
+    @api.model
+    def cc_textile_tablet_dashboard(self, period="today"):
+        """Single-call payload for the tablet home screen.
+
+        Returns sales for the selected period (today/week/month) with a trend
+        vs. the previous comparable window, an attention strip (approvals,
+        quotations, low stock, new customers), KPI tiles, a 7-day sales trend,
+        and top categories/products/customers plus recent orders and activity.
+        Everything is computed with plain ``search`` so it stays portable across
+        Odoo versions (no read_group/pytz dependency).
+        """
+        period = period if period in ("today", "week", "month") else "today"
+        currency = self.env.company.currency_id
+        money = lambda value: format_amount(self.env, value or 0.0, currency)
+
+        now_utc = fields.Datetime.now()
+        now_local = fields.Datetime.context_timestamp(self, now_utc)
+        offset = now_local.utcoffset() or timedelta(0)
+
+        def local_midnight_utc(days_back=0):
+            day = (now_local - timedelta(days=days_back)).date()
+            return datetime(day.year, day.month, day.day) - offset
+
+        end_utc = now_utc + timedelta(seconds=1)
+        if period == "today":
+            cur_start = local_midnight_utc(0)
+            prev_start = local_midnight_utc(1)
+        elif period == "week":
+            cur_start = now_utc - timedelta(days=7)
+            prev_start = now_utc - timedelta(days=14)
+        else:  # month
+            cur_start = now_utc - timedelta(days=30)
+            prev_start = now_utc - timedelta(days=60)
+        prev_end = cur_start
+
+        # One query covers the period, the previous window and the 7-day trend.
+        window_start = min(prev_start, local_midnight_utc(6))
+        window_orders = self.search([
+            ("date_order", ">=", window_start),
+            ("state", "!=", "cancel"),
+        ])
+
+        def total_in(orders, start, end):
+            amount, count = 0.0, 0
+            for order in orders:
+                if order.date_order and start <= order.date_order < end:
+                    amount += order.amount_total
+                    count += 1
+            return amount, count
+
+        cur_amount, cur_count = total_in(window_orders, cur_start, end_utc)
+        prev_amount, _prev_count = total_in(window_orders, prev_start, prev_end)
+        trend_pct = (
+            round((cur_amount - prev_amount) / prev_amount * 100.0, 1)
+            if prev_amount
+            else None
+        )
+        avg_order = (cur_amount / cur_count) if cur_count else 0.0
+
+        trend = []
+        for index in range(6, -1, -1):
+            day_start = local_midnight_utc(index)
+            day_end = local_midnight_utc(index - 1) if index > 0 else end_utc
+            day_amount, _day_count = total_in(window_orders, day_start, day_end)
+            label = now_local - timedelta(days=index)
+            trend.append({
+                "label": label.strftime("%a"),
+                "date": label.strftime("%Y-%m-%d"),
+                "amount": day_amount,
+            })
+
+        period_orders = window_orders.filtered(
+            lambda order: order.date_order and order.date_order >= cur_start
+        )
+
+        # Top customers (by spend in the selected period).
+        customer_totals = defaultdict(float)
+        for order in period_orders:
+            if order.partner_id:
+                customer_totals[order.partner_id.id] += order.amount_total
+        top_customers = []
+        for partner_id, amount in sorted(
+            customer_totals.items(), key=lambda kv: kv[1], reverse=True
+        )[:5]:
+            partner = self.env["res.partner"].browse(partner_id)
+            top_customers.append({
+                "id": partner_id,
+                "name": partner.display_name,
+                "amount": amount,
+                "amount_display": money(amount),
+            })
+
+        # Top products & categories from the period's order lines.
+        product_qty = defaultdict(float)
+        product_amount = defaultdict(float)
+        category_amount = defaultdict(float)
+        category_name = {}
+        for line in period_orders.order_line:
+            if line.display_type or not line.product_id or line._is_global_discount():
+                continue
+            product = line.product_id
+            product_qty[product.id] += line.product_uom_qty
+            product_amount[product.id] += line.price_subtotal
+            category = product.categ_id
+            if category:
+                category_amount[category.id] += line.price_subtotal
+                category_name[category.id] = category.name
+        top_products = []
+        for product_id, amount in sorted(
+            product_amount.items(), key=lambda kv: kv[1], reverse=True
+        )[:5]:
+            product = self.env["product.product"].browse(product_id)
+            top_products.append({
+                "id": product_id,
+                "template_id": product.product_tmpl_id.id,
+                "name": product.with_context(display_default_code=False).display_name,
+                "qty": product_qty[product_id],
+                "uom": product.uom_id.name,
+                "amount": amount,
+                "amount_display": money(amount),
+                "image_url": product._cc_textile_tablet_image_url(),
+            })
+        total_category_amount = sum(category_amount.values()) or 0.0
+        top_categories = []
+        for category_id, amount in sorted(
+            category_amount.items(), key=lambda kv: kv[1], reverse=True
+        )[:6]:
+            top_categories.append({
+                "id": category_id,
+                "name": category_name.get(category_id, ""),
+                "amount": amount,
+                "amount_display": money(amount),
+                "pct": round(amount / total_category_amount * 100.0) if total_category_amount else 0,
+            })
+
+        # Stock value on hand + low-stock variants.
+        low_threshold = self._CC_TABLET_LOW_STOCK_THRESHOLD
+        products = self.env["product.product"].search([
+            ("active", "=", True),
+            ("sale_ok", "=", True),
+            ("is_storable", "=", True),
+            ("type", "!=", "combo"),
+            ("product_tmpl_id.cc_textile_set_option_id", "=", False),
+        ], limit=3000)
+        products.mapped("free_qty")
+        products.mapped("qty_available")
+        stock_value = 0.0
+        low_products = []
+        low_count = 0
+        for product in products:
+            stock_value += (product.qty_available or 0.0) * (product.standard_price or 0.0)
+            if product.free_qty <= low_threshold:
+                low_count += 1
+                low_products.append(product)
+        low_products = sorted(low_products, key=lambda product: product.free_qty)[:8]
+        low_stock = [{
+            "id": product.id,
+            "template_id": product.product_tmpl_id.id,
+            "name": product.with_context(display_default_code=False).display_name,
+            "free_qty": product.free_qty,
+            "image_url": product._cc_textile_tablet_image_url(),
+        } for product in low_products]
+
+        # Attention strip.
+        approvals = 0
+        if "cc_textile_order_now_approval_state" in self._fields:
+            approvals = self.search_count([
+                ("cc_textile_order_now_approval_state", "=", "pending"),
+            ])
+        quotations = self.search_count([("state", "in", ["draft", "sent"])])
+        new_customers = self.env["res.partner"].search_count([
+            ("customer_rank", ">", 0),
+            ("create_date", ">=", cur_start),
+        ])
+
+        # KPI tiles.
+        today_start = local_midnight_utc(0)
+        orders_today = self.search_count([
+            ("date_order", ">=", today_start),
+            ("state", "!=", "cancel"),
+        ])
+        confirmed = self.search_count([("state", "in", ["sale", "done"])])
+        customers = self.env["res.partner"].search_count([("customer_rank", ">", 0)])
+        transfers_ready = self.env["stock.picking"].search_count([
+            ("picking_type_code", "=", "internal"),
+            ("company_id", "=", self.env.company.id),
+            ("state", "in", ["assigned", "confirmed"]),
+        ])
+        inward_model = self.env["cc.textile.manual.inward"]
+        inward_today = inward_model.search([("date", ">=", today_start)])
+        inward_today_qty = sum(inward_today.mapped("total_quantity"))
+
+        # Recent orders + recent activity feed (inward & transfers merged).
+        recent_orders = [
+            self._cc_textile_tablet_order_summary(order)
+            for order in self.search([], order="date_order desc", limit=5)
+        ]
+        activity = []
+        for entry in inward_model.search([], order="date desc", limit=4):
+            activity.append({
+                "type": "inward",
+                "id": entry.id,
+                "name": entry.name or _("Inward"),
+                "qty": entry.total_quantity,
+                "state": entry.state,
+                "date": fields.Datetime.to_string(entry.date),
+            })
+        for picking in self.env["stock.picking"].search([
+            ("picking_type_code", "=", "internal"),
+            ("company_id", "=", self.env.company.id),
+        ], order="id desc", limit=4):
+            activity.append({
+                "type": "transfer",
+                "id": picking.id,
+                "name": picking.name,
+                "qty": sum(picking.move_ids.mapped("product_uom_qty")),
+                "state": picking.state,
+                "src": picking.location_id.display_name,
+                "dest": picking.location_dest_id.display_name,
+                "date": fields.Datetime.to_string(picking.scheduled_date or picking.create_date),
+            })
+        activity = sorted(activity, key=lambda item: item["date"] or "", reverse=True)[:6]
+
+        return {
+            "period": period,
+            "user_name": self.env.user.name,
+            "currency": self._cc_textile_tablet_currency_payload(currency),
+            "sales": {
+                "amount": cur_amount,
+                "amount_display": money(cur_amount),
+                "order_count": cur_count,
+                "avg_order": avg_order,
+                "avg_order_display": money(avg_order),
+                "trend_pct": trend_pct,
+            },
+            "attention": {
+                "approvals": approvals,
+                "quotations": quotations,
+                "low_stock": low_count,
+                "new_customers": new_customers,
+            },
+            "metrics": {
+                "orders_today": orders_today,
+                "confirmed": confirmed,
+                "customers": customers,
+                "stock_value": stock_value,
+                "stock_value_display": money(stock_value),
+                "transfers_ready": transfers_ready,
+                "inward_today_count": len(inward_today),
+                "inward_today_qty": inward_today_qty,
+            },
+            "trend": trend,
+            "top_categories": top_categories,
+            "top_products": top_products,
+            "top_customers": top_customers,
+            "low_stock": low_stock,
+            "recent_orders": recent_orders,
+            "recent_activity": activity,
         }
 
     @api.model
@@ -1292,6 +1595,9 @@ class SaleOrder(models.Model):
             "type": product.type,
             "is_combo": product.type == "combo",
             "is_textile_set": bool(textile_set),
+            # The app keys its "Set" badge (and skips the free-qty badge) off
+            # is_set — a combo/set product has no stock of its own.
+            "is_set": bool(textile_set) or product.type == "combo",
             "set_id": textile_set.id,
             "set_option_count": len(textile_set.option_ids) if textile_set else 0,
             "price": price,

@@ -21,9 +21,6 @@ class StockPicking(models.Model):
             ],
             order="complete_name",
         )
-        categories = self.env["product.category"].search(
-            [], order="parent_path, name", limit=120
-        )
         return {
             "user": {
                 "name": self.env.user.name,
@@ -32,15 +29,9 @@ class StockPicking(models.Model):
             "locations": [
                 self._cc_transfer_location_payload(loc) for loc in locations
             ],
-            "categories": [
-                {
-                    "id": c.id,
-                    "name": c.display_name,
-                    "short_name": c.name,
-                    "parent_id": c.parent_id.id if c.parent_id else False,
-                }
-                for c in categories
-            ],
+            # Reuse the sales tablet's populated-category tree (hides empty
+            # categories, supports sub-category drill-down).
+            "categories": self.env["sale.order"]._cc_textile_tablet_populated_categories(),
         }
 
     # ── Product search & barcode ──────────────────────────────────────────────
@@ -78,7 +69,7 @@ class StockPicking(models.Model):
                 representative = variants[0]
                 payload = self._cc_transfer_product_payload(representative, source_location_id)
                 any_available = any(
-                    v.with_context(location=source_location_id).qty_available > 0
+                    self._cc_transfer_location_qty(v, source_location_id) > 0
                     for v in variants
                 ) if source_location_id else any(v.qty_available > 0 for v in variants)
                 payload["has_variants"] = True
@@ -125,7 +116,7 @@ class StockPicking(models.Model):
         variant_rows = []
         for variant in variants:
             available_qty = (
-                variant.with_context(location=source_location_id).qty_available
+                self._cc_transfer_location_qty(variant, source_location_id)
                 if source_location_id
                 else variant.qty_available
             )
@@ -181,7 +172,7 @@ class StockPicking(models.Model):
             if not kit_product or not kit_product.active:
                 continue
             available_qty = (
-                kit_product.with_context(location=source_location_id).qty_available
+                self._cc_transfer_location_qty(kit_product, source_location_id)
                 if source_location_id
                 else kit_product.qty_available
             )
@@ -278,7 +269,7 @@ class StockPicking(models.Model):
                     _("Quantity for %s must be greater than zero.", product.display_name)
                 )
             if product.is_storable:
-                available = product.with_context(location=src_loc.id).qty_available
+                available = self._cc_transfer_location_qty(product, src_loc.id)
                 if qty > available:
                     raise UserError(
                         _(
@@ -472,6 +463,22 @@ class StockPicking(models.Model):
             "warehouse_name": loc.warehouse_id.display_name if loc.warehouse_id else "",
         }
 
+    def _cc_transfer_location_qty(self, product, location_id):
+        """On-hand minus reserved at EXACTLY this location (children excluded).
+
+        ``qty_available`` with a ``location`` context sums child locations too
+        (a warehouse's stock location includes its sub-locations). For a transfer
+        we can only move what is physically in the chosen location, so we read
+        stock.quant directly for that exact location.
+        """
+        if not product or not location_id:
+            return 0.0
+        quants = self.env["stock.quant"].search([
+            ("product_id", "=", product.id),
+            ("location_id", "=", int(location_id)),
+        ])
+        return sum(quant.quantity - quant.reserved_quantity for quant in quants)
+
     def _cc_transfer_product_payload(self, product, source_location_id=False):
         textile_set = product.product_tmpl_id.cc_textile_set_id
         is_set = bool(textile_set)
@@ -480,7 +487,7 @@ class StockPicking(models.Model):
             available_qty = 0.0
             is_available = True  # Allow selection; popup shows per-option availability
         elif source_location_id:
-            available_qty = product.with_context(location=source_location_id).qty_available
+            available_qty = self._cc_transfer_location_qty(product, source_location_id)
             is_available = available_qty > 0
         else:
             available_qty = product.qty_available
