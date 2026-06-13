@@ -277,6 +277,18 @@ class StockPicking(models.Model):
                 raise UserError(
                     _("Quantity for %s must be greater than zero.", product.display_name)
                 )
+            if product.is_storable:
+                available = product.with_context(location=src_loc.id).qty_available
+                if qty > available:
+                    raise UserError(
+                        _(
+                            "Cannot transfer %(qty)s of %(product)s — only %(available)s available in %(location)s.",
+                            qty=qty,
+                            product=product.display_name,
+                            available=available,
+                            location=src_loc.display_name,
+                        )
+                    )
             self.env["stock.move"].create(
                 {
                     "picking_id": picking.id,

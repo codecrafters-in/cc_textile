@@ -473,8 +473,12 @@ class SaleOrder(models.Model):
         for variant in variants:
             stock = order._cc_textile_tablet_stock_payload(variant, cart_quantities)
             price = prices.get(variant.id, variant.lst_price)
+            # Key by product.attribute.value id (not the template attribute value
+            # id) so it matches the value_id the tablet filters on. Keying by
+            # ptav.id only worked when the two ids happened to coincide, which
+            # broke variant filtering for most templates.
             key = {
-                str(ptav.attribute_id.id): ptav.id
+                str(ptav.attribute_id.id): ptav.product_attribute_value_id.id
                 for ptav in variant.product_template_attribute_value_ids
             }
             variant_name = " / ".join(
@@ -523,12 +527,35 @@ class SaleOrder(models.Model):
         parent_price = order._cc_textile_tablet_price(product)
         cart_quantities = order._cc_textile_tablet_cart_quantities(lines or [])
 
+        # Lookup of attribute / value names so each option can be labelled
+        # "color: Red / size: L" like the variant selector, instead of showing
+        # a blank or the raw kit product name.
+        attr_lookup = {
+            attribute["id"]: {
+                "name": attribute["name"],
+                "values": {value["id"]: value["name"] for value in attribute["values"]},
+            }
+            for attribute in data.get("attributes", [])
+        }
+
         for option in data["options"]:
             extra_price = option.get("extra_price", 0.0)
             final_price = parent_price + extra_price
             option["final_price"] = final_price
             option["base_price"] = parent_price
             option["final_price_display"] = format_amount(self.env, final_price, order.currency_id)
+
+            name_parts = []
+            for attribute_id, value_id in (option.get("key") or {}).items():
+                attribute = attr_lookup.get(int(attribute_id))
+                if not attribute:
+                    continue
+                value_name = attribute["values"].get(value_id)
+                if value_name:
+                    name_parts.append("%s: %s" % (attribute["name"], value_name))
+            composed_name = " / ".join(name_parts)
+            if composed_name:
+                option["name"] = composed_name
 
             option_product = self.env["product.product"].browse(option["product_id"]).exists()
             if option_product:
