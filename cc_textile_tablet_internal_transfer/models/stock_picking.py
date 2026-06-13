@@ -29,9 +29,9 @@ class StockPicking(models.Model):
             "locations": [
                 self._cc_transfer_location_payload(loc) for loc in locations
             ],
-            # Reuse the sales tablet's populated-category tree (hides empty
-            # categories, supports sub-category drill-down).
-            "categories": self.env["sale.order"]._cc_textile_tablet_populated_categories(),
+            # Reuse the sales tablet's category tree (all categories, with
+            # sub-category drill-down).
+            "categories": self.env["sale.order"]._cc_textile_tablet_category_tree(),
         }
 
     # ── Product search & barcode ──────────────────────────────────────────────

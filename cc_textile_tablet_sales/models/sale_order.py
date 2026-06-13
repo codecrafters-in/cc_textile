@@ -19,44 +19,26 @@ class SaleOrder(models.Model):
     cc_textile_tablet_notes = fields.Text(string="Tablet Notes")
 
     @api.model
-    def _cc_textile_tablet_populated_categories(self):
-        """Categories that actually have sellable products, as a 2-level tree.
+    def _cc_textile_tablet_category_tree(self):
+        """All product categories as a 2-level tree for the filter chips.
 
-        Empty categories (e.g. an unused "Goods") are dropped. The catalog root
-        is hidden and its children become the top level, so real groups like
-        Bottom / Kurti / Sets / Dupatta are top-level chips and their sub
-        categories (Jeans, Cotton, …) are returned with parent_id pointing at
-        them for drill-down filtering.
+        Every category is shown (empty ones included). Only the Odoo root
+        category ("All") is hidden, and its direct children are re-based to the
+        top level — so the main groups (Bottom, Kurti, Sets, Dupatta, Goods, …)
+        appear as top-level chips and their sub-categories (Jeans, Cotton, …)
+        are returned with parent_id pointing at them for drill-down filtering.
         """
-        products = self.env["product.product"].search([
-            ("active", "=", True),
-            ("sale_ok", "=", True),
-            ("product_tmpl_id.cc_textile_set_option_id", "=", False),
-        ])
-        populated = set()
-        for category in products.mapped("categ_id"):
-            node = category
-            while node:
-                populated.add(node.id)
-                node = node.parent_id
-        if not populated:
-            return []
-        records = self.env["product.category"].browse(list(populated)).exists()
-        # A "root" is a populated category whose parent is not itself populated
-        # (the catalog root). We hide roots and re-base their children.
-        roots = {
-            category.id
-            for category in records
-            if not category.parent_id or category.parent_id.id not in populated
-        }
+        root = self.env.ref("product.product_category_all", raise_if_not_found=False)
+        root_id = root.id if root else False
+        categories = self.env["product.category"].search(
+            [], order="parent_path, name", limit=300
+        )
         result = []
-        for category in records.sorted(lambda c: (c.parent_path or "", c.name)):
-            if category.id in roots:
+        for category in categories:
+            if root_id and category.id == root_id:
                 continue
             parent = category.parent_id
-            effective_parent = (
-                parent.id if (parent and parent.id in populated and parent.id not in roots) else False
-            )
+            effective_parent = parent.id if (parent and parent.id != root_id) else False
             result.append({
                 "id": category.id,
                 "name": category.name,
@@ -68,7 +50,7 @@ class SaleOrder(models.Model):
     @api.model
     def cc_textile_tablet_bootstrap(self):
         customer_types = self.env["cc.textile.customer.type"].search([("active", "=", True)])
-        categories = self._cc_textile_tablet_populated_categories()
+        categories = self._cc_textile_tablet_category_tree()
         website = self._cc_textile_tablet_default_website()
         return {
             "user": {
