@@ -1016,6 +1016,22 @@ class SaleOrder(models.Model):
         return order._cc_textile_tablet_payload()
 
     @api.model
+    def cc_textile_tablet_save_logistics(self, order_id, logistics=None):
+        """Apply transport/agent/payment-term/delivery to an existing order.
+
+        Used by the tablet edit flow so the Logistics step can be changed
+        without re-confirming the order.
+        """
+        order = self.browse(order_id).exists()
+        if not order:
+            raise UserError(_("The tablet sales order was not found."))
+        if order.state in ("cancel", "done"):
+            raise UserError(_("Cannot edit logistics on this order."))
+        if logistics:
+            self._cc_textile_tablet_apply_logistics(order, logistics)
+        return order._cc_textile_tablet_payload()
+
+    @api.model
     def cc_textile_tablet_update_line(self, line_id, quantity=None, price_unit=None, discount=None):
         line = self.env["sale.order.line"].browse(line_id).exists()
         if not line:
@@ -1762,10 +1778,19 @@ class SaleOrderLine(models.Model):
             "subtotal_display": format_amount(self.env, subtotal, self.currency_id),
             "total_display": format_amount(self.env, total, self.currency_id),
             "is_combo": self.product_type == "combo",
+            # Combo option + template id so the tablet edit flow can rebuild the
+            # cart line key (product + combo option) and pre-fill quantities.
+            "combo_item_id": (
+                self.linked_line_ids.filtered("combo_item_id")[:1].combo_item_id.id
+                if self.product_type == "combo"
+                else False
+            ),
+            "template_id": self.product_id.product_tmpl_id.id,
             "image_url": self.product_id._cc_textile_tablet_image_url(),
             "linked_items": [
                 {
                     "id": linked_line.id,
+                    "product_id": linked_line.product_id.id,
                     "name": linked_line.product_id.with_context(display_default_code=False).display_name,
                     "attributes": " / ".join(
                         ptav.name
