@@ -644,6 +644,97 @@ class TextileManualInward(models.Model):
         return inward._cc_textile_tablet_entry_payload()
 
     @api.model
+    def cc_textile_tablet_save_entry_edits(self, entry_id, note=None, lines=None):
+        """Apply a full edit from the tablet wizard in one shot.
+
+        ``lines`` is the desired final set of items; each may carry a
+        ``server_id`` for an existing line. Existing lines are updated, lines
+        without a server_id are created, and any existing line missing from the
+        payload is removed. The vendor is never changed here. A single revision
+        is logged for the whole edit so the history stays clean.
+        """
+        entry = self.browse(int(entry_id)).exists()
+        if not entry:
+            raise UserError(_("Inward entry not found."))
+        if entry.state not in ("draft", "submitted"):
+            raise UserError(_("Cannot edit a reference that is already being processed."))
+        lines = lines or []
+        if not lines:
+            raise UserError(_("An inward entry needs at least one item."))
+
+        count_before = entry.line_count
+        qty_before = entry.total_quantity
+        line_model = self.env["cc.textile.manual.inward.line"]
+        existing = {line.id: line for line in entry.line_ids}
+        kept_ids = set()
+        added, modified, removed = [], [], []
+
+        for line_values in lines:
+            server_id = int(line_values.get("server_id") or 0)
+            is_existing = bool(server_id and server_id in existing)
+            self._cc_textile_tablet_validate_line_values(line_values, require_photo=not is_existing)
+            write_vals = {
+                "description": (line_values.get("description") or "").strip(),
+                "quantity": float(line_values.get("quantity") or 0.0),
+                "unit": line_values.get("unit") or "pcs",
+                "unit_text": (line_values.get("unit_text") or "").strip(),
+                "sub_qty": float(line_values.get("sub_qty") or 0.0),
+                "sub_unit": (line_values.get("sub_unit") or "").strip(),
+                "color_ids": [Command.set(_extract_attr_ids(line_values.get("color_ids")))],
+                "size_ids": [Command.set(_extract_attr_ids(line_values.get("size_ids")))],
+                "notes": (line_values.get("notes") or "").strip(),
+                "combination_qtys_json": json.dumps(line_values.get("combination_qtys") or []),
+            }
+            if is_existing:
+                line = existing[server_id]
+                kept_ids.add(server_id)
+                before_snap = line._cc_textile_tablet_revision_line_snapshot()
+                line.write(write_vals)
+                if line_values.get("photos"):
+                    line._create_attachments_from_tablet(line_values.get("photos"), "source_attachment_ids")
+                after_snap = line._cc_textile_tablet_revision_line_snapshot()
+                if before_snap != after_snap or line_values.get("photos"):
+                    modified.append(after_snap)
+            else:
+                write_vals["inward_id"] = entry.id
+                line = line_model.create(write_vals)
+                line._create_attachments_from_tablet(line_values.get("photos") or [], "source_attachment_ids")
+                kept_ids.add(line.id)
+                added.append(line._cc_textile_tablet_revision_line_snapshot())
+
+        for line_id, line in existing.items():
+            if line_id not in kept_ids:
+                removed.append(line._cc_textile_tablet_revision_line_snapshot())
+                line.unlink()
+
+        if entry.line_count < 1:
+            raise UserError(_("An inward entry needs at least one item."))
+
+        if note is not None:
+            entry.note = (note or "").strip()
+
+        if added or modified or removed:
+            if added and not modified and not removed:
+                action_type, items_data = "lines_added", added
+            elif removed and not added and not modified:
+                action_type, items_data = "lines_removed", removed
+            else:
+                action_type, items_data = "line_modified", (modified + added + removed)
+            entry._create_revision(
+                action_type=action_type,
+                count_before=count_before,
+                qty_before=qty_before,
+                count_after=entry.line_count,
+                qty_after=entry.total_quantity,
+                items_data=items_data,
+            )
+            entry.message_post(
+                body=_("Inward entry edited from tablet."),
+                subtype_xmlid="mail.mt_note",
+            )
+        return entry._cc_textile_tablet_entry_payload()
+
+    @api.model
     def cc_textile_tablet_inward_bootstrap(self):
         warehouse = self._default_warehouse_id()
         color_attr = self.env["product.attribute"].sudo().search([("name", "ilike", "color")], limit=1)
@@ -788,7 +879,7 @@ class TextileManualInward(models.Model):
         return inward._cc_textile_tablet_entry_payload()
 
     @api.model
-    def _cc_textile_tablet_validate_line_values(self, line_values):
+    def _cc_textile_tablet_validate_line_values(self, line_values, require_photo=True):
         line_values = line_values or {}
         if not (line_values.get("description") or "").strip():
             raise UserError(_("Each item needs a description."))
@@ -798,7 +889,9 @@ class TextileManualInward(models.Model):
             raise UserError(_("Each item needs a unit (Pcs, Set, Bundle or Others)."))
         if line_values.get("unit") == "other" and not (line_values.get("unit_text") or "").strip():
             raise UserError(_("Type the unit name when selecting Others (e.g. Roll, Box)."))
-        if not line_values.get("photos"):
+        # Existing lines keep their server-side photos, so a new photo is only
+        # required when creating a brand-new line.
+        if require_photo and not line_values.get("photos"):
             raise UserError(_("Each tablet item needs at least one photo."))
 
     @api.model
@@ -847,6 +940,7 @@ class TextileManualInward(models.Model):
             "state_label": dict(self._fields["state"].selection).get(self.state, self.state),
             "vendor": self._cc_textile_tablet_vendor_payload(self.vendor_id),
             "warehouse": self._cc_textile_tablet_warehouse_payload(self.warehouse_id),
+            "note": self.note or "",
             "line_count": self.line_count,
             "total_quantity": self.total_quantity,
             "source_photo_count": self.source_photo_count,
