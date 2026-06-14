@@ -19,4 +19,28 @@
             </t>
         </xpath>
     </template>
+
+    <!--
+        Mobile: move the short product description (description_ecommerce) below
+        the variant attributes. By default it renders inside the title block, so
+        on a phone it sits between the product name and the price/attributes and
+        pushes the "Add to Cart" far down the page.
+
+        Desktop is left untouched: the in-title description is kept and only the
+        mobile copy below the attributes is hidden (d-lg-none).
+    -->
+    <template id="cc_textile_desc_hide_in_title_mobile" inherit_id="website_sale.product_title"
+              name="CC Textile: Hide in-title description on mobile">
+        <xpath expr="//div[@t-field='product.description_ecommerce']" position="attributes">
+            <attribute name="t-attf-class">oe_structure mb-3 text-muted d-none d-lg-block</attribute>
+        </xpath>
+    </template>
+
+    <template id="cc_textile_desc_below_attributes_mobile" inherit_id="website_sale.product"
+              name="CC Textile: Description below attributes on mobile">
+        <xpath expr="//div[contains(@t-attf-class, 'o_wsale_product_details_content_section_attributes')]" position="after">
+            <div t-field="product.description_ecommerce"
+                 class="o_wsale_product_details_content_section text-muted o_not_editable d-lg-none mb-4"/>
+        </xpath>
+    </template>
 </odoo>
