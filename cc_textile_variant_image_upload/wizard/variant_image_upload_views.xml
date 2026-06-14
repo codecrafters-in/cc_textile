@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="variant_image_upload_wizard_form" model="ir.ui.view">
+        <field name="name">cc.textile.variant.image.upload.wizard.form</field>
+        <field name="model">cc.textile.variant.image.upload.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Mass Upload Variant Images">
+                <field name="variant_ids" invisible="1"/>
+                <div class="alert alert-info" role="status" invisible="variant_count == 0">
+                    Images will be applied to
+                    <field name="variant_count" class="oe_inline" readonly="1"/> selected variant(s).
+                </div>
+                <div class="alert alert-warning" role="alert" invisible="variant_count != 0">
+                    No variants selected. Close this and pick variants in the list first.
+                </div>
+                <group>
+                    <group string="Main Image">
+                        <field name="main_image" widget="image" nolabel="1" class="oe_avatar"/>
+                    </group>
+                    <group string="Extra Images">
+                        <field name="extra_mode" widget="radio"/>
+                    </group>
+                </group>
+                <separator string="Extra Images"/>
+                <p class="text-muted">Pick several image files at once, then drag the rows to set the order they appear on the product.</p>
+                <field name="upload_attachment_ids" widget="many2many_binary" nolabel="1"
+                       options="{'accepted_file_extensions': 'image/*'}"/>
+                <field name="extra_image_ids" nolabel="1">
+                    <list string="Extra Images" editable="bottom">
+                        <field name="sequence" widget="handle"/>
+                        <field name="image" widget="image" options="{'size': [64, 64]}"/>
+                        <field name="name" placeholder="e.g. Back view"/>
+                    </list>
+                </field>
+                <footer>
+                    <button name="action_apply" string="Upload" type="object"
+                            class="btn-primary" invisible="variant_count == 0"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_variant_image_upload" model="ir.actions.act_window">
+        <field name="name">Mass Upload Variant Images</field>
+        <field name="res_model">cc.textile.variant.image.upload.wizard</field>
+        <field name="binding_model_id" ref="product.model_product_product"/>
+        <field name="binding_view_types">list</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>
