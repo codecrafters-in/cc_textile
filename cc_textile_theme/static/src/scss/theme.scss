@@ -102,32 +102,8 @@ body {
 }
 
 // ==============================================================================
-// Homepage
+// Category circles row (styles the cc_textile_homepage category-rail snippet)
 // ==============================================================================
-.cc_home_hero {
-    min-height: 320px;
-    border-radius: 1.25rem;
-    // Palette-driven: solid primary + rgba depth overlay (no color-mix, works everywhere).
-    background-color: var(--primary);
-    background-image: linear-gradient(125deg, rgba(0, 0, 0, .30), rgba(0, 0, 0, 0) 62%);
-
-    @include media-breakpoint-down(md) {
-        min-height: 240px;
-        border-radius: 1rem;
-    }
-}
-
-// Promo tiles
-.cc_promo_primary {
-    background-color: var(--primary);
-    background-image: linear-gradient(125deg, rgba(255, 255, 255, .14), rgba(0, 0, 0, .14));
-}
-
-.cc_promo_soft {
-    background-color: rgba(var(--primary-rgb), .08);
-}
-
-// Category circles row
 .cc_textile_category_scroll {
     grid-auto-columns: minmax(78px, 96px);
     justify-content: start;
@@ -144,18 +120,82 @@ body {
     margin-top: .5rem;
 }
 
-// Horizontal, snappy product rail
-.cc_home_rail {
-    scroll-snap-type: inline mandatory;
-    overscroll-behavior-inline: contain;
+// ==============================================================================
+// Design of the Day — dynamic product snippet card (Myntra-style)
+// ==============================================================================
+// Cards rendered by our custom dynamic_filter_template_product_product_cc_*
+// templates. Whole card is a link; name + price are centred; no "Add" button.
+.cc_dod_card {
+    display: block;
+    background-color: $cc-surface;
+    border-radius: 1rem;
+    box-shadow: $cc-shadow-sm;
+    overflow: hidden;
+    height: 100%;
+    text-decoration: none;
+    color: inherit;
+    transition: transform .15s ease, box-shadow .15s ease;
 
-    .cc_home_product_card {
-        scroll-snap-align: start;
-        width: 44%;
+    &:hover {
+        transform: translateY(-3px);
+        box-shadow: $cc-shadow;
+        color: inherit;
+    }
 
-        @include media-breakpoint-up(sm) { width: 30%; }
-        @include media-breakpoint-up(md) { width: 23%; }
-        @include media-breakpoint-up(lg) { width: 18%; }
+    .cc_dod_media {
+        position: relative;
+        aspect-ratio: 1 / 1.2;
+        background-color: $cc-tint-1;
+        background-size: cover;
+        background-position: center;
+    }
+
+    // Rating chip, top-left over the image.
+    .cc_dod_rating {
+        position: absolute;
+        top: .5rem;
+        left: .5rem;
+        display: inline-flex;
+        align-items: center;
+        gap: .2rem;
+        background: rgba(255, 255, 255, .92);
+        border-radius: 50rem;
+        padding: .1rem .45rem;
+        font-size: .7rem;
+        font-weight: 700;
+        color: #1f2937;
+        box-shadow: $cc-shadow-sm;
+
+        .fa { color: #f59e0b; font-size: .68rem; }
+    }
+
+    .cc_dod_body {
+        padding: .6rem .65rem .8rem;
+        text-align: center;
+    }
+
+    .cc_dod_sold {
+        font-size: .68rem;
+        color: #9ca3af;
+    }
+
+    .cc_dod_name {
+        font-size: .9rem;
+        font-weight: 600;
+        line-height: 1.25;
+        margin: .15rem 0 .25rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 1;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .cc_dod_price {
+        color: $cc-primary;
+        font-weight: 700;
+        font-size: .95rem;
+
+        .text-muted { font-weight: 400; font-size: .8rem; }
     }
 }
 

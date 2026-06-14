@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Myntra-style card templates for the native website_sale "Products"
+        dynamic snippet (s_dynamic_snippet_products). Any qweb view whose key
+        matches `dynamic_filter_template_product_product_*` is auto-listed in
+        that snippet's "Template" dropdown, so dropping the Products snippet and
+        picking one of these gives the look from the design reference while
+        keeping all native selectors (Category, Tags, Fetched Elements 1-16).
+
+        Layout (how many per row) = the chosen template, via data-column-classes
+        on the t-foreach root (read by /website/snippet/filter_templates).
+    -->
+
+    <!-- Shared card body. Whole card links to the product; no Add button;
+         name + price centred; rating chip + sold count like the reference. -->
+    <template id="cc_dod_card_inner" name="CC: Design of the Day Card (inner)">
+        <t t-set="record" t-value="data['_record']"/>
+        <t t-set="product" t-value="record"/>
+        <a t-att-href="product.website_url" class="cc_dod_card" t-att-title="data.get('display_name')">
+            <div class="cc_dod_media" t-attf-style="background-image: url({{data['image_512']}});">
+                <t t-if="is_view_active('website_sale.product_comment') and record.sudo().rating_avg">
+                    <span class="cc_dod_rating">
+                        <i class="fa fa-star" role="presentation"/>
+                        <span t-out="round(record.sudo().rating_avg, 1)"/>
+                    </span>
+                </t>
+            </div>
+            <div class="cc_dod_body">
+                <div t-if="record.sales_count" class="cc_dod_sold">
+                    <t t-out="record.sales_count"/> sold
+                </div>
+                <div class="cc_dod_name" t-out="data.get('display_name')"/>
+                <div t-if="not website.cc_textile_is_current_user_agent()"
+                     class="cc_dod_price product_price">
+                    <t t-call="website_sale.price_dynamic_filter_template_product_product"/>
+                </div>
+            </div>
+        </a>
+    </template>
+
+    <!-- 2 per row -->
+    <template id="dynamic_filter_template_product_product_cc_card_2col"
+              name="CC Design Card · 2 per row">
+        <t t-foreach="records" t-as="data"
+           data-number-of-elements="2" data-number-of-elements-sm="2"
+           data-column-classes="col-6" data-extra-classes="g-2 g-md-3">
+            <t t-call="cc_textile_theme.cc_dod_card_inner"/>
+        </t>
+    </template>
+
+    <!-- 3 per row -->
+    <template id="dynamic_filter_template_product_product_cc_card_3col"
+              name="CC Design Card · 3 per row">
+        <t t-foreach="records" t-as="data"
+           data-number-of-elements="3" data-number-of-elements-sm="3"
+           data-column-classes="col-4" data-extra-classes="g-2 g-md-3">
+            <t t-call="cc_textile_theme.cc_dod_card_inner"/>
+        </t>
+    </template>
+
+    <!-- 2 on mobile, 3 on desktop (responsive) -->
+    <template id="dynamic_filter_template_product_product_cc_card_responsive"
+              name="CC Design Card · responsive (2/3)">
+        <t t-foreach="records" t-as="data"
+           data-number-of-elements="3" data-number-of-elements-sm="2"
+           data-column-classes="col-6 col-md-4" data-extra-classes="g-2 g-md-3">
+            <t t-call="cc_textile_theme.cc_dod_card_inner"/>
+        </t>
+    </template>
+</odoo>

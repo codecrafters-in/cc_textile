@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_cc_textile_bottom_nav_item_manager,cc.textile.bottom.nav.item manager,model_cc_textile_bottom_nav_item,website.group_website_designer,1,1,1,1
+access_cc_textile_bottom_nav_item_public,cc.textile.bottom.nav.item public read,model_cc_textile_bottom_nav_item,base.group_public,1,0,0,0
+access_cc_textile_bottom_nav_item_portal,cc.textile.bottom.nav.item portal read,model_cc_textile_bottom_nav_item,base.group_portal,1,0,0,0
+access_cc_textile_bottom_nav_item_user,cc.textile.bottom.nav.item user read,model_cc_textile_bottom_nav_item,base.group_user,1,0,0,0

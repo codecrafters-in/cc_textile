@@ -17,7 +17,7 @@ The theme only restyles and arranges existing pieces; it does not fork business 
 price-hiding, image watermarking, the B2B approval gate, set/bundle selectors and the "Order Now"
 checkout keep working exactly as before.
     """,
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.2.0",
     "category": "Website/Website",
     "license": "LGPL-3",
     "author": "CodeCrafters",
@@ -31,8 +31,13 @@ checkout keep working exactly as before.
         "cc_textile_website_order_now",
     ],
     "data": [
+        "security/ir.model.access.csv",
+        "data/bottom_nav_data.xml",
+        "data/design_of_day_data.xml",
+        "views/bottom_nav_views.xml",
+        "views/snippets/design_of_day_templates.xml",
+        "views/snippets/snippets.xml",
         "views/layout.xml",
-        "views/homepage.xml",
         "views/shop.xml",
         "views/cart.xml",
         "views/portal_account.xml",

@@ -4,35 +4,39 @@
         Mobile bottom navigation (app-like). Shown only below md; on desktop the
         standard header carries the same actions. Injected at the end of
         #wrapwrap so it sits above the footer as a fixed bar.
+
+        Items come from the cc.textile.bottom.nav.item model, so an admin can
+        add/remove/reorder icons and set each link from
+        Website > Site > Mobile Bottom Nav (no code change needed).
     -->
     <template id="cc_textile_bottom_nav" inherit_id="website.layout" name="CC Textile Mobile Bottom Nav">
         <xpath expr="//div[@id='wrapwrap']" position="inside">
             <t t-set="cc_path" t-value="request.httprequest.path"/>
-            <t t-set="cc_is_shop" t-value="cc_path.startswith('/shop') and not cc_path.startswith('/shop/cart') and not cc_path.startswith('/shop/wishlist')"/>
             <t t-set="cc_cart_qty" t-value="request.cart.cart_quantity if request.cart else 0"/>
-            <nav class="cc_bottom_nav fixed-bottom d-md-none d-print-none" aria-label="Primary">
-                <div class="row row-cols-5 g-0 text-center align-items-stretch">
-                    <a href="/" t-attf-class="col cc_bottom_nav_item d-flex flex-column align-items-center justify-content-center py-2 #{'active' if cc_path == '/' else ''}">
-                        <i class="fa fa-home" role="presentation"/>
-                        <span>Home</span>
-                    </a>
-                    <a href="/shop" t-attf-class="col cc_bottom_nav_item d-flex flex-column align-items-center justify-content-center py-2 #{'active' if cc_is_shop else ''}">
-                        <i class="fa fa-th-large" role="presentation"/>
-                        <span>Shop</span>
-                    </a>
-                    <a href="/shop/wishlist" t-attf-class="col cc_bottom_nav_item d-flex flex-column align-items-center justify-content-center py-2 #{'active' if cc_path.startswith('/shop/wishlist') else ''}">
-                        <i class="fa fa-heart-o" role="presentation"/>
-                        <span>Wishlist</span>
-                    </a>
-                    <a href="/shop/cart" t-attf-class="col cc_bottom_nav_item position-relative d-flex flex-column align-items-center justify-content-center py-2 #{'active' if cc_path.startswith('/shop/cart') else ''}">
-                        <i class="fa fa-shopping-bag" role="presentation"/>
-                        <span>Cart</span>
-                        <span t-attf-class="cc_bottom_nav_badge position-absolute badge rounded-pill bg-primary #{'d-none' if not cc_cart_qty else ''}" t-out="cc_cart_qty or 0"/>
-                    </a>
-                    <a href="/my" t-attf-class="col cc_bottom_nav_item d-flex flex-column align-items-center justify-content-center py-2 #{'active' if cc_path.startswith('/my') else ''}">
-                        <i class="fa fa-user" role="presentation"/>
-                        <span>Profile</span>
-                    </a>
+            <t t-set="cc_nav_items"
+               t-value="request.env['cc.textile.bottom.nav.item'].sudo().search([
+                            '|', ('website_id', '=', False),
+                                 ('website_id', '=', website.id)])"/>
+            <nav t-if="cc_nav_items" class="cc_bottom_nav fixed-bottom d-md-none d-print-none" aria-label="Primary">
+                <div t-attf-class="row row-cols-#{len(cc_nav_items)} g-0 text-center align-items-stretch">
+                    <t t-foreach="cc_nav_items" t-as="item">
+                        <t t-set="cc_item_href" t-value="item.href"/>
+                        <t t-set="cc_is_active"
+                           t-value="(cc_item_href == '/' and cc_path == '/') or
+                                    (cc_item_href != '/' and cc_item_href not in ('#', False) and cc_path.startswith(cc_item_href))"/>
+                        <a t-att-href="cc_item_href"
+                           t-attf-class="col cc_bottom_nav_item position-relative d-flex flex-column align-items-center justify-content-center py-2 #{'active' if cc_is_active else ''}">
+                            <span t-if="item.icon_type == 'image' and item.image"
+                                  class="cc_bottom_nav_icon_img"
+                                  t-attf-style="width: 1.5rem; height: 1.5rem; background-size: contain; background-repeat: no-repeat; background-position: center; background-image: url('/web/image/cc.textile.bottom.nav.item/#{item.id}/image');"
+                                  role="presentation"/>
+                            <i t-else="" t-attf-class="fa #{item.fa_icon or 'fa-circle'}" role="presentation"/>
+                            <span t-out="item.name"/>
+                            <span t-if="item.show_cart_badge"
+                                  t-attf-class="cc_bottom_nav_badge position-absolute badge rounded-pill bg-primary #{'d-none' if not cc_cart_qty else ''}"
+                                  t-out="cc_cart_qty or 0"/>
+                        </a>
+                    </t>
                 </div>
             </nav>
         </xpath>

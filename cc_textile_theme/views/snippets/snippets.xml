@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        A vertical, scroll-down product GRID block for "Design of the Day".
+
+        Why a custom block: Odoo's "Products" block is carousel-only, and the
+        generic grid block (website.s_dynamic_snippet) is only listed in debug
+        mode AND collides on its data-snippet name. So we define our own snippet
+        section here. It carries the `s_dynamic_snippet` CLASS, which is all the
+        grid interaction + options panel bind to, so we get the full editor
+        options (Filter / Template / Number of records) with NO custom JS — while
+        its unique `data-snippet="s_cc_design_grid"` gives it its own entry in the
+        blocks panel.
+
+        Usage: drag "Design Grid" → options: Filter = "Design of the Day",
+        Template = a "CC Design Card …", Number of records = 1-16.
+    -->
+    <template id="s_cc_design_grid" name="Design Grid">
+        <section data-snippet="s_cc_design_grid"
+                 class="s_cc_design_grid s_dynamic_snippet s_dynamic o_dynamic_snippet_empty pt64 pb64"
+                 data-custom-template-data="{}">
+            <div class="s_dynamic_snippet_container container">
+                <div class="row s_nb_column_fixed">
+                    <section class="s_dynamic_snippet_holder d-none px-4 placeholder-glow">
+                        <div class="row">
+                            <span class="placeholder col-3 rounded"/>
+                            <span class="placeholder col-2 offset-7 rounded"/>
+                            <span class="placeholder mt-3 col-6 rounded"/>
+                        </div>
+                        <div class="row mt-4">
+                            <span class="placeholder col-12 rounded" style="height: 250px;"/>
+                        </div>
+                    </section>
+                    <section class="justify-content-between d-flex s_dynamic_snippet_title oe_unremovable oe_unmovable flex-column flex-md-row mb-lg-0 pb-3 pb-md-0 s_col_no_resize">
+                        <div>
+                            <h2 class="h3">Design of the Day</h2>
+                            <p class="lead">Handpicked styles, updated daily.</p>
+                        </div>
+                        <div>
+                            <a title="See All" href="/shop">See all<span class="fa fa-long-arrow-right ms-2"/></a>
+                        </div>
+                    </section>
+                    <section class="s_dynamic_snippet_content oe_unremovable oe_unmovable o_not_editable col s_col_no_resize">
+                        <div class="css_non_editable_mode_hidden">
+                            <div class="missing_option_warning alert alert-info fade show d-none d-print-none rounded-0">
+                                Your Dynamic Snippet will be displayed here... This message is displayed because you did not provide enough options to retrieve its content.<br/>
+                            </div>
+                        </div>
+                        <div class="dynamic_snippet_template"/>
+                    </section>
+                </div>
+            </div>
+        </section>
+    </template>
+
+    <!-- List the block in the editor's Catalog group (no debug mode needed). -->
+    <template id="cc_design_grid_snippet" inherit_id="website.snippets"
+              name="CC Design Grid Snippet">
+        <xpath expr="//t[@t-snippet='website_sale.s_dynamic_snippet_products']" position="after">
+            <t t-snippet="cc_textile_theme.s_cc_design_grid" string="Design Grid"
+               label="Dynamic Content" group="catalog"
+               t-image-preview="/website/static/src/img/snippets_previews/s_dynamic_snippet_preview.png"/>
+        </xpath>
+    </template>
+</odoo>

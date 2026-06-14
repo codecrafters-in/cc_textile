@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="0">
+    <!--
+        Default mobile bottom-nav items (Home, Category, Chat, Cart, Profile),
+        mirroring the original hardcoded bar. noupdate="0": these defaults
+        re-apply on module upgrade. The Chat item's wa.me URL is left blank for
+        the admin to fill in (Website > Site > Mobile Bottom Nav).
+    -->
+    <record id="bottom_nav_home" model="cc.textile.bottom.nav.item">
+        <field name="name">Home</field>
+        <field name="sequence">10</field>
+        <field name="icon_type">fa</field>
+        <field name="fa_icon">fa-home</field>
+        <field name="link_type">home</field>
+    </record>
+
+    <record id="bottom_nav_category" model="cc.textile.bottom.nav.item">
+        <field name="name">Category</field>
+        <field name="sequence">20</field>
+        <field name="icon_type">fa</field>
+        <field name="fa_icon">fa-th-large</field>
+        <field name="link_type">shop</field>
+    </record>
+
+    <record id="bottom_nav_chat" model="cc.textile.bottom.nav.item">
+        <field name="name">Chat</field>
+        <field name="sequence">30</field>
+        <field name="icon_type">fa</field>
+        <field name="fa_icon">fa-whatsapp</field>
+        <field name="link_type">whatsapp</field>
+    </record>
+
+    <record id="bottom_nav_cart" model="cc.textile.bottom.nav.item">
+        <field name="name">Cart</field>
+        <field name="sequence">40</field>
+        <field name="icon_type">fa</field>
+        <field name="fa_icon">fa-shopping-bag</field>
+        <field name="link_type">cart</field>
+        <field name="show_cart_badge">True</field>
+    </record>
+
+    <record id="bottom_nav_profile" model="cc.textile.bottom.nav.item">
+        <field name="name">Profile</field>
+        <field name="sequence">50</field>
+        <field name="icon_type">fa</field>
+        <field name="fa_icon">fa-user</field>
+        <field name="link_type">profile</field>
+    </record>
+</odoo>

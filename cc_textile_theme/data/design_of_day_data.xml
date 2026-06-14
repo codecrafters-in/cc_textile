@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="0">
+    <!--
+        "Design of the Day" selection plumbing.
+
+        Tag any products with the tag below, then in the website editor drop the
+        "Design Grid" block (registered in views/snippets/snippets.xml), pick a
+        "CC Design Card" template and select the "Design of the Day" filter.
+        The grid renderer (vertical, scroll-down) honours the template's column
+        layout, unlike the native carousel "Products" block.
+    -->
+
+    <!-- The "ribbon"-like tag used to curate the section. -->
+    <record id="product_tag_design_of_day" model="product.tag">
+        <field name="name">Design of the Day</field>
+    </record>
+
+    <!-- ir.filters defining WHICH products show: published + tagged. -->
+    <record id="design_of_day_ir_filter" model="ir.filters">
+        <field name="name">Design of the Day</field>
+        <field name="model_id">product.product</field>
+        <field name="user_ids" eval="False"/>
+        <field name="domain"
+               eval="[('website_published', '=', True),
+                      ('all_product_tag_ids', 'in', [ref('cc_textile_theme.product_tag_design_of_day')])]"/>
+        <field name="context">{'display_default_code': False, 'add2cart_rerender': False}</field>
+        <field name="sort">["create_date desc"]</field>
+        <field name="action_id" ref="website.action_website"/>
+    </record>
+
+    <!-- The snippet filter that appears in the block's "Filter" dropdown. -->
+    <record id="design_of_day_snippet_filter" model="website.snippet.filter">
+        <field name="filter_id" ref="cc_textile_theme.design_of_day_ir_filter"/>
+        <field name="field_names">display_name,description_sale,image_512</field>
+        <field name="limit" eval="16"/>
+        <field name="name">Design of the Day</field>
+    </record>
+</odoo>
