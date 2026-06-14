@@ -8,6 +8,10 @@ class ResConfigSettings(models.TransientModel):
         related="website_id.cc_textile_watermark_enabled",
         readonly=False,
     )
+    cc_textile_watermark_mode = fields.Selection(
+        related="website_id.cc_textile_watermark_mode",
+        readonly=False,
+    )
     cc_textile_watermark_shop_size = fields.Selection(
         related="website_id.cc_textile_watermark_shop_size",
         readonly=False,

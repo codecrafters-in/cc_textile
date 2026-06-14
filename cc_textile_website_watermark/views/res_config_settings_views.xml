@@ -14,18 +14,22 @@
                     <field name="cc_textile_watermark_enabled"/>
                     <div class="content-group" invisible="not cc_textile_watermark_enabled">
                         <div class="row mt16">
-                            <label for="cc_textile_watermark_shop_size" class="col-lg-4 o_light_label"/>
-                            <field name="cc_textile_watermark_shop_size"/>
-                        </div>
-                        <div class="row">
-                            <label for="cc_textile_watermark_product_size" class="col-lg-4 o_light_label"/>
-                            <field name="cc_textile_watermark_product_size"/>
+                            <label for="cc_textile_watermark_mode" class="col-lg-4 o_light_label"/>
+                            <field name="cc_textile_watermark_mode"/>
                         </div>
                         <div class="row">
                             <label for="cc_textile_watermark_opacity" class="col-lg-4 o_light_label"/>
                             <field name="cc_textile_watermark_opacity"/>
                         </div>
-                        <div class="row">
+                        <div class="row" invisible="cc_textile_watermark_mode != 'image'">
+                            <label for="cc_textile_watermark_shop_size" class="col-lg-4 o_light_label"/>
+                            <field name="cc_textile_watermark_shop_size"/>
+                        </div>
+                        <div class="row" invisible="cc_textile_watermark_mode != 'image'">
+                            <label for="cc_textile_watermark_product_size" class="col-lg-4 o_light_label"/>
+                            <field name="cc_textile_watermark_product_size"/>
+                        </div>
+                        <div class="row" invisible="cc_textile_watermark_mode != 'image'">
                             <label for="cc_textile_watermark_quality" class="col-lg-4 o_light_label"/>
                             <field name="cc_textile_watermark_quality"/>
                         </div>

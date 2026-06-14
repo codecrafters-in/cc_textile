@@ -50,6 +50,153 @@
         });
     }
 
+    function buildWatermarkBackground(text, opacity) {
+        // Light, subtle watermark: soft gray text with a faint white halo so it
+        // stays readable on light catalog photos without overpowering the image.
+        const alpha = Math.max(0.08, Math.min(0.5, (opacity || 52) / 100 * 0.55));
+        const haloAlpha = Math.min(0.5, alpha * 0.8);
+        const tileW = 240;
+        const tileH = 160;
+        const safe = text
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+        const svg =
+            `<svg xmlns='http://www.w3.org/2000/svg' width='${tileW}' height='${tileH}'>` +
+            `<text x='${tileW / 2}' y='${tileH / 2}' fill='rgba(255,255,255,${alpha})' ` +
+            `stroke='rgba(0,0,0,${(alpha * 0.4).toFixed(3)})' stroke-width='0.5' ` +
+            `font-family='Arial, sans-serif' font-size='18' font-weight='bold' ` +
+            `text-anchor='middle' transform='rotate(-38 ${tileW / 2} ${tileH / 2})'>${safe}</text>` +
+            `</svg>`;
+        return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+    }
+
+    function ensureOverlay(parent, text, opacity) {
+        // Only force positioning when the parent isn't already a positioning
+        // context, so we don't break elements like the viewer's absolute slide.
+        if (window.getComputedStyle(parent).position === "static") {
+            parent.classList.add("cc_textile_watermark_css_host");
+        }
+        let overlay = parent.querySelector(":scope > .cc_textile_watermark_css_overlay");
+        if (!overlay) {
+            overlay = document.createElement("span");
+            overlay.className = "cc_textile_watermark_css_overlay";
+            overlay.setAttribute("aria-hidden", "true");
+            parent.appendChild(overlay);
+        }
+        overlay.style.backgroundImage = buildWatermarkBackground(text, opacity);
+    }
+
+    function applyCssWatermarks(root = document) {
+        root.querySelectorAll("img.cc_textile_watermark_css[data-cc-wm-text]").forEach((image) => {
+            if (image.dataset.ccWmApplied) {
+                return;
+            }
+            const text = image.getAttribute("data-cc-wm-text");
+            const parent = image.parentElement;
+            if (!text || !parent) {
+                return;
+            }
+            image.dataset.ccWmApplied = "1";
+            const opacity = parseInt(image.getAttribute("data-cc-wm-opacity"), 10) || 52;
+            ensureOverlay(parent, text, opacity);
+        });
+    }
+
+    // The website_sale fullscreen viewer renders its own <img> with a clean
+    // /web/image src, so it carries no watermark data. Reuse the label already
+    // present on the page (same product + partner) to overlay those images too.
+    const VIEWER_IMAGE_SELECTOR = [
+        ".o_wsale_image_viewer_void > img",
+        ".o_wsale_image_viewer img",
+        "img.cc_textile_watermark_viewer_image",
+    ].join(",");
+
+    function pageWatermarkLabel() {
+        const source = document.querySelector("[data-cc-wm-text]");
+        if (!source) {
+            return null;
+        }
+        return {
+            text: source.getAttribute("data-cc-wm-text"),
+            opacity: parseInt(source.getAttribute("data-cc-wm-opacity"), 10) || 52,
+        };
+    }
+
+    function syncOverlayToImage(overlay, image) {
+        const parent = overlay.parentElement;
+        if (!parent) {
+            return;
+        }
+        const imgRect = image.getBoundingClientRect();
+        if (!imgRect.width || !imgRect.height) {
+            return;
+        }
+        const parentRect = parent.getBoundingClientRect();
+        overlay.style.inset = "auto";
+        overlay.style.left = `${imgRect.left - parentRect.left}px`;
+        overlay.style.top = `${imgRect.top - parentRect.top}px`;
+        overlay.style.width = `${imgRect.width}px`;
+        overlay.style.height = `${imgRect.height}px`;
+    }
+
+    // For the viewer the image is centered inside a full-screen container, so the
+    // overlay must track the image's rendered box rather than fill the container.
+    function ensureFittedOverlay(image, text, opacity) {
+        const parent = image.parentElement;
+        if (!parent) {
+            return;
+        }
+        if (window.getComputedStyle(parent).position === "static") {
+            parent.classList.add("cc_textile_watermark_css_host");
+        }
+        let overlay = parent.querySelector(":scope > .cc_textile_watermark_css_overlay");
+        if (!overlay) {
+            overlay = document.createElement("span");
+            overlay.className = "cc_textile_watermark_css_overlay";
+            overlay.setAttribute("aria-hidden", "true");
+            parent.appendChild(overlay);
+        }
+        overlay.style.inset = "auto";
+        overlay.style.backgroundImage = buildWatermarkBackground(text, opacity);
+        const sync = () => syncOverlayToImage(overlay, image);
+        if (window.ResizeObserver) {
+            if (image.__ccWmResizeObserver) {
+                image.__ccWmResizeObserver.disconnect();
+            }
+            const observer = new ResizeObserver(sync);
+            observer.observe(image);
+            image.__ccWmResizeObserver = observer;
+        } else {
+            sync();
+            image.addEventListener("load", sync, { once: true });
+        }
+        window.addEventListener("resize", sync);
+    }
+
+    function applyViewerWatermarks(root = document) {
+        const images = new Set(root.querySelectorAll(VIEWER_IMAGE_SELECTOR));
+        if (root instanceof Element && root.matches(VIEWER_IMAGE_SELECTOR)) {
+            images.add(root);
+        }
+        if (!images.size) {
+            return;
+        }
+        const label = pageWatermarkLabel();
+        if (!label || !label.text) {
+            return;
+        }
+        images.forEach((image) => {
+            if (image.dataset.ccWmApplied || !image.parentElement) {
+                return;
+            }
+            image.dataset.ccWmApplied = "1";
+            image.classList.add("cc_textile_watermark_protected");
+            image.setAttribute("draggable", "false");
+            ensureFittedOverlay(image, label.text, label.opacity);
+        });
+    }
+
     function closeViewer(viewer) {
         viewer.remove();
         document.body.classList.remove("cc_textile_watermark_viewer_open");
@@ -144,10 +291,13 @@
                         if (node.matches(PROTECTED_IMAGE_SELECTOR)) {
                             markProtectedImages(node.parentElement || document);
                             markProtectedLinks(node.parentElement || document);
+                            applyCssWatermarks(node.parentElement || document);
                         } else {
                             markProtectedImages(node);
                             markProtectedLinks(node);
+                            applyCssWatermarks(node);
                         }
+                        applyViewerWatermarks(node);
                     }
                 }
             }
@@ -158,6 +308,8 @@
     function start() {
         markProtectedImages();
         markProtectedLinks();
+        applyCssWatermarks();
+        applyViewerWatermarks();
         observeProtectedImages();
         document.addEventListener("click", openProtectedImageLink, true);
         document.addEventListener("auxclick", openProtectedImageLink, true);

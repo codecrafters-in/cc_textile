@@ -4,6 +4,18 @@
     user-select: none;
 }
 
+.cc_textile_watermark_css_host {
+    position: relative;
+}
+
+.cc_textile_watermark_css_overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background-repeat: repeat;
+}
+
 body.cc_textile_watermark_viewer_open {
     overflow: hidden;
 }
