@@ -21,8 +21,14 @@
              Defaulted &amp; sanitised server-side; fall back to the sample image in the editor. -->
         <t t-set="cc_img_size" t-value="image_size or '512'"/>
         <t t-set="cc_img_url" t-value="data['image_512'] if is_sample else website.image_url(record, 'image_' + cc_img_size)"/>
+        <!-- Customer watermark label for CSS-mode (decoupled: only when the
+             watermark module is installed and returns a label). -->
+        <t t-set="cc_wm" t-value="website.cc_textile_dod_watermark_label(record) if (not is_sample and website._fields.get('cc_textile_watermark_enabled')) else {}"/>
         <a t-att-href="product.website_url" class="cc_dod_card" t-att-title="data.get('display_name')">
-            <div class="cc_dod_media" t-attf-style="background-image: url({{cc_img_url}});">
+            <div t-attf-class="cc_dod_media{{' cc_textile_watermark_css_bg' if cc_wm else ''}}"
+                 t-attf-style="background-image: url({{cc_img_url}});"
+                 t-att-data-cc-wm-text="cc_wm.get('text') if cc_wm else None"
+                 t-att-data-cc-wm-opacity="cc_wm.get('opacity') if cc_wm else None">
                 <t t-if="is_view_active('website_sale.product_comment') and record.sudo().rating_avg">
                     <span class="cc_dod_rating">
                         <i class="fa fa-star" role="presentation"/>

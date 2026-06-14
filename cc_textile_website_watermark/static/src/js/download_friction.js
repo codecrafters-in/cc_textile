@@ -103,6 +103,23 @@
         });
     }
 
+    // Elements whose product image is a CSS background (e.g. the Design-of-the-Day
+    // card media). The element itself is the image box, so overlay it directly.
+    function applyBackgroundWatermarks(root = document) {
+        root.querySelectorAll(".cc_textile_watermark_css_bg[data-cc-wm-text]").forEach((element) => {
+            if (element.dataset.ccWmApplied) {
+                return;
+            }
+            const text = element.getAttribute("data-cc-wm-text");
+            if (!text) {
+                return;
+            }
+            element.dataset.ccWmApplied = "1";
+            const opacity = parseInt(element.getAttribute("data-cc-wm-opacity"), 10) || 52;
+            ensureOverlay(element, text, opacity);
+        });
+    }
+
     // The website_sale fullscreen viewer renders its own <img> with a clean
     // /web/image src, so it carries no watermark data. Reuse the label already
     // present on the page (same product + partner) to overlay those images too.
@@ -297,6 +314,7 @@
                             markProtectedLinks(node);
                             applyCssWatermarks(node);
                         }
+                        applyBackgroundWatermarks(node);
                         applyViewerWatermarks(node);
                     }
                 }
@@ -309,6 +327,7 @@
         markProtectedImages();
         markProtectedLinks();
         applyCssWatermarks();
+        applyBackgroundWatermarks();
         applyViewerWatermarks();
         observeProtectedImages();
         document.addEventListener("click", openProtectedImageLink, true);

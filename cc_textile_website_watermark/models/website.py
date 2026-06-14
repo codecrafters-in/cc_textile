@@ -1,4 +1,5 @@
 from odoo import fields, models
+from odoo.http import request
 
 
 class Website(models.Model):
@@ -45,3 +46,27 @@ class Website(models.Model):
         default=78,
         help="Image quality from 40 to 95. Lower values load faster.",
     )
+
+    def cc_textile_dod_watermark_label(self, record):
+        """Return {text, opacity} for a CSS watermark overlay on a product card
+        whose image is rendered as a CSS background (e.g. the Design-of-the-Day
+        snippet), or {} when no watermark should be shown. Safe to call from any
+        template via hasattr() so the theme stays decoupled from this module.
+        """
+        self.ensure_one()
+        if not self.cc_textile_watermark_enabled or self.cc_textile_watermark_mode != "style":
+            return {}
+        if not request or request.env.user._is_public() or not record:
+            return {}
+        partner = request.env.user.partner_id
+        if not partner:
+            return {}
+        template = record
+        if record._name in ("product.product", "product.image"):
+            template = record.product_tmpl_id
+        name = " ".join((template.name or "").split())
+        text = ("%s-%s" % (name, partner.id)).strip("-")
+        if not text:
+            return {}
+        opacity = max(10, min(100, self.cc_textile_watermark_opacity or 52))
+        return {"text": text, "opacity": opacity}
