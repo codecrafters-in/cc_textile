@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <!--
+        Odoo debranding: drop the "Powered by Odoo" link (web.brand_promotion)
+        from the footer copyright bar while keeping the copyright text itself.
+        Removing the node means it isn't even present in the page source.
+        Disable this template to restore the Odoo branding.
+    -->
+    <template id="cc_textile_debrand_footer" inherit_id="website.layout" name="CC Textile: Footer Debranding">
+        <xpath expr="//div[hasclass('o_footer_copyright')]//t[@t-call='web.brand_promotion']" position="replace"/>
+    </template>
+
+    <!--
         Mobile bottom navigation (app-like). Shown only below md; on desktop the
         standard header carries the same actions. Injected at the end of
         #wrapwrap so it sits above the footer as a fixed bar.
