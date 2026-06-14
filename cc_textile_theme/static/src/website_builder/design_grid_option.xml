@@ -5,6 +5,13 @@
     <BuilderRow label.translate="Show variants" preview="false">
         <BuilderCheckbox dataAttributeAction="'showVariants'" dataAttributeActionValue="'true'"/>
     </BuilderRow>
+    <BuilderRow label.translate="Image quality" preview="false">
+        <BuilderSelect dataAttributeAction="'imageSize'">
+            <BuilderSelectItem dataAttributeActionValue="'256'">Low (fastest)</BuilderSelectItem>
+            <BuilderSelectItem dataAttributeActionValue="'512'">Medium</BuilderSelectItem>
+            <BuilderSelectItem dataAttributeActionValue="'1024'">High (sharpest)</BuilderSelectItem>
+        </BuilderSelect>
+    </BuilderRow>
 </t>
 
 </templates>

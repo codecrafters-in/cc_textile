@@ -15,4 +15,14 @@ patch(DynamicSnippet.prototype, {
         }
         return searchDomain;
     },
+    // Forward the chosen image quality so the card template fetches a smaller (or
+    // larger) /web/image resolution. Only our Design Grid sets `data-image-size`;
+    // every other dynamic snippet is untouched.
+    getRpcParameters() {
+        const params = super.getRpcParameters(...arguments);
+        if (this.el.classList.contains("s_cc_design_grid")) {
+            params.image_size = this.el.dataset.imageSize || "512";
+        }
+        return params;
+    },
 });

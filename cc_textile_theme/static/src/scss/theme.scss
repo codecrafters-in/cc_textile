@@ -199,6 +199,17 @@ body {
     }
 }
 
+// Fifth-width column for the "5 per row" Design Grid layout (Bootstrap has no
+// native fifth column). Mobile keeps the col-* width it is paired with; only
+// md+ switches to 5 across.
+.cc_col_md_5 {
+    @include media-breakpoint-up(md) {
+        flex: 0 0 auto;
+        width: 20%;
+        max-width: 20%;
+    }
+}
+
 // ==============================================================================
 // Product tiles (shop / wishlist / snippets) — design-reference card
 // ==============================================================================

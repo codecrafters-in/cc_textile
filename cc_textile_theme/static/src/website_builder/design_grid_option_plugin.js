@@ -19,6 +19,8 @@ class CcDesignGridOptionPlugin extends Plugin {
         if (snippetEl.matches(CcDesignGridOption.selector)) {
             // Default to showing variants (matches Odoo's native product snippet).
             setDatasetIfUndefined(snippetEl, "showVariants", "true");
+            // Default image quality to Medium (512px) -- the previous fixed size.
+            setDatasetIfUndefined(snippetEl, "imageSize", "512");
         }
     }
 }
