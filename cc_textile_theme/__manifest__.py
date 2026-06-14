@@ -51,6 +51,13 @@ checkout keep working exactly as before.
         "web.assets_frontend": [
             "cc_textile_theme/static/src/scss/theme.scss",
             "cc_textile_theme/static/src/js/bottom_nav.js",
+            # Design Grid: extends the dynamic-snippet search domain with the
+            # "Show variants" toggle (runs on the frontend and in the editor iframe).
+            "cc_textile_theme/static/src/js/design_grid.js",
+        ],
+        # Design Grid "Show variants" option (website builder UI).
+        "website.website_builder_assets": [
+            "cc_textile_theme/static/src/website_builder/**/*",
         ],
     },
     "post_init_hook": "post_init_hook",

@@ -249,6 +249,21 @@ class SaleOrder(models.Model):
         self._cc_textile_check_order_now_invoice_allowed()
         return super()._create_invoices(*args, **kwargs)
 
+    def _cc_textile_check_order_now_confirm_allowed(self):
+        blocked_orders = self.filtered(
+            lambda order: order.cc_textile_order_now_requires_approval
+            and order.cc_textile_order_now_approval_state != "approved"
+        )
+        if blocked_orders:
+            raise UserError(_(
+                "You cannot confirm website orders before approval: %s",
+                ", ".join(blocked_orders.mapped("name")),
+            ))
+
+    def action_confirm(self):
+        self._cc_textile_check_order_now_confirm_allowed()
+        return super().action_confirm()
+
     def action_cc_textile_approve_order_now(self):
         self._cc_textile_check_order_now_approval_manager()
         self._cc_textile_check_order_now_pending()
