@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Remove the hardcoded "Powered by Odoo" block from the portal record
+        sidebar (shown on every portal document: orders, quotations, invoices...).
+        This one is separate from web.brand_promotion.
+    -->
+    <template id="cc_textile_portal_sidebar_debrand"
+              inherit_id="portal.portal_record_sidebar"
+              name="CC Textile: Hide Powered by Odoo (Portal Sidebar)">
+        <xpath expr="//div[a[contains(@href, 'www.odoo.com')]]" position="replace"/>
+    </template>
+
+    <!--
+        Remove the EDI "Connect with your software!" button (and its wrapper
+        div) plus its modal from the customer-facing sale order portal.
+    -->
+    <template id="cc_textile_sale_portal_hide_connect"
+              inherit_id="sale.sale_order_portal_template"
+              name="CC Textile: Hide Connect Software (Sale)">
+        <xpath expr="//div[button[@id='portal_connect_software_modal_btn']]" position="replace"/>
+        <xpath expr="//div[@id='sale_portal_connect_software_modal']" position="replace"/>
+    </template>
+</odoo>

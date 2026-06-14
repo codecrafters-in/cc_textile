@@ -6,8 +6,22 @@
         Removing the node means it isn't even present in the page source.
         Disable this template to restore the Odoo branding.
     -->
-    <template id="cc_textile_debrand_footer" inherit_id="website.layout" name="CC Textile: Footer Debranding">
+    <template id="cc_textile_debrand_footer" inherit_id="website.layout" name="CC Textile: Website Debranding">
+        <!-- Remove the "Powered by Odoo" / "free website" promo from the footer. -->
         <xpath expr="//div[hasclass('o_footer_copyright')]//t[@t-call='web.brand_promotion']" position="replace"/>
+        <!-- Remove the "generator: Odoo" meta tag from the page <head>. -->
+        <xpath expr="//meta[@name='generator']" position="replace"/>
+    </template>
+
+    <!--
+        Hide the "Powered by Odoo" promo wherever it still renders outside the
+        website layout (portal footer, login). Attribute-only change on the
+        promo container, so it won't clash with modules that edit its contents.
+    -->
+    <template id="cc_textile_debrand_brand_promotion" inherit_id="web.brand_promotion" name="CC Textile: Hide Powered by Odoo">
+        <xpath expr="//div[hasclass('o_brand_promotion')]" position="attributes">
+            <attribute name="class" add="d-none" separator=" "/>
+        </xpath>
     </template>
 
     <!--

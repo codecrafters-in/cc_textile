@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Remove the EDI "Connect with your software!" button + modal from the
+        vendor purchase / RFQ portal.
+    -->
+    <template id="cc_textile_purchase_portal_hide_connect"
+              inherit_id="purchase.portal_my_purchase_order"
+              name="CC Textile: Hide Connect Software (Purchase)">
+        <xpath expr="//div[button[@id='portal_connect_software_modal_btn']]" position="replace"/>
+        <xpath expr="//div[@id='portal_connect_software_modal']" position="replace"/>
+    </template>
+
+    <!--
+        Remove the "Connect your software with <company>" EDI promo from the
+        purchase quotation PDF report.
+    -->
+    <template id="cc_textile_purchasequotation_report_hide_connect"
+              inherit_id="purchase.report_purchasequotation_document"
+              name="CC Textile: Hide Connect Software (Purchase Report)">
+        <xpath expr="//div[contains(@t-if, '_get_edi_builders')]" position="replace"/>
+    </template>
+</odoo>

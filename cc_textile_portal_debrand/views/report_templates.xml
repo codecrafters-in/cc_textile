@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Remove the "Connect your software with <company> to create quotes
+        automatically." EDI promo block from the sale order PDF report.
+    -->
+    <template id="cc_textile_saleorder_report_hide_connect"
+              inherit_id="sale.report_saleorder_document"
+              name="CC Textile: Hide Connect Software (Sale Report)">
+        <xpath expr="//div[contains(@t-if, '_get_edi_builders')]" position="replace"/>
+    </template>
+</odoo>
