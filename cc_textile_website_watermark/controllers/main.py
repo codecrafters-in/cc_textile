@@ -1,13 +1,14 @@
 import base64
 import binascii
+import hashlib
 import io
 import threading
 import time
 from collections import OrderedDict
-from datetime import datetime
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 from werkzeug.exceptions import Forbidden, NotFound
+from werkzeug.http import http_date
 
 from odoo import http
 from odoo.exceptions import UserError
@@ -17,10 +18,11 @@ from odoo.tools.mimetypes import guess_mimetype
 
 _ALLOWED_MODELS = {"product.template", "product.product", "product.image"}
 _ALLOWED_IMAGE_FIELDS = {"image_1920", "image_1024", "image_512", "image_256", "image_128"}
-_IMAGE_FORMATS = {
-    "image/jpeg": ("JPEG", "image/jpeg"),
-    "image/png": ("PNG", "image/png"),
-}
+# Cap the watermark working resolution when a full-size image is requested for
+# display. Watermarking the image_1920 original is the dominant CPU cost; 1024
+# keeps product detail / zoom views sharp while cutting compositing + encode
+# work roughly 4x.
+_WATERMARK_MAX_DIM = 1024
 _CACHE_MAX_ITEMS = 768
 _CACHE_TTL_SECONDS = 10 * 60
 _CACHE = OrderedDict()
@@ -131,26 +133,19 @@ def _flatten_for_jpeg(image):
     return background
 
 
-def _get_output_format(image_bytes):
-    return _IMAGE_FORMATS.get(guess_mimetype(image_bytes, default=""), ("JPEG", "image/jpeg"))
-
-
-def _encode_display_image(image, image_bytes, quality):
-    image_format, content_type = _get_output_format(image_bytes)
+def _encode_display_image(image, quality):
+    # WebP encodes far faster than an optimized PNG, keeps transparency, and
+    # produces smaller payloads than JPEG at the same quality. Fall back to
+    # JPEG if the runtime Pillow lacks WebP support.
     output = io.BytesIO()
     try:
-        if image_format == "PNG":
-            image.save(output, format=image_format, optimize=True)
-        else:
-            image = _flatten_for_jpeg(image)
-            image.save(output, format="JPEG", quality=quality, optimize=True)
-            content_type = "image/jpeg"
-    except (KeyError, OSError):
+        image.save(output, format="WEBP", quality=quality, method=4)
+        return output.getvalue(), "image/webp"
+    except (KeyError, OSError, ValueError):
         output = io.BytesIO()
         image = _flatten_for_jpeg(image)
         image.save(output, format="JPEG", quality=quality, optimize=True)
-        content_type = "image/jpeg"
-    return output.getvalue(), content_type
+        return output.getvalue(), "image/jpeg"
 
 
 def _find_webp_jpeg_alternate(env, image_bytes):
@@ -244,7 +239,7 @@ def _render_watermarked_stream(stream, partner, website):
     quality = _clamp(website.cc_textile_watermark_quality, 40, 95, 78)
     text = _build_watermark_text(partner)
     watermarked = _draw_stock_style_watermark(image, text, opacity)
-    return _encode_display_image(watermarked, image_bytes, quality)
+    return _encode_display_image(watermarked, quality)
 
 
 class CCTextileWebsiteWatermark(http.Controller):
@@ -283,11 +278,15 @@ class CCTextileWebsiteWatermark(http.Controller):
             access_token,
             field=field,
         )
+        eff_width, eff_height = int(width), int(height)
+        if (eff_width, eff_height) == (0, 0):
+            eff_width = eff_height = _WATERMARK_MAX_DIM
+
         stream = _get_odoo_image_stream(
             record,
             field,
-            width=int(width),
-            height=int(height),
+            width=eff_width,
+            height=eff_height,
             filename=filename,
             crop=crop,
         )
@@ -298,8 +297,8 @@ class CCTextileWebsiteWatermark(http.Controller):
             model,
             id,
             field,
-            int(width),
-            int(height),
+            eff_width,
+            eff_height,
             crop,
             _fields_to_string(record.write_date or record.create_date),
             partner.id,
@@ -307,6 +306,18 @@ class CCTextileWebsiteWatermark(http.Controller):
             _clamp(website.cc_textile_watermark_opacity, 10, 100, 52),
             _clamp(website.cc_textile_watermark_quality, 40, 95, 78),
         )
+
+        # The cache key already varies with everything that changes the rendered
+        # output (image, customer, size, settings), so it doubles as a strong
+        # ETag. Honour conditional requests so repeat visits get a cheap 304
+        # instead of re-downloading (and possibly re-rendering) the image.
+        etag = '"%s"' % hashlib.sha1(repr(cache_key).encode()).hexdigest()
+        if not nocache and request.httprequest.headers.get("If-None-Match") == etag:
+            return request.make_response("", status=304, headers=[
+                ("ETag", etag),
+                ("Cache-Control", "private, max-age=3600"),
+            ])
+
         cached = None if nocache else _cache_get(cache_key)
         if cached is None:
             payload, content_type = _render_watermarked_stream(stream, partner, website)
@@ -315,10 +326,14 @@ class CCTextileWebsiteWatermark(http.Controller):
                 _cache_set(cache_key, cached)
         payload, content_type = cached
 
+        last_modified = record.write_date or record.create_date
         headers = [
             ("Content-Type", content_type),
-            ("Cache-Control", "private, max-age=300" if not nocache else "no-store"),
+            ("Cache-Control", "no-store" if nocache else "private, max-age=3600"),
             ("X-Content-Type-Options", "nosniff"),
-            ("Last-Modified", datetime.utcnow().strftime("%a, %d %b %Y %H:%M:%S GMT")),
         ]
+        if not nocache:
+            headers.append(("ETag", etag))
+            if last_modified:
+                headers.append(("Last-Modified", http_date(last_modified)))
         return request.make_response(payload, headers=headers)
