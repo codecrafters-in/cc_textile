@@ -105,8 +105,10 @@
                     <span class="px-3">or</span>
                     <hr class="w-100"/>
                 </div>
-                <button id="save_address" class="btn btn-primary w-100 w-md-auto order-1 order-md-3">
-                    <t t-if="cc_textile_b2b_partner">Submit for Approval</t>
+                <button id="save_address" class="btn btn-primary w-100 w-md-auto order-1 order-md-3"
+                        t-att-disabled="'disabled' if cc_textile_b2b_locked else None">
+                    <t t-if="cc_textile_b2b_locked">Awaiting Approval</t>
+                    <t t-elif="cc_textile_b2b_partner">Submit for Approval</t>
                     <t t-else="">Save Address</t>
                     <i class="fw-light fa fa-angle-right ms-2"/>
                 </button>
@@ -117,7 +119,12 @@
     <template id="portal_my_home_b2b_customer_approval_status" inherit_id="portal.portal_my_home" name="B2B Approval Status on Portal Home">
         <xpath expr="//div[@id='oe_structure_portal_my_home_1']" position="after">
             <t t-set="cc_textile_home_partner" t-value="request.env.user.partner_id"/>
-            <div t-if="cc_textile_home_partner and not request.env.user._is_internal()" class="alert mt-3"
+            <!-- Once the customer is approved their shop access is active, so the
+                 status banner is just noise: only show it while action is still
+                 pending/required (not submitted, pending, rejected or blocked). -->
+            <div t-if="cc_textile_home_partner and not request.env.user._is_internal()
+                       and not (cc_textile_home_partner.cc_textile_details_submitted and cc_textile_home_partner.cc_textile_approval_state == 'approved')"
+                 class="alert mt-3"
                 t-attf-class="alert mt-3 alert-#{'success' if cc_textile_home_partner.cc_textile_approval_state == 'approved' and cc_textile_home_partner.cc_textile_details_submitted else 'warning' if cc_textile_home_partner.cc_textile_approval_state in ('rejected', 'blocked') else 'info'}">
                 <div class="d-flex flex-column flex-md-row justify-content-between gap-2">
                     <div>

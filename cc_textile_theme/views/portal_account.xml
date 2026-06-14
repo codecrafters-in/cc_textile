@@ -31,12 +31,12 @@
                 </div>
                 <div t-if="cc_account_partner.email" class="text-muted small mt-1"
                      t-out="cc_account_partner.email"/>
-                <div class="d-flex justify-content-center gap-2 mt-3">
-                    <a href="/shop" class="btn btn-primary btn-sm rounded-pill px-3">
-                        <i class="fa fa-shopping-bag me-1"/>Shop
+                <div class="d-flex justify-content-center gap-2 gap-md-3 mt-3 mx-auto" style="max-width: 420px;">
+                    <a href="/shop" class="btn btn-primary rounded-pill px-4 py-2 flex-fill fw-semibold">
+                        <i class="fa fa-shopping-bag me-2"/>Shop
                     </a>
-                    <a href="/shop/wishlist" class="btn btn-outline-primary btn-sm rounded-pill px-3">
-                        <i class="fa fa-heart-o me-1"/>Wishlist
+                    <a href="/shop/wishlist" class="btn btn-outline-primary rounded-pill px-4 py-2 flex-fill fw-semibold">
+                        <i class="fa fa-heart-o me-2"/>Wishlist
                     </a>
                 </div>
             </div>

@@ -107,6 +107,25 @@ class ResPartner(models.Model):
         self.ensure_one()
         return self.cc_textile_details_submitted and self.cc_textile_approval_state == "approved"
 
+    def cc_textile_is_locked_for_edit(self):
+        """The submitted B2B record is read-only while it is awaiting review
+        ('pending') or has been blocked. The customer may edit again only once
+        approved -- or before the first submission, or after a rejection so they
+        can fix and resubmit. Editing an approved record sends it back to pending.
+        """
+        self.ensure_one()
+        return self.cc_textile_details_submitted and self.cc_textile_approval_state in ("pending", "blocked")
+
+    def _can_be_edited_by_current_customer(self, **kwargs):
+        # This portal/website hook is only ever called from the frontend address
+        # flows, so we can lock the record purely on its approval state without
+        # worrying about backend writes (reviewers edit through the backend, which
+        # never goes through here).
+        can = super()._can_be_edited_by_current_customer(**kwargs)
+        if can and self.cc_textile_is_locked_for_edit():
+            return False
+        return can
+
     def action_cc_textile_approve(self):
         for partner in self:
             customer_type = partner.cc_textile_customer_type_id

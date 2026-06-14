@@ -104,7 +104,7 @@ class TestPortalApprovalSecurity(WebsiteSaleCommon, TransactionCase):
                 )
             )
 
-        self.assertEqual(json.loads(response), {"redirectUrl": "/my/account?cc_b2b_submitted=1"})
+        self.assertEqual(json.loads(response), {"redirectUrl": "/my"})
         self.portal_partner.invalidate_recordset()
         self.assertEqual(self.portal_partner.cc_textile_approval_state, "pending")
         self.assertTrue(self.portal_partner.cc_textile_details_submitted)
@@ -141,6 +141,50 @@ class TestPortalApprovalSecurity(WebsiteSaleCommon, TransactionCase):
         self.assertIn("cc_textile_interested_product", payload["invalid_fields"])
         self.portal_partner.invalidate_recordset()
         self.assertFalse(self.portal_partner.cc_textile_details_submitted)
+
+    def test_pending_customer_cannot_update_details(self):
+        controller = CCTextileCustomerPortal()
+        # A submitted record awaiting review is locked.
+        self.portal_partner.write({
+            "cc_textile_details_submitted": True,
+            "cc_textile_approval_state": "pending",
+        })
+        partner_as_user = self.portal_partner.with_user(self.portal_user)
+        self.assertTrue(self.portal_partner.cc_textile_is_locked_for_edit())
+        self.assertFalse(partner_as_user._can_be_edited_by_current_customer())
+
+        with MockRequest(
+            self.env(user=self.portal_user),
+            website=self.website,
+        ) as request:
+            request.session.uid = self.portal_user.id
+            response = CCTextileCustomerPortal.portal_address_submit.__wrapped__(
+                controller,
+                partner_id=self.portal_partner.id,
+                **self._approval_form_values(company_name="Changed Name"),
+            )
+
+        payload = json.loads(response)
+        self.assertNotIn("redirectUrl", payload)
+        self.assertTrue(payload["messages"])
+        self.portal_partner.invalidate_recordset()
+        # Nothing was changed while under review.
+        self.assertEqual(self.portal_partner.cc_textile_approval_state, "pending")
+
+    def test_approved_and_rejected_customers_can_update_details(self):
+        # Approved customers may edit (which sends them back to review), and
+        # rejected customers may fix and resubmit -- neither is locked.
+        partner_as_user = self.portal_partner.with_user(self.portal_user)
+        self.portal_partner.write({
+            "cc_textile_details_submitted": True,
+            "cc_textile_approval_state": "approved",
+        })
+        self.assertFalse(self.portal_partner.cc_textile_is_locked_for_edit())
+        self.assertTrue(partner_as_user._can_be_edited_by_current_customer())
+
+        self.portal_partner.cc_textile_approval_state = "rejected"
+        self.assertFalse(self.portal_partner.cc_textile_is_locked_for_edit())
+        self.assertTrue(partner_as_user._can_be_edited_by_current_customer())
 
     def test_gst_number_required_only_when_available(self):
         controller = CCTextileCustomerPortal()

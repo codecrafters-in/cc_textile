@@ -224,6 +224,7 @@ class CCTextileCustomerPortal(CustomerPortal):
             "cc_textile_b2b_partner": False,
             "cc_textile_b2b_message": {"title": "", "body": "", "tone": "info"},
             "cc_textile_b2b_submitted": False,
+            "cc_textile_b2b_locked": False,
         })
         partner = _cc_textile_current_customer_partner()
         if not partner:
@@ -233,6 +234,7 @@ class CCTextileCustomerPortal(CustomerPortal):
             "cc_textile_b2b_partner": partner,
             "cc_textile_b2b_message": _cc_textile_state_message(partner),
             "cc_textile_b2b_submitted": request.httprequest.args.get("cc_b2b_submitted") == "1",
+            "cc_textile_b2b_locked": partner.cc_textile_is_locked_for_edit(),
         })
         return values
 
@@ -251,6 +253,18 @@ class CCTextileCustomerPortal(CustomerPortal):
             bool(is_approval_submit),
             sorted(form_data.keys()),
         )
+
+        if is_approval_submit and partner.cc_textile_is_locked_for_edit():
+            _logger.info(
+                "CC Textile approval submit blocked: partner=%s is locked (state=%s)",
+                partner.id, partner.cc_textile_approval_state,
+            )
+            return json.dumps({
+                "invalid_fields": [],
+                "messages": [str(_(
+                    "Your details are under review and can't be changed until your account is approved."
+                ))],
+            })
 
         if is_approval_submit:
             invalid_fields, error = _cc_textile_validate_approval_form(form_data)
@@ -313,4 +327,4 @@ class CCTextileCustomerPortal(CustomerPortal):
             approval_partner._cc_textile_notify_reviewers(is_resubmission=is_resubmission)
             # WhatsApp the customer that their request was received and is under review.
             approval_partner._cc_textile_send_whatsapp("signup_pending")
-        return json.dumps({"redirectUrl": "/my/account?cc_b2b_submitted=1"})
+        return json.dumps({"redirectUrl": "/my"})

@@ -21,8 +21,39 @@ export class CCTextileB2BForm extends Interaction {
     }
 
     start() {
+        this.relocateGst();
+        this.lockIfUnderReview();
         this.toggleGst();
         this.toggleOther();
+    }
+
+    relocateGst() {
+        if (!this.form) {
+            return;
+        }
+        const gstDiv = this.form.querySelector('#cc_textile_div_gst_available');
+        const vatDiv = this.form.querySelector('#div_vat');
+        if (gstDiv && vatDiv) {
+            // Render the GST Number input directly below the "GST available?" choice
+            // instead of up in the standard address block.
+            gstDiv.insertAdjacentElement('afterend', vatDiv);
+        }
+    }
+
+    lockIfUnderReview() {
+        if (!this.form) {
+            return;
+        }
+        // The server disables the submit button while the account is awaiting
+        // review or blocked; mirror that by making every input read-only so the
+        // customer cannot edit details until the account is approved.
+        const submitBtn = this.form.querySelector('#save_address');
+        if (!submitBtn || !submitBtn.disabled) {
+            return;
+        }
+        this.form.querySelectorAll('input, select, textarea').forEach((field) => {
+            field.disabled = true;
+        });
     }
 
     toggleGst() {
