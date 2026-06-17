@@ -69,6 +69,16 @@ class CCTextileWhatsAppLoginOtp(models.Model):
         return str(self._param(key)).strip().lower() in ("1", "true", "yes", "on", "t")
 
     @api.model
+    def _internal_login_allowed(self):
+        """Whether internal/staff users may use website WhatsApp OTP login.
+
+        Off by default: WhatsApp OTP is a weak factor for a privileged backend
+        account (SIM-swap / borrowed phone). Turn on with the config parameter
+        ``cc_textile_whatsapp_login.allow_internal`` only if you accept that risk.
+        """
+        return self._bool_param("allow_internal")
+
+    @api.model
     def _int_param(self, key, default):
         try:
             return max(int(self._param(key, default)), 1)
@@ -147,7 +157,7 @@ class CCTextileWhatsAppLoginOtp(models.Model):
         if not partners:
             return "none"
         active_users = partners.user_ids.filtered(lambda user: user.active)
-        if active_users.filtered(lambda user: user._is_internal()):
+        if not self._internal_login_allowed() and active_users.filtered(lambda user: user._is_internal()):
             return "internal"
         return "existing"
 
@@ -253,9 +263,10 @@ class CCTextileWhatsAppLoginOtp(models.Model):
         # single source of truth for the WhatsApp login number.
         partners = Partner.search([("phone_sanitized", "=", self.phone_e164)])
         users = partners.user_ids.filtered(lambda user: user.active)
-        if users.filtered(lambda user: user._is_internal()):
-            raise AccessDenied(_("This WhatsApp number is linked to an internal account. Use password login."))
-        users = users.filtered(lambda user: not user._is_internal())
+        if not self._internal_login_allowed():
+            if users.filtered(lambda user: user._is_internal()):
+                raise AccessDenied(_("This WhatsApp number is linked to an internal account. Use password login."))
+            users = users.filtered(lambda user: not user._is_internal())
         if len(users) > 1:
             raise AccessDenied(_("Multiple accounts use this WhatsApp number. Please contact support."))
         if users:

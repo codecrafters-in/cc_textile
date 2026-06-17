@@ -34,3 +34,12 @@ class ResConfigSettings(models.TransientModel):
         default=True,
         config_parameter="cc_textile_whatsapp_login.auto_create_portal",
     )
+    cc_textile_whatsapp_allow_internal = fields.Boolean(
+        string="Allow staff/internal users",
+        default=False,
+        config_parameter="cc_textile_whatsapp_login.allow_internal",
+        help="Let internal/staff users (including admin) log in on the website "
+             "with WhatsApp OTP too. WARNING: this is a weaker factor for a "
+             "privileged account and bypasses 2FA. Leave off unless you accept "
+             "that risk.",
+    )

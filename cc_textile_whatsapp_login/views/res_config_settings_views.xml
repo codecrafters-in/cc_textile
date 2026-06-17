@@ -42,6 +42,18 @@
                             <label for="cc_textile_whatsapp_auto_create_portal"
                                    class="col o_light_label"/>
                         </div>
+                        <div class="row mb-2">
+                            <field name="cc_textile_whatsapp_allow_internal"
+                                   class="col-auto ms-3 me-1"/>
+                            <label for="cc_textile_whatsapp_allow_internal"
+                                   class="col o_light_label"/>
+                        </div>
+                        <div class="text-warning mt-1"
+                             invisible="not cc_textile_whatsapp_allow_internal">
+                            <i class="fa fa-exclamation-triangle me-1" role="img"/>
+                            Staff/admin can now log in with WhatsApp OTP. This is a
+                            weaker factor for a privileged account and bypasses 2FA.
+                        </div>
                         <div class="text-muted mt-2">
                             <i class="fa fa-info-circle me-1" role="img"/>
                             Set the Interakt API key under

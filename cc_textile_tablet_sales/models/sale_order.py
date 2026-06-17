@@ -1,3 +1,4 @@
+import base64
 from collections import defaultdict
 from datetime import datetime, timedelta
 
@@ -5,6 +6,7 @@ from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Domain
 from odoo.tools import format_amount
+from odoo.tools.image import image_process
 
 
 class SaleOrder(models.Model):
@@ -98,35 +100,227 @@ class SaleOrder(models.Model):
         return [self._cc_textile_tablet_partner_payload(partner) for partner in partners]
 
     @api.model
+    def _cc_textile_strip_data_uri(self, value):
+        """Accept a raw base64 string or a ``data:...;base64,`` URI; return raw base64."""
+        if not value:
+            return False
+        value = value.strip()
+        if value.startswith("data:") and "," in value:
+            value = value.split(",", 1)[1]
+        return value or False
+
+    @api.model
+    def _cc_textile_tablet_normalize_image(self, value):
+        """Resize + re-encode a picked photo (camera or gallery) to a bounded JPEG.
+
+        Camera shots are already small JPEGs, but gallery images can be PNG/HEIC
+        or very large. Normalising guarantees the stored field always gets a
+        small, valid JPEG, and surfaces a clear error for formats that can't be
+        decoded (e.g. HEIC without support) instead of a 500.
+        """
+        raw = self._cc_textile_strip_data_uri(value)
+        if not raw:
+            return False
+        try:
+            # image_process works on raw image bytes, not base64: decode in,
+            # process (orient + resize + re-encode to JPEG), then re-encode out.
+            binary = base64.b64decode(raw)
+            processed = image_process(binary, size=(1600, 1600), output_format="JPEG", quality=85)
+            return base64.b64encode(processed).decode()
+        except Exception:  # noqa: BLE001 - unreadable/unsupported image
+            raise UserError(_(
+                "That photo could not be read. Please choose a JPG or PNG image, "
+                "or take the picture with the camera."
+            ))
+
+    def _cc_textile_tablet_apply_customer_values(self, partner, values, is_create=False):
+        """Write the rich customer fields shared by create & update.
+
+        Every custom field is guarded with ``in _fields`` so the method degrades
+        gracefully if an optional cc_textile module isn't installed.
+        """
+        values = values or {}
+        fields_ = partner._fields
+        vals = {}
+        if values.get("name"):
+            vals["name"] = values["name"].strip()
+        phone = (values.get("phone") or "").strip()
+        if is_create or "phone" in values:
+            vals["phone"] = phone
+        if "alt_phone" in values and "cc_textile_alt_phone" in fields_:
+            vals["cc_textile_alt_phone"] = (values.get("alt_phone") or "").strip() or False
+        if "vat" in values:
+            vals["vat"] = (values.get("vat") or "").strip() or False
+        for src in ("street", "street2", "city", "zip"):
+            if src in values and src in fields_:
+                vals[src] = (values.get(src) or "").strip() or False
+        if "business_type" in values and "cc_textile_business_type" in fields_:
+            vals["cc_textile_business_type"] = values.get("business_type") or False
+        if "gst_available" in values and "cc_textile_gst_available" in fields_:
+            vals["cc_textile_gst_available"] = bool(values.get("gst_available"))
+        if values.get("customer_type_id"):
+            customer_type = self.env["cc.textile.customer.type"].browse(
+                int(values["customer_type_id"])
+            ).exists()
+            if "cc_textile_customer_type_id" in fields_:
+                vals["cc_textile_customer_type_id"] = customer_type.id
+            if customer_type.pricelist_id:
+                vals["property_product_pricelist"] = customer_type.pricelist_id.id
+        if values.get("agent_id") and "cc_textile_agent_id" in fields_:
+            vals["cc_textile_agent_id"] = int(values["agent_id"])
+        if values.get("last_transport_id") and "cc_textile_last_transport_id" in fields_:
+            vals["cc_textile_last_transport_id"] = int(values["last_transport_id"])
+        # Business card photo (Binary attachment).
+        bc = values.get("business_card")
+        if bc and "cc_textile_business_card" in fields_:
+            data = self._cc_textile_tablet_normalize_image(bc.get("data") if isinstance(bc, dict) else bc)
+            if data:
+                vals["cc_textile_business_card"] = data
+                if "cc_textile_business_card_filename" in fields_:
+                    name = (bc.get("filename") if isinstance(bc, dict) else "") or "business-card.jpg"
+                    vals["cc_textile_business_card_filename"] = name
+        if vals:
+            partner.write(vals)
+        # PAN (Indian localization) — handled after the write. Wrapped so a bad
+        # PAN / image surfaces a clean message instead of a 500.
+        if values.get("pan_number") and "l10n_in_pan_entity_id" in fields_:
+            try:
+                pan_image = self._cc_textile_tablet_normalize_image(values.get("pan_image"))
+                if pan_image:
+                    partner._cc_textile_set_pan(values["pan_number"], pan_image)
+                else:
+                    pan_number = (values["pan_number"] or "").strip().upper()
+                    Entity = self.env["l10n_in.pan.entity"].sudo()
+                    entity = Entity.search([("name", "=", pan_number)], limit=1) or Entity.create({"name": pan_number})
+                    partner.commercial_partner_id.sudo().l10n_in_pan_entity_id = entity.id
+            except (ValidationError, UserError):
+                raise
+            except Exception as error:  # noqa: BLE001 - convert to a clear message
+                raise UserError(_("Could not save the PAN details: %s", error))
+        # Child addresses (Odoo standard delivery/invoice/other contacts).
+        if values.get("addresses") is not None:
+            self._cc_textile_tablet_sync_addresses(partner, values.get("addresses") or [])
+        return partner
+
+    def _cc_textile_tablet_sync_addresses(self, partner, addresses):
+        Partner = self.env["res.partner"]
+        for addr in addresses:
+            addr_id = addr.get("id")
+            # Only ever touch this customer's own child contacts.
+            existing = Partner.browse(int(addr_id)).exists() if addr_id else Partner
+            if existing and existing.parent_id.id != partner.id:
+                continue
+            if addr.get("delete"):
+                if existing:
+                    existing.unlink()
+                continue
+            addr_type = addr.get("type") if addr.get("type") in ("delivery", "invoice", "other") else "other"
+            addr_vals = {
+                "type": addr_type,
+                "name": (addr.get("name") or "").strip() or partner.name,
+                "street": (addr.get("street") or "").strip() or False,
+                "city": (addr.get("city") or "").strip() or False,
+                "zip": (addr.get("zip") or "").strip() or False,
+                "phone": (addr.get("phone") or "").strip() or False,
+            }
+            if existing:
+                existing.write(addr_vals)
+            else:
+                addr_vals.update({"parent_id": partner.id, "company_type": "person"})
+                Partner.create(addr_vals)
+
+    @api.model
     def cc_textile_tablet_create_customer(self, values):
         values = values or {}
         name = (values.get("name") or "").strip()
         if not name:
             raise ValidationError(_("Customer name is required."))
+        base = {"name": name, "company_type": "company", "customer_rank": 1}
+        # Customers created from the tablet are trusted -> auto-approved (they
+        # never need the website B2B review). The website signup path is what the
+        # Approvals queue is for.
+        if "cc_textile_details_submitted" in self.env["res.partner"]._fields:
+            base["cc_textile_details_submitted"] = True
+            base["cc_textile_approval_state"] = "approved"
+        partner = self.env["res.partner"].create(base)
+        self._cc_textile_tablet_apply_customer_values(partner, values, is_create=True)
+        return self._cc_textile_tablet_customer_detail_payload(partner)
 
-        customer_type = self.env["cc.textile.customer.type"].browse(
-            int(values.get("customer_type_id") or 0)
-        ).exists()
-        partner_values = {
-            "name": name,
-            "company_type": "company",
-            "customer_rank": 1,
-            "phone": (values.get("phone") or "").strip(),
-            "vat": (values.get("vat") or "").strip(),
-            "street": (values.get("street") or "").strip(),
-            "cc_textile_customer_type_id": customer_type.id,
-            "cc_textile_details_submitted": True,
-            "cc_textile_approval_state": "approved",
-        }
-        phone_value = (values.get("mobile") or values.get("phone") or "").strip()
-        if "mobile" in self.env["res.partner"]._fields:
-            partner_values["mobile"] = phone_value
-        elif phone_value:
-            partner_values["phone"] = phone_value
-        if customer_type.pricelist_id:
-            partner_values["property_product_pricelist"] = customer_type.pricelist_id.id
-        partner = self.env["res.partner"].create(partner_values)
-        return self._cc_textile_tablet_partner_payload(partner)
+    @api.model
+    def cc_textile_tablet_update_customer(self, partner_id, values):
+        partner = self.env["res.partner"].browse(partner_id).exists()
+        if not partner:
+            raise UserError(_("Customer not found."))
+        self._cc_textile_tablet_apply_customer_values(partner, values or {})
+        return self._cc_textile_tablet_customer_detail_payload(partner)
+
+    @api.model
+    def cc_textile_tablet_customer_detail(self, partner_id):
+        partner = self.env["res.partner"].browse(partner_id).exists()
+        if not partner:
+            raise UserError(_("Customer not found."))
+        return self._cc_textile_tablet_customer_detail_payload(partner)
+
+    @api.model
+    def cc_textile_tablet_customer_image(self, partner_id, kind="pan"):
+        """Fetch a customer document photo (PAN / business card) as base64."""
+        partner = self.env["res.partner"].browse(partner_id).exists()
+        if not partner:
+            raise UserError(_("Customer not found."))
+        field = "cc_textile_pan_image" if kind == "pan" else "cc_textile_business_card"
+        if field not in partner._fields or not partner[field]:
+            return {"data": False, "mimetype": "image/jpeg"}
+        data = partner[field]
+        return {"data": data.decode() if isinstance(data, bytes) else data, "mimetype": "image/jpeg"}
+
+    def _cc_textile_tablet_customer_detail_payload(self, partner):
+        base = self._cc_textile_tablet_partner_payload(partner)
+        fields_ = partner._fields
+        pan = ""
+        has_pan_image = False
+        if "l10n_in_pan_entity_id" in fields_:
+            try:
+                if partner.l10n_in_pan_entity_id:
+                    pan = partner.l10n_in_pan_entity_id.name or ""
+            except Exception:  # noqa: BLE001 - never let a stale PAN block the detail
+                pan = ""
+        if "cc_textile_pan_image" in fields_:
+            has_pan_image = bool(partner.cc_textile_pan_image)
+        transport = partner.cc_textile_last_transport_id if "cc_textile_last_transport_id" in fields_ else False
+        addresses = []
+        for child in partner.child_ids.filtered(lambda c: c.type in ("delivery", "invoice", "other")):
+            addresses.append({
+                "id": child.id,
+                "type": child.type,
+                "name": child.name or "",
+                "street": child.street or "",
+                "city": child.city or "",
+                "state": child.state_id.name if child.state_id else "",
+                "zip": child.zip or "",
+                "phone": child.phone or "",
+            })
+        last_order = self.search([("partner_id", "child_of", partner.id)], order="date_order desc", limit=1)
+        base.update({
+            "email": partner.email or "",
+            "street2": partner.street2 or "",
+            "zip": partner.zip or "",
+            "state_name": partner.state_id.name if partner.state_id else "",
+            "country": partner.country_id.name if partner.country_id else "",
+            "pan": pan,
+            "has_pan_image": has_pan_image,
+            "has_business_card": bool(partner.cc_textile_business_card) if "cc_textile_business_card" in fields_ else False,
+            "last_transport": {"id": transport.id, "name": transport.display_name} if transport else False,
+            "last_transport_id": transport.id if transport else False,
+            "rejection_reason": (partner.cc_textile_rejection_reason or "") if "cc_textile_rejection_reason" in fields_ else "",
+            "addresses": addresses,
+            "order_count": self.search_count([("partner_id", "child_of", partner.id)]),
+            "last_order": {
+                "name": last_order.name,
+                "date": fields.Datetime.to_string(last_order.date_order),
+                "amount_display": format_amount(self.env, last_order.amount_total, last_order.currency_id),
+            } if last_order else False,
+        })
+        return base
 
     @api.model
     def cc_textile_tablet_create_order(self, partner_id):
@@ -568,6 +762,227 @@ class SaleOrder(models.Model):
             "recent_orders": recent_orders,
             "recent_activity": activity,
         }
+
+    @api.model
+    def cc_textile_tablet_reports(self, period="month"):
+        """Analytics breakdowns for the tablet Reports screen.
+
+        Complements the dashboard with the wider lists it omits: sales by
+        customer, by salesperson, by product, by category, plus a stock-movement
+        summary (inward vs. sold) and a longer low-stock list. Period is
+        today/week/month. Computed with plain ``search`` (no read_group/pytz),
+        matching ``cc_textile_tablet_dashboard``.
+        """
+        period = period if period in ("today", "week", "month") else "month"
+        currency = self.env.company.currency_id
+        money = lambda value: format_amount(self.env, value or 0.0, currency)
+
+        now_utc = fields.Datetime.now()
+        now_local = fields.Datetime.context_timestamp(self, now_utc)
+        offset = now_local.utcoffset() or timedelta(0)
+
+        def local_midnight_utc(days_back=0):
+            day = (now_local - timedelta(days=days_back)).date()
+            return datetime(day.year, day.month, day.day) - offset
+
+        end_utc = now_utc + timedelta(seconds=1)
+        if period == "today":
+            cur_start = local_midnight_utc(0)
+        elif period == "week":
+            cur_start = now_utc - timedelta(days=7)
+        else:  # month
+            cur_start = now_utc - timedelta(days=30)
+
+        period_orders = self.search([
+            ("date_order", ">=", cur_start),
+            ("date_order", "<", end_utc),
+            ("state", "!=", "cancel"),
+        ])
+
+        total_amount = sum(period_orders.mapped("amount_total"))
+        order_count = len(period_orders)
+        avg_order = (total_amount / order_count) if order_count else 0.0
+
+        # Sales by customer & salesperson.
+        customer_amount = defaultdict(float)
+        customer_count = defaultdict(int)
+        seller_amount = defaultdict(float)
+        seller_count = defaultdict(int)
+        for order in period_orders:
+            if order.partner_id:
+                customer_amount[order.partner_id.id] += order.amount_total
+                customer_count[order.partner_id.id] += 1
+            if order.user_id:
+                seller_amount[order.user_id.id] += order.amount_total
+                seller_count[order.user_id.id] += 1
+
+        by_customer = []
+        for partner_id, amount in sorted(customer_amount.items(), key=lambda kv: kv[1], reverse=True)[:20]:
+            by_customer.append({
+                "id": partner_id,
+                "name": self.env["res.partner"].browse(partner_id).display_name,
+                "amount": amount,
+                "amount_display": money(amount),
+                "order_count": customer_count[partner_id],
+            })
+        by_salesperson = []
+        for user_id, amount in sorted(seller_amount.items(), key=lambda kv: kv[1], reverse=True)[:20]:
+            by_salesperson.append({
+                "id": user_id,
+                "name": self.env["res.users"].browse(user_id).name,
+                "amount": amount,
+                "amount_display": money(amount),
+                "order_count": seller_count[user_id],
+            })
+
+        # Sales by product & category, and sold quantity (outward movement).
+        product_qty = defaultdict(float)
+        product_amount = defaultdict(float)
+        category_amount = defaultdict(float)
+        category_name = {}
+        sold_qty = 0.0
+        for line in period_orders.order_line:
+            if line.display_type or not line.product_id or line._is_global_discount():
+                continue
+            product = line.product_id
+            product_qty[product.id] += line.product_uom_qty
+            product_amount[product.id] += line.price_subtotal
+            sold_qty += line.product_uom_qty
+            category = product.categ_id
+            if category:
+                category_amount[category.id] += line.price_subtotal
+                category_name[category.id] = category.name
+
+        by_product = []
+        for product_id, amount in sorted(product_amount.items(), key=lambda kv: kv[1], reverse=True)[:20]:
+            product = self.env["product.product"].browse(product_id)
+            by_product.append({
+                "id": product_id,
+                "template_id": product.product_tmpl_id.id,
+                "name": product.with_context(display_default_code=False).display_name,
+                "qty": product_qty[product_id],
+                "uom": product.uom_id.name,
+                "amount": amount,
+                "amount_display": money(amount),
+                "image_url": product._cc_textile_tablet_image_url(),
+            })
+        total_category_amount = sum(category_amount.values()) or 0.0
+        by_category = []
+        for category_id, amount in sorted(category_amount.items(), key=lambda kv: kv[1], reverse=True):
+            by_category.append({
+                "id": category_id,
+                "name": category_name.get(category_id, ""),
+                "amount": amount,
+                "amount_display": money(amount),
+                "pct": round(amount / total_category_amount * 100.0) if total_category_amount else 0,
+            })
+
+        # Stock movement: goods received (manual inward) vs. sold this period.
+        inward_model = self.env["cc.textile.manual.inward"]
+        inward_entries = inward_model.search([
+            ("date", ">=", cur_start),
+            ("date", "<", end_utc),
+        ])
+        inward_qty = sum(inward_entries.mapped("total_quantity"))
+        internal_transfers = self.env["stock.picking"].search_count([
+            ("picking_type_code", "=", "internal"),
+            ("company_id", "=", self.env.company.id),
+            ("state", "=", "done"),
+            ("scheduled_date", ">=", cur_start),
+        ])
+
+        # Low-stock variants (a longer list than the dashboard's eight).
+        low_threshold = self._CC_TABLET_LOW_STOCK_THRESHOLD
+        products = self.env["product.product"].search([
+            ("active", "=", True),
+            ("sale_ok", "=", True),
+            ("is_storable", "=", True),
+            ("type", "!=", "combo"),
+            ("product_tmpl_id.cc_textile_set_option_id", "=", False),
+        ], limit=3000)
+        products.mapped("free_qty")
+        low_products = sorted(
+            (p for p in products if p.free_qty <= low_threshold),
+            key=lambda p: p.free_qty,
+        )[:20]
+        low_stock = [{
+            "id": product.id,
+            "template_id": product.product_tmpl_id.id,
+            "name": product.with_context(display_default_code=False).display_name,
+            "free_qty": product.free_qty,
+            "image_url": product._cc_textile_tablet_image_url(),
+        } for product in low_products]
+
+        return {
+            "period": period,
+            "currency": self._cc_textile_tablet_currency_payload(currency),
+            "summary": {
+                "sales_amount": total_amount,
+                "sales_amount_display": money(total_amount),
+                "order_count": order_count,
+                "avg_order": avg_order,
+                "avg_order_display": money(avg_order),
+            },
+            "by_customer": by_customer,
+            "by_salesperson": by_salesperson,
+            "by_product": by_product,
+            "by_category": by_category,
+            "stock_movement": {
+                "inward_qty": inward_qty,
+                "inward_count": len(inward_entries),
+                "outward_qty": sold_qty,
+                "internal_transfers": internal_transfers,
+            },
+            "low_stock": low_stock,
+        }
+
+    # ── approvals ────────────────────────────────────────────────────────────
+    @api.model
+    def cc_textile_tablet_pending_customers(self, query="", limit=50):
+        """Website B2B signups awaiting review (submitted details + pending).
+
+        Tablet-created customers are auto-approved, so they never appear here —
+        only customers who submitted the website B2B form and are still pending.
+        """
+        domain = [
+            ("cc_textile_approval_state", "=", "pending"),
+            ("cc_textile_details_submitted", "=", True),
+        ]
+        query = (query or "").strip()
+        if query:
+            domain += ["|", "|", ("name", "ilike", query), ("phone", "ilike", query), ("vat", "ilike", query)]
+        partners = self.env["res.partner"].search(domain, order="create_date desc", limit=limit)
+        return [self._cc_textile_tablet_partner_payload(partner) for partner in partners]
+
+    @api.model
+    def cc_textile_tablet_approve_customer(self, partner_id, customer_type_id=False, agent_id=False):
+        """Approve a customer (optionally assigning a customer type + agent first)."""
+        partner = self.env["res.partner"].browse(partner_id).exists()
+        if not partner:
+            raise UserError(_("Customer not found."))
+        if customer_type_id:
+            partner.cc_textile_customer_type_id = int(customer_type_id)
+        if agent_id and "cc_textile_agent_id" in partner._fields:
+            partner.cc_textile_agent_id = int(agent_id)
+        partner.action_cc_textile_approve()
+        return self._cc_textile_tablet_customer_detail_payload(partner)
+
+    @api.model
+    def cc_textile_tablet_reject_customer(self, partner_id, reason=""):
+        partner = self.env["res.partner"].browse(partner_id).exists()
+        if not partner:
+            raise UserError(_("Customer not found."))
+        partner.action_cc_textile_reject(reason or False)
+        return self._cc_textile_tablet_customer_detail_payload(partner)
+
+    @api.model
+    def cc_textile_tablet_reject_order_now(self, order_id, reason=False):
+        """Reject a pending order-now order (manager only); returns the order."""
+        order = self.browse(order_id).exists()
+        if not order:
+            raise UserError(_("Order not found."))
+        order._cc_textile_reject_order_now(reason=reason or False)
+        return order._cc_textile_tablet_payload()
 
     @api.model
     def cc_textile_tablet_copy_order(self, order_id, partner_id=False):
@@ -1700,15 +2115,18 @@ class SaleOrder(models.Model):
     def _cc_textile_tablet_partner_payload(self, partner):
         if not partner:
             return {}
+        fields_ = partner._fields
         customer_type = partner.cc_textile_customer_type_id
         pricelist = self._cc_textile_tablet_partner_pricelist(partner)
-        mobile = partner.mobile if "mobile" in partner._fields else ""
+        mobile = partner.mobile if "mobile" in fields_ else ""
         phone = partner.phone or mobile or ""
+        agent = partner.cc_textile_agent_id if "cc_textile_agent_id" in fields_ else False
         return {
             "id": partner.id,
             "name": partner.display_name,
             "phone": phone,
             "mobile": mobile,
+            "alt_phone": partner.cc_textile_alt_phone if "cc_textile_alt_phone" in fields_ else "",
             "vat": partner.vat or "",
             "street": partner.street or "",
             "city": partner.city or "",
@@ -1717,6 +2135,11 @@ class SaleOrder(models.Model):
             "customer_type_id": customer_type.id,
             "pricelist": pricelist.display_name if pricelist else "",
             "approval_state": partner.cc_textile_approval_state,
+            "details_submitted": partner.cc_textile_details_submitted if "cc_textile_details_submitted" in fields_ else False,
+            "business_type": partner.cc_textile_business_type if "cc_textile_business_type" in fields_ else False,
+            "gst_available": partner.cc_textile_gst_available if "cc_textile_gst_available" in fields_ else bool(partner.vat),
+            "agent": {"id": agent.id, "name": agent.name} if agent else False,
+            "agent_id": agent.id if agent else False,
         }
 
     @api.model
