@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- "Send Small Bill Statement" button on the customer form -->
+    <record id="view_partner_form_small_bill_statement" model="ir.ui.view">
+        <field name="name">res.partner.form.cc.textile.small.bill.statement</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <sheet position="before">
+                <header>
+                    <field name="cc_textile_has_statement_due" invisible="1"/>
+                    <button name="action_cc_textile_send_small_bill_statement"
+                            type="object"
+                            string="Send Statement"
+                            class="btn-primary"
+                            groups="sales_team.group_sale_salesman,account.group_account_invoice"
+                            invisible="not cc_textile_has_statement_due"/>
+                    <button name="action_cc_textile_download_statement"
+                            type="object"
+                            string="Download Statement"
+                            groups="sales_team.group_sale_salesman,account.group_account_invoice"
+                            invisible="not cc_textile_has_statement_due"/>
+                </header>
+            </sheet>
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button type="object"
+                        name="action_cc_textile_send_small_bill_statement"
+                        class="oe_stat_button"
+                        icon="fa-paper-plane"
+                        groups="cc_textile_small_bills.group_small_bills_enabled"
+                        invisible="cc_textile_small_bill_due_count == 0">
+                    <field name="cc_textile_small_bill_due_count" widget="statinfo" string="Small Bills Due"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- List of customers with outstanding small bills -->
+    <record id="view_partner_small_bill_statement_list" model="ir.ui.view">
+        <field name="name">res.partner.small.bill.statement.list</field>
+        <field name="model">res.partner</field>
+        <field name="arch" type="xml">
+            <list string="CH Statements" create="0">
+                <field name="display_name" string="Customer"/>
+                <field name="email" optional="show"/>
+                <field name="phone" optional="show"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="cc_textile_small_bill_due_count" string="Bills"/>
+                <field name="cc_textile_small_bill_due_total" widget="monetary" string="Outstanding"/>
+                <button name="action_cc_textile_print_small_bill_statement"
+                        type="object"
+                        string="Download"
+                        icon="fa-download"/>
+                <button name="action_cc_textile_send_small_bill_statement"
+                        type="object"
+                        string="Send Statement"
+                        icon="fa-paper-plane"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_cc_textile_small_bill_statements" model="ir.actions.act_window">
+        <field name="name">CH Statements</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('cc_textile_small_bill_due_count', '>', 0)]</field>
+        <field name="view_id" ref="view_partner_small_bill_statement_list"/>
+        <field name="context">{}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No customers with outstanding small bills</p>
+            <p>Customers with confirmed, unpaid small bills appear here so you can send them a statement.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_cc_textile_small_bill_statements"
+              name="CH Statements"
+              parent="cc_textile_small_bills.menu_cc_textile_ch_reports"
+              action="action_cc_textile_small_bill_statements"
+              groups="cc_textile_small_bills.group_small_bills_enabled"
+              sequence="20"/>
+</odoo>

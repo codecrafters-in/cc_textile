@@ -33,7 +33,7 @@ class AccountMove(models.Model):
 
     cc_textile_small_invoice_ref = fields.Char(
         compute="_compute_cc_textile_small_invoice_ref",
-        string="Small Bill Invoice Ref",
+        string="Order Form",
         store=True,
         help="Reference number(s) of the small bill invoice(s) linked to this invoice.",
     )

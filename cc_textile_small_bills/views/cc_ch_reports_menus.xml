@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Parent section grouping the CH (small bill) reports under Sales -->
+    <menuitem id="menu_cc_textile_ch_reports"
+              name="CH Reports"
+              parent="sale.sale_menu_root"
+              groups="cc_textile_small_bills.group_small_bills_enabled"
+              sequence="45"/>
+</odoo>

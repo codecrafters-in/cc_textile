@@ -14,7 +14,7 @@ class SaleOrder(models.Model):
         copy=False,
     )
     cc_textile_small_bill_discount = fields.Float(
-        string="Small Bill Discount (%)",
+        string="Order Discount (%)",
         copy=False,
         help="Discount percentage moved into the non-accounting small-bill register.",
     )
@@ -40,7 +40,7 @@ class SaleOrder(models.Model):
     )
     cc_textile_small_bill_ref = fields.Char(
         compute="_compute_cc_textile_small_bill_ref",
-        string="Small Bill Ref",
+        string="Order Ref",
         store=True,
         help="Reference number(s) of the confirmed small bill(s) linked to this order.",
     )

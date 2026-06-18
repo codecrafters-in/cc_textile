@@ -93,7 +93,10 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
         return batch_data
 
     def _get_small_bill_receivable_rows(self, report, options, current_groupby, offset=0, limit=None):
-        self.env["account.move"].flush_model(["state", "date", "invoice_date", "invoice_date_due", "move_type", "company_id"])
+        self.env["account.move"].flush_model([
+            "state", "date", "invoice_date", "invoice_date_due", "move_type", "company_id",
+            "amount_untaxed_signed", "amount_tax_signed",
+        ])
         self.env["cc.textile.small.invoice"].flush_model([
             "account_move_id",
             "partner_id",
@@ -184,9 +187,12 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
                     ARRAY_AGG(DISTINCT COALESCE(account_move_line.%(aging_date_field)s, account_move_line.date)) AS due_dates,
                     ARRAY_AGG(DISTINCT account_move_line.currency_id) FILTER (WHERE account_move_line.currency_id IS NOT NULL) AS currency_ids,
                     SUM(%(original_balance)s) AS original_due,
+                    MAX(%(untaxed_select)s) AS untaxed_amount,
+                    MAX(%(tax_select)s) AS tax_amount,
                     %(select_original_periods)s
                 FROM %(table_references)s
                 %(currency_table_join)s
+                JOIN account_move am_amount ON am_amount.id = account_move_line.move_id
                 LEFT JOIN LATERAL (
                     SELECT SUM(part.amount) AS amount, part.debit_move_id
                     FROM account_partial_reconcile part
@@ -215,6 +221,8 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
                     currency_ids[1] AS currency_id,
                     SUM(original_due) AS original_due,
                     0.0 AS small_bill_due,
+                    MAX(untaxed_amount) AS untaxed_amount,
+                    MAX(tax_amount) AS tax_amount,
                     %(select_original_period_sums)s
                 FROM original_raw
                 GROUP BY move_id, partner_ids, invoice_dates, due_dates, currency_ids
@@ -269,6 +277,8 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
                     currency_ids[1] AS currency_id,
                     SUM(original_due) AS original_due,
                     SUM(small_bill_due) AS small_bill_due,
+                    0.0 AS untaxed_amount,
+                    0.0 AS tax_amount,
                     %(select_original_period_sums)s
                 FROM small_raw
                 GROUP BY move_id, partner_ids, invoice_dates, due_dates, currency_ids
@@ -287,6 +297,8 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
                     MIN(currency_id) AS currency_id,
                     SUM(original_due) AS original_due,
                     SUM(small_bill_due) AS small_bill_due,
+                    SUM(untaxed_amount) AS untaxed_amount,
+                    SUM(tax_amount) AS tax_amount,
                     SUM(original_due + small_bill_due) AS total_due,
                     %(select_combined_periods)s
                 FROM combined_by_move
@@ -300,6 +312,8 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
                 CASE WHEN %(current_groupby)s = 'move_id' THEN MIN(currency_id) ELSE NULL END AS currency_id,
                 SUM(original_due) AS original_due,
                 SUM(small_bill_due) AS small_bill_due,
+                SUM(untaxed_amount) AS untaxed_amount,
+                SUM(tax_amount) AS tax_amount,
                 SUM(total_due) AS total_due,
                 %(select_combined_periods)s
             FROM combined
@@ -312,6 +326,8 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
             original_balance=report._currency_table_apply_rate(SQL(
                 "account_move_line.balance - COALESCE(part_debit.amount, 0) + COALESCE(part_credit.amount, 0)"
             )),
+            untaxed_select=report._currency_table_apply_rate(SQL("am_amount.amount_untaxed_signed")),
+            tax_select=report._currency_table_apply_rate(SQL("am_amount.amount_tax_signed")),
             select_original_periods=select_original_periods,
             table_references=query.from_clause,
             currency_table_join=report._currency_table_aml_join(options),
@@ -404,6 +420,8 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
             "invoice_date": None,
             "due_date": None,
             "currency_id": None,
+            "untaxed_amount": 0,
+            "tax_amount": 0,
             "original_due": 0,
             "small_bill_due": 0,
             "total_due": 0,
@@ -413,6 +431,8 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
             result[f"period{index}"] = 0
 
         for row in rows:
+            result["untaxed_amount"] += row["untaxed_amount"] or 0
+            result["tax_amount"] += row["tax_amount"] or 0
             result["original_due"] += row["original_due"] or 0
             result["small_bill_due"] += row["small_bill_due"] or 0
             result["total_due"] += row["total_due"] or 0

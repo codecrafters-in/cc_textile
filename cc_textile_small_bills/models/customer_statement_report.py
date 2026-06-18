@@ -1,0 +1,31 @@
+from odoo import api, models
+
+
+class ReportCustomerStatement(models.AbstractModel):
+    _name = "report.cc_textile_small_bills.report_small_bill_statement"
+    _description = "Customer Statement Report"
+
+    @api.model
+    def _get_report_values(self, docids, data=None):
+        data = data or {}
+        ctx = self.env.context
+        # When a report_action carries a ``data`` dict the web client builds a
+        # data-style download URL that omits the record ids, so ``docids`` arrives
+        # empty -> fall back to the active_ids kept in the context.
+        if not docids:
+            docids = ctx.get("active_ids") or data.get("ids") or []
+        # Scope is passed through the context (survives the download round-trip),
+        # with the ``data`` dict as a secondary source (direct PDF renders).
+        include_invoices = ctx.get("cc_stmt_include_invoices", data.get("include_invoices", True))
+        include_small_bills = ctx.get("cc_stmt_include_small_bills", data.get("include_small_bills", False))
+        # Server-side permission gate: never render the CH (small bill) section
+        # for a user who is not in the Small Bills group, whatever the request asks.
+        if include_small_bills and not self.env["res.config.settings"]._cc_textile_small_bills_enabled():
+            include_small_bills = False
+        return {
+            "doc_ids": docids,
+            "doc_model": "res.partner",
+            "docs": self.env["res.partner"].browse(docids),
+            "include_invoices": include_invoices,
+            "include_small_bills": include_small_bills,
+        }

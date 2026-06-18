@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_small_bill_statement" model="ir.actions.report">
+        <field name="name">Customer Statement</field>
+        <field name="model">res.partner</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">cc_textile_small_bills.report_small_bill_statement</field>
+        <field name="report_file">cc_textile_small_bills.report_small_bill_statement</field>
+        <field name="print_report_name">'Statement - %s' % (object.name or '')</field>
+    </record>
+
+    <template id="report_small_bill_statement">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="web.external_layout">
+                    <t t-set="wt_invoices" t-value="doc._cc_textile_statement_open_invoices() if include_invoices else doc.env['account.move']"/>
+                    <t t-set="ch_invoices" t-value="doc._cc_textile_outstanding_small_invoices() if include_small_bills else doc.env['cc.textile.small.invoice']"/>
+                    <t t-set="currency" t-value="doc.currency_id or doc.env.company.currency_id"/>
+                    <t t-set="wt_due" t-value="sum(wt_invoices.mapped('amount_residual_signed'))"/>
+                    <t t-set="ch_due" t-value="sum(ch_invoices.mapped('remaining_amount'))"/>
+                    <div class="page">
+                        <h2 class="mb-4">Customer Statement</h2>
+                        <div class="row mb-4">
+                            <div class="col-7">
+                                <strong t-out="doc.name">Customer</strong>
+                                <div t-field="doc.contact_address"/>
+                                <div t-if="doc.vat">GSTIN: <span t-out="doc.vat"/></div>
+                            </div>
+                            <div class="col-5 text-end">
+                                <strong>Date:</strong>
+                                <span t-out="datetime.date.today()" t-options="{'widget': 'date'}"/>
+                                <div t-if="doc.ref">Ref: <span t-out="doc.ref"/></div>
+                            </div>
+                        </div>
+
+                        <!-- WT: Invoices -->
+                        <t t-if="include_invoices">
+                            <h4 class="mt-3">Invoices</h4>
+                            <table class="table table-sm o_main_table">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Number</th>
+                                        <th>Due Date</th>
+                                        <th class="text-end">Total</th>
+                                        <th class="text-end">Amount Due</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="wt_invoices" t-as="mv">
+                                        <td><span t-field="mv.invoice_date"/></td>
+                                        <td><span t-out="mv.name"/></td>
+                                        <td><span t-field="mv.invoice_date_due"/></td>
+                                        <td class="text-end"><span t-field="mv.amount_total_signed"/></td>
+                                        <td class="text-end"><span t-field="mv.amount_residual_signed"/></td>
+                                    </tr>
+                                </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="4" class="text-end"><strong>Invoices Outstanding</strong></td>
+                                        <td class="text-end">
+                                            <strong>
+                                                <span t-out="wt_due" t-options="{'widget': 'monetary', 'display_currency': currency}"/>
+                                            </strong>
+                                        </td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                            <p t-if="not wt_invoices" class="text-muted">No outstanding invoices.</p>
+                        </t>
+
+                        <!-- CH: Small Bills (shown to the customer as "Order Form") -->
+                        <t t-if="include_small_bills">
+                            <h4 class="mt-4">Order Form</h4>
+                            <table class="table table-sm o_main_table">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Reference</th>
+                                        <th>Invoice</th>
+                                        <th class="text-end">Total</th>
+                                        <th class="text-end">Paid</th>
+                                        <th class="text-end">Outstanding</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="ch_invoices" t-as="inv">
+                                        <td><span t-field="inv.invoice_date"/></td>
+                                        <td><span t-out="inv.name"/></td>
+                                        <td><span t-out="inv.account_move_id.name"/></td>
+                                        <td class="text-end"><span t-field="inv.total_amount"/></td>
+                                        <td class="text-end"><span t-field="inv.paid_amount"/></td>
+                                        <td class="text-end"><span t-field="inv.remaining_amount"/></td>
+                                    </tr>
+                                </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="5" class="text-end"><strong>Order Form Outstanding</strong></td>
+                                        <td class="text-end">
+                                            <strong>
+                                                <span t-out="ch_due" t-options="{'widget': 'monetary', 'display_currency': currency}"/>
+                                            </strong>
+                                        </td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                            <p t-if="not ch_invoices" class="text-muted">No outstanding small bills.</p>
+                        </t>
+
+                        <!-- Grand total -->
+                        <div class="row mt-4">
+                            <div class="col-5 offset-7">
+                                <table class="table table-sm">
+                                    <tr>
+                                        <td class="text-end"><strong>Grand Total Outstanding</strong></td>
+                                        <td class="text-end">
+                                            <strong>
+                                                <span t-out="wt_due + ch_due" t-options="{'widget': 'monetary', 'display_currency': currency}"/>
+                                            </strong>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

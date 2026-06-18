@@ -22,7 +22,7 @@
                 <field name="cc_textile_small_invoice_count" invisible="1"/>
                 <field
                     name="cc_textile_small_invoice_payment_state"
-                    string="Small Bill"
+                    string="Order State"
                     widget="badge"
                     decoration-success="cc_textile_small_invoice_payment_state == 'paid'"
                     decoration-warning="cc_textile_small_invoice_payment_state == 'partial'"

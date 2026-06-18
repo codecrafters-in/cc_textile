@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Mobile header quick-actions (shown only below lg, in the app-style top bar).
+
+        Standard Odoo renders, inside `o_header_mobile_buttons_wrap`, the cart link
+        (website_sale) followed by the wishlist link (website_sale_wishlist):
+            [ Cart ][ Wishlist ]
+        The user wants, left-to-right:  Search -> Favourite (wishlist) -> Cart.
+
+        So here we:
+          1. add a Search button (opens the product-search modal below) as the
+             first item, and
+          2. move the wishlist link in front of the cart link.
+
+        Editing `website.template_header_mobile` covers every page: each desktop
+        header variant t-calls this same mobile header (it is the d-lg-none bar).
+    -->
+    <template id="cc_textile_mobile_header_icons"
+              inherit_id="website.template_header_mobile"
+              name="CC Textile Mobile Header: Search / Favourite / Cart">
+        <!-- 1. Add the Search button (opens #cc_mobile_search_modal) before the cart. -->
+        <xpath expr="//ul[hasclass('o_header_mobile_buttons_wrap')]/t[@t-call='website_sale.header_cart_link']"
+               position="before">
+            <li class="o_cc_mobile_search nav-item">
+                <a href="#" role="button" title="Search products" aria-label="Search products"
+                   class="o_navlink_background_hover btn position-relative rounded-circle border-0 p-1 text-reset"
+                   data-bs-toggle="modal" data-bs-target="#cc_mobile_search_modal">
+                    <i class="fa fa-search fa-stack" role="presentation"/>
+                </a>
+            </li>
+        </xpath>
+        <!--
+            2. Push the cart to the end so the bar reads Search -> Favourite -> Cart.
+            Moving the *cart* (rather than the wishlist) keeps a sensible order even
+            if an admin disables the wishlist header link: we never reference a node
+            that might be absent, so the mobile header can't break.
+        -->
+        <xpath expr="//ul[hasclass('o_header_mobile_buttons_wrap')]" position="inside">
+            <xpath expr="//ul[hasclass('o_header_mobile_buttons_wrap')]/t[@t-call='website_sale.header_cart_link']"
+                   position="move"/>
+        </xpath>
+    </template>
+
+    <!--
+        Product-search modal triggered by the mobile header Search button. Injected
+        at the end of #wrapwrap (not inside the header) so it is never trapped by a
+        header transform / stacking context, and so it is available from any page.
+
+        Reuses the standard searchbar input: search_type=products + action=/shop
+        means the autocomplete suggests products with direct links, and submitting
+        lands on the shop search results. The SearchBar JS binds to
+        `.o_searchbar_form`, so it works regardless of the current page.
+    -->
+    <template id="cc_textile_mobile_search_modal"
+              inherit_id="website.layout"
+              name="CC Textile Mobile Search Modal">
+        <xpath expr="//div[@id='wrapwrap']" position="inside">
+            <div class="modal fade o_cc_mobile_search_modal o_not_editable d-lg-none d-print-none"
+                 id="cc_mobile_search_modal" tabindex="-1" aria-hidden="true" aria-label="Search products">
+                <div class="modal-dialog modal-fullscreen-sm-down">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Search</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"/>
+                        </div>
+                        <div class="modal-body">
+                            <t t-call="website.website_search_box_input">
+                                <t t-set="search_type" t-valuef="products"/>
+                                <t t-set="action" t-valuef="/shop"/>
+                                <t t-set="display_image" t-valuef="true"/>
+                                <t t-set="display_description" t-valuef="true"/>
+                                <t t-set="display_extra_link" t-valuef="true"/>
+                                <t t-set="display_detail" t-valuef="true"/>
+                                <t t-set="_form_classes" t-valuef="o_wsale_products_searchbar_form"/>
+                                <t t-set="_input_classes" t-valuef="rounded-start-pill text-bg-light ps-3"/>
+                                <t t-set="_submit_classes" t-valuef="rounded-end-pill px-3 btn-primary"/>
+                            </t>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </xpath>
+    </template>
+</odoo>

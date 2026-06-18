@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_small_bill_statement_wizard_form_whatsapp" model="ir.ui.view">
+        <field name="name">cc.textile.small.bill.statement.wizard.form.whatsapp</field>
+        <field name="model">cc.textile.small.bill.statement.wizard</field>
+        <field name="inherit_id" ref="cc_textile_small_bills.view_small_bill_statement_wizard_form"/>
+        <field name="arch" type="xml">
+            <field name="send_email" position="after">
+                <field name="whatsapp_available" invisible="1"/>
+                <field name="send_whatsapp" invisible="not whatsapp_available"/>
+                <div colspan="2" class="text-muted" invisible="whatsapp_available">
+                    This customer has no WhatsApp number on file.
+                </div>
+            </field>
+        </field>
+    </record>
+</odoo>

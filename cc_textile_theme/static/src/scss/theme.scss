@@ -308,6 +308,22 @@ body {
 }
 
 // ==============================================================================
+// Mobile header search (modal opened from the top-bar search button)
+// ==============================================================================
+// Let the autocomplete suggestions flow inside the (scrollable) modal body
+// instead of being absolutely positioned — otherwise a long result list is
+// clipped by the fullscreen modal body and can't be scrolled to.
+.o_cc_mobile_search_modal {
+    .o_searchbar_form .o_dropdown_menu {
+        position: static !important;
+        width: 100%;
+        border: 0;
+        box-shadow: none;
+        padding-top: .25rem;
+    }
+}
+
+// ==============================================================================
 // Cart
 // ==============================================================================
 // Quantity stepper look.

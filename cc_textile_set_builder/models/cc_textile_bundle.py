@@ -155,12 +155,15 @@ class CcTextileBundle(models.Model):
         return {value.attribute_id: value for value in values}
 
     def _cc_textile_get_website_matrix_data(self):
-        """Return size/color style matrix data for the website bundle summary.
+        """Return a "size by colour" matrix for the website bundle summary.
 
-        The attribute whose values appear on the most bundle lines becomes one
-        axis; among the two retained attributes, the one with more distinct
-        values becomes the columns. Lines without both axis values are listed
-        separately in ``extras``. Returns an empty dict when the bundle
+        The colour attribute (``display_type == 'color'``) is the column axis and
+        the attribute that actually differentiates the components -- the
+        non-colour attribute with the most distinct values, e.g. Size -- is the
+        row axis. Attributes that are constant across the whole bundle (e.g. a
+        single Brand) carry no matrix information and never become an axis, so
+        they can't hide the size breakdown. Lines without both axis values are
+        listed separately in ``extras``. Returns an empty dict when the bundle
         components carry no variant attributes at all.
         """
         self.ensure_one()
@@ -186,18 +189,43 @@ class CcTextileBundle(models.Model):
             }
             return sorted(values, key=lambda value: (value.sequence, value.id))
 
-        axis_attributes = sorted(
-            lines_per_attribute,
-            key=lambda attribute: (-lines_per_attribute[attribute], attribute.sequence, attribute.id),
-        )[:2]
-        if len(axis_attributes) == 1:
-            col_attribute, row_attribute = axis_attributes[0], None
+        def distinct_count(attribute):
+            return len(ordered_values(attribute))
+
+        def most_informative(attributes):
+            """Most differentiating attribute (most distinct values first)."""
+            return sorted(
+                attributes,
+                key=lambda attribute: (
+                    -distinct_count(attribute),
+                    -lines_per_attribute[attribute],
+                    attribute.sequence,
+                    attribute.id,
+                ),
+            )[0] if attributes else None
+
+        colour_attribute = most_informative([
+            attribute for attribute in lines_per_attribute
+            if attribute.display_type == 'color'
+        ])
+        if colour_attribute is not None:
+            # Size by colours: colour on the columns, the most-varying non-colour
+            # attribute (e.g. Size) on the rows. Constant attributes are skipped.
+            col_attribute = colour_attribute
+            row_attribute = most_informative([
+                attribute for attribute in lines_per_attribute
+                if attribute != colour_attribute and distinct_count(attribute) > 1
+            ])
         else:
-            first, second = axis_attributes
-            if len(ordered_values(second)) > len(ordered_values(first)):
-                col_attribute, row_attribute = second, first
-            else:
-                col_attribute, row_attribute = first, second
+            # No colour attribute: fall back to the two attributes that best
+            # differentiate the components, the most varied one as the columns.
+            varying = [a for a in lines_per_attribute if distinct_count(a) > 1]
+            ranked = sorted(
+                varying or list(lines_per_attribute),
+                key=lambda a: (-distinct_count(a), -lines_per_attribute[a], a.sequence, a.id),
+            )
+            col_attribute = ranked[0]
+            row_attribute = ranked[1] if len(ranked) > 1 else None
 
         cell_qty = {}
         extra_lines = []
