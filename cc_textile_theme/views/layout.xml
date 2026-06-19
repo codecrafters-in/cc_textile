@@ -49,7 +49,7 @@
                            t-value="(cc_item_href == '/' and cc_path == '/') or
                                     (cc_item_href != '/' and cc_item_href not in ('#', False) and cc_path.startswith(cc_item_href))"/>
                         <a t-att-href="cc_item_href"
-                           t-attf-class="col cc_bottom_nav_item position-relative d-flex flex-column align-items-center justify-content-center py-2 #{'active' if cc_is_active else ''}">
+                           t-attf-class="col cc_bottom_nav_item position-relative d-flex flex-column align-items-center justify-content-center py-2 #{'active' if cc_is_active else ''} #{'cc_bottom_nav_whatsapp' if item.link_type == 'whatsapp' else ''}">
                             <span t-if="item.icon_type == 'image' and item.image"
                                   class="cc_bottom_nav_icon_img"
                                   t-attf-style="width: 1.5rem; height: 1.5rem; background-size: contain; background-repeat: no-repeat; background-position: center; background-image: url('/web/image/cc.textile.bottom.nav.item/#{item.id}/image');"

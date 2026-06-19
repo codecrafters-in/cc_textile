@@ -92,6 +92,45 @@ body {
         line-height: 1;
         padding: .2em .45em;
     }
+
+    // Highlighted WhatsApp action: an elevated, circular green button that pops
+    // above the bar (a primary "chat" CTA) instead of a flat grey icon. Only
+    // the item whose link is WhatsApp gets this treatment.
+    .cc_bottom_nav_item.cc_bottom_nav_whatsapp {
+        color: #1da851;
+        font-weight: 700;
+
+        i {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 3.1rem;
+            height: 3.1rem;
+            margin-top: -1.85rem;            // lift the circle above the bar
+            font-size: 1.6rem;
+            color: #fff;
+            background-color: #25d366;       // WhatsApp green
+            border-radius: 50%;
+            border: .28rem solid #{$cc-surface};  // cut-out ring against the bar
+            box-shadow: 0 .35rem 1rem rgba(37, 211, 102, .45);
+            transition: transform .15s ease, box-shadow .15s ease;
+        }
+
+        // Never paint the rounded "active pill" behind the floating button.
+        &.active {
+            color: #1da851;
+            background-color: transparent;
+        }
+
+        &:hover {
+            color: #1da851;
+
+            i {
+                transform: translateY(-.15rem);
+                box-shadow: 0 .55rem 1.25rem rgba(37, 211, 102, .55);
+            }
+        }
+    }
 }
 
 // Reserve space so the fixed bar never hides the last content.

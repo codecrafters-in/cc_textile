@@ -20,22 +20,27 @@
                 <t t-set="cur" t-value="o.currency_id"/>
                 <t t-set="money" t-value="{'widget': 'monetary', 'display_currency': cur}"/>
                 <t t-set="prev_out" t-value="o._cc_textile_previous_outstanding()"/>
+                <t t-set="blank_rows" t-value="o._cc_textile_statement_blank_rows(len(o.line_ids))"/>
                 <div class="article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id" t-att-data-oe-lang="o.env.context.get('lang')">
                     <style>
-                        .cc_of { font-family: "Noto Sans", sans-serif; font-size: 9px; color: #1a1a1a; }
+                        .cc_of { font-family: "Noto Sans", sans-serif; font-size: 13px; color: #1a1a1a; }
                         .cc_of table { width: 100%; border-collapse: collapse; }
                         .cc_of .bx, .cc_of .bx td, .cc_of .bx th { border: 1px solid #333; }
                         .cc_of .bx td, .cc_of .bx th { padding: 2px 4px; vertical-align: top; }
-                        .cc_of .estimate { text-align: center; font-size: 8px; font-weight: bold; letter-spacing: 1px; }
-                        .cc_of .co_name { text-align: center; font-size: 17px; font-weight: bold; letter-spacing: .5px; padding: 2px 0 4px; }
+                        .cc_of .estimate { text-align: center; font-size: 11px; font-weight: bold; letter-spacing: 1px; }
+                        .cc_of .co_name { text-align: center; font-size: 23px; font-weight: bold; letter-spacing: .5px; padding: 2px 0 4px; }
                         .cc_of .lines th { background: #f0f0f0; text-align: center; }
                         .cc_of .num { text-align: right; white-space: nowrap; }
                         .cc_of .ctr { text-align: center; }
                         .cc_of .tot td { font-weight: bold; background: #f7f7f7; }
                         .cc_of .sum td { padding: 2px 5px; }
-                        .cc_of .sum .net { font-weight: bold; font-size: 10px; background: #f0f0f0; }
+                        .cc_of .sum .net { font-weight: bold; font-size: 12px; background: #f0f0f0; }
                         .cc_of .signbox { height: 50px; text-align: center; vertical-align: bottom; }
                         .cc_of .muted { color: #555; }
+                        .cc_of .botblock { page-break-inside: avoid; }
+                        .cc_of .lines { table-layout: fixed; }
+                        .cc_of .lines td { height: 9.5mm; vertical-align: top; white-space: nowrap; overflow: hidden; }
+                        .cc_of .lines td.ld { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
                     </style>
                     <div class="page cc_of">
                         <div class="estimate">ORDER FORM / ESTIMATE</div>
@@ -71,12 +76,15 @@
                             <tbody>
                                 <tr t-foreach="o.line_ids" t-as="l">
                                     <td class="ctr" t-out="l_index + 1"/>
-                                    <td t-out="l.name"/>
+                                    <td class="ld" t-out="l.name"/>
                                     <td class="num" t-out="'%.0f' % l.quantity"/>
                                     <td class="num">
                                         <span t-out="(l.small_bill_amount / l.quantity) if l.quantity else 0.0" t-options="money"/>
                                     </td>
                                     <td class="num"><span t-out="l.small_bill_amount" t-options="money"/></td>
+                                </tr>
+                                <tr t-foreach="blank_rows" t-as="b">
+                                    <td>&#160;</td><td/><td/><td/><td/>
                                 </tr>
                             </tbody>
                             <tfoot>
@@ -88,6 +96,7 @@
                                 </tr>
                             </tfoot>
                         </table>
+                        <div class="botblock">
 
                         <table class="bx" style="border-top:0;">
                             <tr>
@@ -111,6 +120,7 @@
                                 </td>
                             </tr>
                         </table>
+                        </div>
                     </div>
                 </div>
             </t>
