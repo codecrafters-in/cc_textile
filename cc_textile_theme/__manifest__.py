@@ -38,6 +38,7 @@ checkout keep working exactly as before.
         "views/snippets/design_of_day_templates.xml",
         "views/snippets/snippets.xml",
         "views/layout.xml",
+        "views/translate_widget.xml",
         "views/mobile_header.xml",
         "views/shop.xml",
         "views/cart.xml",

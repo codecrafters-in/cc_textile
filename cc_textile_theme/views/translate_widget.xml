@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Lightweight on-page translation (Google Translate "website element").
+
+        A thin bar above the header carries a language dropdown. Picking a
+        language machine-translates the WHOLE page in the visitor's browser, so
+        none of the store content (products, snippets, pages) has to be
+        pre-translated.
+
+        UI: Google's own gadget/menu can't be styled (it lives in an iframe), so
+        we HIDE it and render our own Bootstrap dropdown instead. Selecting an
+        item sets the value of Google's hidden <select> (.goog-te-combo) and
+        fires `change`, which is what actually triggers the translation. Edit the
+        list below (and `includedLanguages` in the script) to add/remove
+        languages (codes: hi Hindi, gu Gujarati, mr Marathi, bn Bengali,
+        ta Tamil, te Telugu, kn Kannada, ml Malayalam, pa Punjabi, or Odia,
+        as Assamese, ur Urdu).
+
+        Rendered only when `not editable`, so the widget never shows up — and
+        never lets Google rewrite text — inside the website builder. Side effect:
+        logged-in website editors won't see it on the LIVE site either, so test
+        it logged out / in an incognito window. To show it to everyone, drop the
+        `t-if="not editable"` guard below; the `editor_enable` JS check still
+        keeps Google Translate out of the editor.
+    -->
+    <template id="cc_textile_translate_widget" inherit_id="website.layout"
+              name="CC Textile: Google Translate language picker">
+        <xpath expr="//header" position="before">
+            <t t-if="not editable">
+                <div class="cc_translate_bar o_not_editable d-print-none notranslate">
+                    <div class="container d-flex align-items-center justify-content-end">
+                        <div class="dropdown cc_lang_dropdown">
+                            <button class="btn cc_lang_btn dropdown-toggle" type="button"
+                                    data-bs-toggle="dropdown" aria-expanded="false"
+                                    aria-label="Choose language">
+                                <i class="fa fa-globe" role="presentation"/>
+                                <span class="cc_lang_current">English</span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end cc_lang_menu">
+                                <li>
+                                    <button type="button" class="dropdown-item cc_lang_item" data-lang="en" data-label="English">
+                                        <span class="cc_lang_native">English</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item cc_lang_item" data-lang="hi" data-label="Hindi">
+                                        <span class="cc_lang_native">हिन्दी</span><span class="cc_lang_en">Hindi</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item cc_lang_item" data-lang="gu" data-label="Gujarati">
+                                        <span class="cc_lang_native">ગુજરાતી</span><span class="cc_lang_en">Gujarati</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item cc_lang_item" data-lang="mr" data-label="Marathi">
+                                        <span class="cc_lang_native">मराठी</span><span class="cc_lang_en">Marathi</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item cc_lang_item" data-lang="bn" data-label="Bengali">
+                                        <span class="cc_lang_native">বাংলা</span><span class="cc_lang_en">Bengali</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item cc_lang_item" data-lang="ta" data-label="Tamil">
+                                        <span class="cc_lang_native">தமிழ்</span><span class="cc_lang_en">Tamil</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item cc_lang_item" data-lang="te" data-label="Telugu">
+                                        <span class="cc_lang_native">తెలుగు</span><span class="cc_lang_en">Telugu</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item cc_lang_item" data-lang="kn" data-label="Kannada">
+                                        <span class="cc_lang_native">ಕನ್ನಡ</span><span class="cc_lang_en">Kannada</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item cc_lang_item" data-lang="ml" data-label="Malayalam">
+                                        <span class="cc_lang_native">മലയാളം</span><span class="cc_lang_en">Malayalam</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item cc_lang_item" data-lang="pa" data-label="Punjabi">
+                                        <span class="cc_lang_native">ਪੰਜਾਬੀ</span><span class="cc_lang_en">Punjabi</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item cc_lang_item" data-lang="or" data-label="Odia">
+                                        <span class="cc_lang_native">ଓଡ଼ିଆ</span><span class="cc_lang_en">Odia</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item cc_lang_item" data-lang="as" data-label="Assamese">
+                                        <span class="cc_lang_native">অসমীয়া</span><span class="cc_lang_en">Assamese</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item cc_lang_item" data-lang="ur" data-label="Urdu">
+                                        <span class="cc_lang_native">اردو</span><span class="cc_lang_en">Urdu</span>
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
+                        <!-- Google's engine that actually translates the page. Kept
+                             rendered but visually hidden (NOT display:none, or its
+                             <select> won't initialise) and driven programmatically. -->
+                        <div id="cc_google_translate_element" class="visually-hidden" aria-hidden="true"/>
+                    </div>
+                </div>
+                <script type="text/javascript">
+                    (function () {
+                        // Never run inside the website builder: Google wraps text
+                        // nodes in &lt;font&gt; tags, which could otherwise be saved.
+                        if (document.body &amp;&amp; document.body.classList.contains('editor_enable')) { return; }
+
+                        var pendingLang = null;
+                        var loadingScript = false;
+
+                        window.googleTranslateElementInit = function () {
+                            new google.translate.TranslateElement({
+                                pageLanguage: 'en',
+                                includedLanguages: 'en,hi,gu,mr,bn,ta,te,kn,ml,pa,or,as,ur',
+                                autoDisplay: false
+                            }, 'cc_google_translate_element');
+                            if (pendingLang) {
+                                retryApply(pendingLang);
+                            }
+                        };
+
+                        function cookieDomains() {
+                            var host = window.location.hostname;
+                            var parts = host.split('.');
+                            var domains = ['', host];
+                            for (var i = 1; i &lt; parts.length - 1; i++) {
+                                domains.push('.' + parts.slice(i).join('.'));
+                            }
+                            return domains;
+                        }
+                        function clearGoogleTranslateCookie() {
+                            cookieDomains().forEach(function (domain) {
+                                var domainPart = domain ? ';domain=' + domain : '';
+                                document.cookie = 'googtrans=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/' + domainPart;
+                                document.cookie = 'googtrans=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;SameSite=Lax' + domainPart;
+                            });
+                        }
+                        function triggerChange(combo) {
+                            if (typeof Event === 'function') {
+                                combo.dispatchEvent(new Event('change', { bubbles: true }));
+                                return;
+                            }
+                            var event = document.createEvent('HTMLEvents');
+                            event.initEvent('change', true, true);
+                            combo.dispatchEvent(event);
+                        }
+                        // Push the chosen language into Google's hidden &lt;select&gt;.
+                        function applyLang(code) {
+                            if (code === 'en') {
+                                clearGoogleTranslateCookie();
+                                if (currentLang() !== 'en') {
+                                    window.location.reload();
+                                }
+                                return true;
+                            }
+                            var combo = document.querySelector('#cc_google_translate_element .goog-te-combo');
+                            if (!combo) { return false; }
+                            combo.value = code;
+                            triggerChange(combo);
+                            return true;
+                        }
+                        // Reflect an already-active translation (googtrans cookie = /src/dst).
+                        function currentLang() {
+                            var m = (document.cookie.match(/(?:^|;\s*)googtrans=([^;]+)/) || [])[1];
+                            if (!m) { return 'en'; }
+                            var parts = decodeURIComponent(m).split('/');
+                            return parts[2] || 'en';
+                        }
+                        function setLabel(code) {
+                            var cur = document.querySelector('.cc_lang_dropdown .cc_lang_current');
+                            var item = document.querySelector('.cc_lang_item[data-lang="' + code + '"]');
+                            if (cur &amp;&amp; item) { cur.textContent = item.getAttribute('data-label'); }
+                            document.querySelectorAll('.cc_lang_item').forEach(function (el) {
+                                el.classList.toggle('active', el.getAttribute('data-lang') === code);
+                            });
+                        }
+                        function retryApply(code) {
+                            pendingLang = code;
+                            var tries = 0;
+                            (function attempt() {
+                                if (applyLang(code)) {
+                                    pendingLang = null;
+                                    return;
+                                }
+                                if (tries++ > 35) { return; }
+                                setTimeout(attempt, 150);
+                            })();
+                        }
+                        function loadGoogleTranslate() {
+                            if (window.__ccGoogleTranslateLoaded || loadingScript) { return; }
+                            window.__ccGoogleTranslateLoaded = true;
+                            loadingScript = true;
+                            var s = document.createElement('script');
+                            s.type = 'text/javascript';
+                            s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+                            (document.body || document.head).appendChild(s);
+                        }
+
+                        document.addEventListener('click', function (ev) {
+                            var item = ev.target.closest &amp;&amp; ev.target.closest('.cc_lang_item');
+                            if (!item) { return; }
+                            ev.preventDefault();
+                            var code = item.getAttribute('data-lang');
+                            loadGoogleTranslate();
+                            retryApply(code);
+                            setLabel(code);
+                        });
+                        document.addEventListener('DOMContentLoaded', function () { setLabel(currentLang()); });
+
+                        // Load Google's engine once.
+                        loadGoogleTranslate();
+                    })();
+                </script>
+            </t>
+        </xpath>
+    </template>
+</odoo>
