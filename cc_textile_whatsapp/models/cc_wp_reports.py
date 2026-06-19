@@ -256,12 +256,17 @@ class CcWpReports(models.Model):
     # ------------------------------------------------------------------
     # Sending (public API for other modules)
     # ------------------------------------------------------------------
-    def send(self, records, values=None, category=False, account=None, attachments=None):
+    def send(self, records, values=None, category=False, account=None, attachments=None, numbers=None):
         """Render and queue a WhatsApp message per record. Returns the messages.
 
         ``attachments`` attaches a PDF to a document-header template: pass a
         single ``ir.attachment`` (used for every record) or a dict keyed by
         record id. Interakt fetches the document by URL, so it must persist.
+
+        ``numbers`` optionally overrides the recipient(s): pass a list of phone
+        numbers to deliver the same (record-rendered) message to each of them
+        (e.g. the customer *and* the agent). Blanks/duplicates are ignored.
+        When omitted, the recipient is resolved from the record as before.
         """
         self.ensure_one()
         account = account or self.env["cc.wp.account"]._get_default_account()
@@ -271,31 +276,54 @@ class CcWpReports(models.Model):
         messages = Message
         for record in records:
             attachment = attachments.get(record.id) if isinstance(attachments, dict) else attachments
-            rendered = self._render(record, values, attachment=attachment)
+            var_values = self.variable_ids._get_values(record, dict(values or {}))
+            if numbers:
+                targets, seen = [], set()
+                for raw in numbers:
+                    normalized = self._normalize_number(raw) or raw
+                    if normalized and normalized not in seen:
+                        seen.add(normalized)
+                        targets.append(normalized)
+            else:
+                targets = [self._resolve_number(record)]
             common = {
                 "report_id": self.id,
                 "account_id": account.id,
                 "model": record._name,
                 "res_id": record.id,
-                "body": rendered["body"],
                 "category": category or self.category,
                 "attachment_id": attachment.id if attachment else False,
             }
-            if not rendered["number"]:
+            if not any(targets):
+                rendered = self._build_payload(False, var_values, attachment=attachment)
                 messages |= Message.create({
                     **common,
+                    "body": rendered["body"],
                     "mobile_number": False,
                     "state": "error",
                     "failure_type": "phone_invalid",
                     "failure_reason": _("No valid WhatsApp number found for this record."),
                 })
                 continue
-            messages |= Message.create({
-                **common,
-                "mobile_number": rendered["number"],
-                "payload_json": json.dumps(rendered["payload"]),
-                "payload_type": rendered["payload"]["type"],
-            })
+            for number in targets:
+                rendered = self._build_payload(number, var_values, attachment=attachment)
+                if not rendered["number"]:
+                    messages |= Message.create({
+                        **common,
+                        "body": rendered["body"],
+                        "mobile_number": False,
+                        "state": "error",
+                        "failure_type": "phone_invalid",
+                        "failure_reason": _("No valid WhatsApp number found."),
+                    })
+                    continue
+                messages |= Message.create({
+                    **common,
+                    "body": rendered["body"],
+                    "mobile_number": rendered["number"],
+                    "payload_json": json.dumps(rendered["payload"]),
+                    "payload_type": rendered["payload"]["type"],
+                })
         messages.filtered(lambda m: m.state == "outgoing")._send()
         return messages
 

@@ -1,4 +1,4 @@
-from odoo import _, api, fields, models
+from odoo import _, fields, models
 from odoo.exceptions import UserError
 
 
@@ -53,23 +53,13 @@ class AccountMove(models.Model):
     # doc (header, no bottom block); CONT = items on a full continuation page
     # (no header/bottom block); LAST = items on the last page (bottom block, no
     # header).
-    CC_TEXTILE_INVOICE_SLOTS = {"single": 20, "page1": 28, "cont": 34, "last": 29}
+    CC_TEXTILE_INVOICE_SLOTS = {"single": 18}
 
     def _cc_textile_statement_blank_rows(self, line_count):
-        """Blank ruled rows to append so the items grid fills the page(s) and the
-        bottom block lands at the bottom of the last page."""
-        return self._cc_textile_grid_blank_rows(line_count, self.CC_TEXTILE_INVOICE_SLOTS)
-
-    @api.model
-    def _cc_textile_grid_blank_rows(self, n, slots):
-        if n <= slots["single"]:
-            return slots["single"] - n
-        pages = 2
-        while True:
-            capacity = slots["page1"] + (pages - 2) * slots["cont"] + slots["last"]
-            if n <= capacity:
-                return capacity - n
-            pages += 1
+        """Blank ruled rows so a single-page invoice fills down and the bottom
+        block lands at the bottom. On multi-page invoices the items flow and the
+        bottom block follows on the last page (no blank padding)."""
+        return max(0, self.CC_TEXTILE_INVOICE_SLOTS["single"] - line_count)
 
     def _cc_textile_previous_outstanding(self):
         """Customer's open receivable from OTHER posted invoices (excluding this

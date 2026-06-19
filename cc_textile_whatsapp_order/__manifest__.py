@@ -16,6 +16,7 @@
         "cc_textile_whatsapp",
         "cc_textile_website_order_now",
         "cc_textile_invoice_auto_delivery",
+        "cc_textile_invoice_print",
     ],
     "data": [
         "data/cc_wp_reports_data.xml",

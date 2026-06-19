@@ -19,16 +19,7 @@ class CcTextileSmallInvoice(models.Model):
 
     # Ruled-grid capacities for the CH order form (no tax block -> a few more
     # rows than the tax invoice). Tuned so the footer lands at the bottom.
-    CC_TEXTILE_ORDER_SLOTS = {"single": 27, "page1": 33, "cont": 39, "last": 32}
+    CC_TEXTILE_ORDER_SLOTS = {"single": 24}
 
     def _cc_textile_statement_blank_rows(self, line_count):
-        n = line_count
-        s = self.CC_TEXTILE_ORDER_SLOTS
-        if n <= s["single"]:
-            return s["single"] - n
-        pages = 2
-        while True:
-            capacity = s["page1"] + (pages - 2) * s["cont"] + s["last"]
-            if n <= capacity:
-                return capacity - n
-            pages += 1
+        return max(0, self.CC_TEXTILE_ORDER_SLOTS["single"] - line_count)
