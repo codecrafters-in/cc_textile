@@ -54,4 +54,13 @@
             <attribute name="t-if">request.params.get('password_login') == '1'</attribute>
         </xpath>
     </template>
+
+    <!-- Drop the "Use a Passkey" option that auth_passkey injects into the login
+         page. We filter it out of the shared auth_btns list right before they are
+         rendered, so this is a no-op (and safe) when auth_passkey isn't installed. -->
+    <template id="login_oauth_hide_passkey" inherit_id="web.login_oauth" priority="50" name="CC Textile Hide Passkey Login">
+        <xpath expr="//div[hasclass('o_login_auth')]" position="before">
+            <t t-set="auth_btns" t-value="[btn for btn in auth_btns if btn.get('list_item_class') != 'passkey_login_link']"/>
+        </xpath>
+    </template>
 </odoo>

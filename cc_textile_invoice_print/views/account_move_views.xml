@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_move_form_cc_textile_ch_print" model="ir.ui.view">
+        <field name="name">account.move.form.cc.textile.ch.print</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <field name="cc_textile_small_invoice_count" invisible="1"/>
+                <button name="action_cc_textile_print_ch_order_form"
+                        type="object"
+                        string="CH Print"
+                        groups="cc_textile_small_bills.group_small_bills_enabled"
+                        invisible="cc_textile_small_invoice_count == 0 or move_type not in ('out_invoice', 'out_refund')"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

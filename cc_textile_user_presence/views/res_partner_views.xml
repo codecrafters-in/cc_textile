@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Contacts list: live login status + last seen -->
+    <record id="view_partner_tree_im_status" model="ir.ui.view">
+        <field name="name">res.partner.list.cc.presence</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_tree"/>
+        <field name="arch" type="xml">
+            <field name="email" position="before">
+                <field name="cc_online_status" string="Status" widget="badge"
+                       decoration-success="cc_online_status == 'online'"
+                       decoration-muted="cc_online_status == 'offline'"
+                       optional="show"/>
+                <field name="cc_last_login" string="Latest Login" optional="show"/>
+                <field name="cc_last_seen" optional="hide"/>
+            </field>
+        </field>
+    </record>
+
+    <!-- Contacts search: "Online Now" filter -->
+    <record id="view_res_partner_filter_im_status" model="ir.ui.view">
+        <field name="name">res.partner.select.cc.presence</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_res_partner_filter"/>
+        <field name="arch" type="xml">
+            <filter name="type_company" position="after">
+                <separator/>
+                <filter name="cc_online_now" string="Online Now"
+                        domain="[('cc_online_status', '=', 'online')]"
+                        groups="base.group_system"/>
+            </filter>
+        </field>
+    </record>
+</odoo>

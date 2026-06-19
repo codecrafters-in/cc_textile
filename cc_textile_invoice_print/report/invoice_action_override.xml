@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Replace the standard customer-invoice PDF with the textile design.
+         The template falls back to Odoo's standard document for non-customer
+         move types (e.g. vendor bills). -->
+    <record id="account.account_invoices" model="ir.actions.report">
+        <field name="report_name">cc_textile_invoice_print.report_textile_invoice</field>
+        <field name="report_file">cc_textile_invoice_print.report_textile_invoice</field>
+        <field name="paperformat_id" ref="cc_textile_invoice_print.paperformat_textile_invoice"/>
+    </record>
+</odoo>

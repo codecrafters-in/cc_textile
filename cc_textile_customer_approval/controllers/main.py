@@ -186,8 +186,12 @@ def _cc_textile_apply_business_fields(partner, form_data):
 class CCTextileAuthSignupHome(AuthSignupHome):
     def _cc_textile_redirect_if_needed(self, response=None):
         partner = _cc_textile_current_customer_partner()
-        if not partner or partner.cc_textile_is_approved_for_shop():
+        if not partner:
             return response
+        if partner.cc_textile_is_approved_for_shop():
+            # Approved customers don't need the account page anymore; send them
+            # straight to the shop home instead of the profile/details page.
+            return request.redirect("/")
         if request.httprequest.path in ("/my", "/my/home", "/my/account"):
             return response
         return request.redirect("/my/account")

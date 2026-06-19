@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_ch_order_form" model="ir.actions.report">
+        <field name="name">Order Form (CH)</field>
+        <field name="model">cc.textile.small.invoice</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">cc_textile_invoice_print.report_ch_order_form</field>
+        <field name="report_file">cc_textile_invoice_print.report_ch_order_form</field>
+        <field name="paperformat_id" ref="cc_textile_invoice_print.paperformat_textile_invoice"/>
+        <field name="print_report_name">'Order Form - %s' % (object.name or '')</field>
+    </record>
+
+    <template id="report_ch_order_form">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="move" t-value="o.account_move_id"/>
+                <t t-set="partner" t-value="o.partner_id"/>
+                <t t-set="company" t-value="o.company_id"/>
+                <t t-set="agent" t-value="o.sale_order_id.cc_textile_agent_id"/>
+                <t t-set="cur" t-value="o.currency_id"/>
+                <t t-set="money" t-value="{'widget': 'monetary', 'display_currency': cur}"/>
+                <t t-set="prev_out" t-value="o._cc_textile_previous_outstanding()"/>
+                <div class="article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id" t-att-data-oe-lang="o.env.context.get('lang')">
+                    <style>
+                        .cc_of { font-family: "Noto Sans", sans-serif; font-size: 9px; color: #1a1a1a; }
+                        .cc_of table { width: 100%; border-collapse: collapse; }
+                        .cc_of .bx, .cc_of .bx td, .cc_of .bx th { border: 1px solid #333; }
+                        .cc_of .bx td, .cc_of .bx th { padding: 2px 4px; vertical-align: top; }
+                        .cc_of .estimate { text-align: center; font-size: 8px; font-weight: bold; letter-spacing: 1px; }
+                        .cc_of .co_name { text-align: center; font-size: 17px; font-weight: bold; letter-spacing: .5px; padding: 2px 0 4px; }
+                        .cc_of .lines th { background: #f0f0f0; text-align: center; }
+                        .cc_of .num { text-align: right; white-space: nowrap; }
+                        .cc_of .ctr { text-align: center; }
+                        .cc_of .tot td { font-weight: bold; background: #f7f7f7; }
+                        .cc_of .sum td { padding: 2px 5px; }
+                        .cc_of .sum .net { font-weight: bold; font-size: 10px; background: #f0f0f0; }
+                        .cc_of .signbox { height: 50px; text-align: center; vertical-align: bottom; }
+                        .cc_of .muted { color: #555; }
+                    </style>
+                    <div class="page cc_of">
+                        <div class="estimate">ORDER FORM / ESTIMATE</div>
+                        <div class="co_name" t-out="company.name"/>
+
+                        <table class="bx">
+                            <tr>
+                                <td width="55%">
+                                    <strong t-out="partner.name"/><br/>
+                                    <span class="muted" t-out="partner.contact_address"/>
+                                </td>
+                                <td width="45%">
+                                    <div>Order No: <strong t-out="o.name"/></div>
+                                    <div>Order Date: <span t-field="o.invoice_date"/></div>
+                                    <div>Agent Name: <span t-out="agent.name or ''"/></div>
+                                    <div>Transport Name: <span t-out="move.cc_textile_transport_mode_id.display_name or ''"/></div>
+                                    <div>Total No. Of Parcel: <span t-out="move.cc_textile_package_count or 0"/></div>
+                                    <div>Total Set: <span t-out="move.cc_textile_total_set or 0"/></div>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <table class="bx lines" style="border-top:0;">
+                            <thead>
+                                <tr>
+                                    <th width="5%">No</th>
+                                    <th>Description</th>
+                                    <th width="14%">Quantity</th>
+                                    <th width="16%">Net Rate</th>
+                                    <th width="18%">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="o.line_ids" t-as="l">
+                                    <td class="ctr" t-out="l_index + 1"/>
+                                    <td t-out="l.name"/>
+                                    <td class="num" t-out="'%.0f' % l.quantity"/>
+                                    <td class="num">
+                                        <span t-out="(l.small_bill_amount / l.quantity) if l.quantity else 0.0" t-options="money"/>
+                                    </td>
+                                    <td class="num"><span t-out="l.small_bill_amount" t-options="money"/></td>
+                                </tr>
+                            </tbody>
+                            <tfoot>
+                                <tr class="tot">
+                                    <td colspan="2" class="num">TOTAL</td>
+                                    <td class="num" t-out="'%.0f' % sum(o.line_ids.mapped('quantity'))"/>
+                                    <td/>
+                                    <td class="num"><span t-out="o.total_amount" t-options="money"/></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+
+                        <table class="bx" style="border-top:0;">
+                            <tr>
+                                <td width="60%" style="vertical-align:bottom;">Terms of Payment: 0 Days.</td>
+                                <td width="40%" style="padding:0;">
+                                    <table class="sum">
+                                        <tr><td>Gross Amount</td><td class="num"><span t-out="o.total_amount" t-options="money"/></td></tr>
+                                        <tr class="net"><td>Net Amount</td><td class="num"><span t-out="o.total_amount" t-options="money"/></td></tr>
+                                        <tr><td>Previous Outstanding</td><td class="num"><span t-out="prev_out" t-options="money"/></td></tr>
+                                        <tr class="net"><td>Total Outstanding</td><td class="num"><span t-out="prev_out + o.remaining_amount" t-options="money"/></td></tr>
+                                    </table>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <table class="bx" style="border-top:0;">
+                            <tr>
+                                <td class="signbox">
+                                    For, <strong t-out="company.name"/>
+                                    <div style="margin-top:32px;">Authorised Signatory</div>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Users list: live login status + last seen -->
+    <record id="view_users_tree_im_status" model="ir.ui.view">
+        <field name="name">res.users.list.cc.presence</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_tree"/>
+        <field name="arch" type="xml">
+            <field name="login_date" position="after">
+                <field name="cc_online_status" string="Status" widget="badge"
+                       decoration-success="cc_online_status == 'online'"
+                       decoration-muted="cc_online_status == 'offline'"
+                       optional="show"/>
+                <field name="cc_last_seen" optional="hide"/>
+            </field>
+            <!-- Surface the native "Latest Login" by default (hidden in core) -->
+            <field name="login_date" position="attributes">
+                <attribute name="optional">show</attribute>
+            </field>
+        </field>
+    </record>
+
+    <!-- Users form: live login status + last seen -->
+    <record id="view_users_form_im_status" model="ir.ui.view">
+        <field name="name">res.users.form.cc.presence</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id'][@groups='base.group_no_one']" position="before">
+                <field name="cc_online_status" string="Login Status" widget="badge"
+                       decoration-success="cc_online_status == 'online'"
+                       decoration-muted="cc_online_status == 'offline'"/>
+                <field name="cc_last_seen"/>
+                <field name="login_date" string="Latest Login" readonly="1"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Users search: "Online Now" filter -->
+    <record id="view_users_search_im_status" model="ir.ui.view">
+        <field name="name">res.users.search.cc.presence</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_search"/>
+        <field name="arch" type="xml">
+            <filter name="filter_share" position="after">
+                <separator/>
+                <filter name="cc_online_now" string="Online Now"
+                        domain="[('cc_online_status', '=', 'online')]"
+                        groups="base.group_system"/>
+            </filter>
+        </field>
+    </record>
+</odoo>

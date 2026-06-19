@@ -97,9 +97,15 @@ class CCTextileWhatsAppLogin(http.Controller):
             }
             auth_info = request.session.authenticate(request.env, credential)
             request.params["login_success"] = True
-            # Portal customers have no backend access; land them on the portal home
-            # instead of the generic "You are logged in" page.
-            target = redirect or "/my/home"
+            # Portal customers have no backend access. Approved customers go
+            # straight to the shop home; everyone else lands on the account page
+            # to complete/track their approval details.
+            if redirect:
+                target = redirect
+            elif user.partner_id.cc_textile_is_approved_for_shop():
+                target = "/"
+            else:
+                target = "/my/account"
             return request.redirect(_get_login_redirect_url(auth_info["uid"], redirect=target))
         except Exception as error:  # noqa: BLE001 - public route must not expose internals
             _logger.info("WhatsApp login OTP verify failed: %s", error)
