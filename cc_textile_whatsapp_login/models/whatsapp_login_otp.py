@@ -144,6 +144,17 @@ class CCTextileWhatsAppLoginOtp(models.Model):
         """Partners whose WhatsApp number matches, as the login resolver sees them."""
         return self.env["res.partner"].sudo().search([("phone_sanitized", "=", phone_e164)])
 
+    def _cc_textile_login_blocked(self, phone_e164):
+        """True if a customer on this number has a blocked B2B account, so we
+        must not even send an OTP."""
+        for partner in self._find_login_partners(phone_e164):
+            if "blocked" in (
+                partner.cc_textile_approval_state,
+                partner.commercial_partner_id.cc_textile_approval_state,
+            ):
+                return True
+        return False
+
     @api.model
     def _classify_number(self, phone_e164):
         """Decide what a number means *before* spending an OTP send.
@@ -174,6 +185,10 @@ class CCTextileWhatsAppLoginOtp(models.Model):
         status = self._classify_number(phone_e164)
         if status == "internal":
             raise UserError(_("This WhatsApp number belongs to a staff account. Please use email/password login."))
+        if purpose == "login" and self._cc_textile_login_blocked(phone_e164):
+            raise UserError(_(
+                "Your account has been flagged by the system. Please contact us directly to continue."
+            ))
         if purpose == "signup":
             if status != "none":
                 raise UserError(_("An account already exists for this WhatsApp number. Please log in instead."))
