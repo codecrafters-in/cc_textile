@@ -51,6 +51,10 @@ checkout keep working exactly as before.
         ],
         "web.assets_frontend": [
             "cc_textile_theme/static/src/scss/theme.scss",
+            # "Image Shape" styling for the Key Images snippet (square /
+            # horizontal / vertical). Frontend so it shows in the editor iframe
+            # and on the live site.
+            "cc_textile_theme/static/src/scss/key_images.scss",
             "cc_textile_theme/static/src/js/bottom_nav.js",
             # Design Grid: extends the dynamic-snippet search domain with the
             # "Show variants" toggle (runs on the frontend and in the editor iframe).

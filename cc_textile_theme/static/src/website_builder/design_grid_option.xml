@@ -5,6 +5,14 @@
     <BuilderRow label.translate="Show variants" preview="false">
         <BuilderCheckbox dataAttributeAction="'showVariants'" dataAttributeActionValue="'true'"/>
     </BuilderRow>
+    <BuilderRow label.translate="Image Shape">
+        <BuilderSelect>
+            <BuilderSelectItem classAction="''">Original</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_grid_shape_square'">Square</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_grid_shape_landscape'">Rectangle (horizontal)</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_grid_shape_portrait'">Rectangle (vertical)</BuilderSelectItem>
+        </BuilderSelect>
+    </BuilderRow>
     <BuilderRow label.translate="Image quality" preview="false">
         <BuilderSelect dataAttributeAction="'imageSize'">
             <BuilderSelectItem dataAttributeActionValue="'256'">Low (fastest)</BuilderSelectItem>

@@ -10,7 +10,7 @@ class CcTextileSmallBillStatementWizard(models.TransientModel):
     currency_id = fields.Many2one(related="partner_id.currency_id", readonly=True)
 
     include_invoices = fields.Boolean(string="Include Invoices", default=True)
-    include_small_bills = fields.Boolean(string="Include Small Bills")
+    include_small_bills = fields.Boolean(string="Order Performa")
 
     invoice_due_total = fields.Monetary(
         related="partner_id.credit", currency_field="currency_id", readonly=True,

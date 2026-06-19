@@ -183,7 +183,9 @@ body {
 
     .cc_dod_media {
         position: relative;
-        aspect-ratio: 1 / 1.2;
+        // Tall, modelling-style portrait by default. Overridable per block via
+        // the "Image Shape" option (see website_builder/design_grid_option.*).
+        aspect-ratio: 3 / 4;
         background-color: $cc-tint-1;
         background-size: cover;
         background-position: center;
@@ -238,6 +240,14 @@ body {
     }
 }
 
+// Design Grid "Image Shape" option (see website_builder/design_grid_option.xml):
+// toggles the card media ratio per block — square, horizontal or vertical.
+.s_cc_design_grid {
+    &.cc_grid_shape_square .cc_dod_media { aspect-ratio: 1 / 1; }
+    &.cc_grid_shape_landscape .cc_dod_media { aspect-ratio: 4 / 3; }
+    &.cc_grid_shape_portrait .cc_dod_media { aspect-ratio: 3 / 4; }
+}
+
 // Fifth-width column for the "5 per row" Design Grid layout (Bootstrap has no
 // native fifth column). Mobile keeps the col-* width it is paired with; only
 // md+ switches to 5 across.
@@ -264,14 +274,9 @@ body {
         box-shadow: $cc-shadow;
     }
 
-    .oe_product_image {
-        aspect-ratio: 1 / 1.1;
-
-        .oe_product_image_img,
-        .oe_product_image_img_secondary {
-            object-fit: cover;
-        }
-    }
+    // Image ratio + crop are left to Odoo's built-in Shop options
+    // ("Image Ratio" + "Auto-crop" in the Products Design panel) so the theme
+    // doesn't fight them.
 
     .o_wsale_product_information {
         padding: .75rem .85rem 1rem;

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="cc_textile_theme.CcKeyImagesShapeOption">
+    <BuilderRow label.translate="Image Shape">
+        <BuilderSelect>
+            <BuilderSelectItem classAction="''">Original</BuilderSelectItem>
+            <BuilderSelectItem classAction="'s_key_images_square'">Square</BuilderSelectItem>
+            <BuilderSelectItem classAction="'s_key_images_landscape'">Rectangle (horizontal)</BuilderSelectItem>
+            <BuilderSelectItem classAction="'s_key_images_portrait'">Rectangle (vertical)</BuilderSelectItem>
+        </BuilderSelect>
+    </BuilderRow>
+</t>
+
+</templates>

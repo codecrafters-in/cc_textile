@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_cc_textile_stmt_followup" model="ir.ui.view">
+        <field name="name">res.config.settings.cc.textile.stmt.followup</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="sale.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//app[@name='sale_management']" position="inside">
+                <block title="CH Statement Follow-up (WhatsApp)"
+                       id="cc_textile_stmt_followup_block"
+                       groups="cc_textile_small_bills.group_small_bills_enabled">
+                    <setting string="Auto WhatsApp statement follow-up"
+                             help="Automatically WhatsApp the customer statement (Invoices + Order Performa) to the customer and their agent when an invoice is overdue.">
+                        <field name="cc_textile_stmt_followup_enabled"/>
+                        <div class="content-group mt8" invisible="not cc_textile_stmt_followup_enabled">
+                            <div class="row">
+                                <label for="cc_textile_stmt_followup_grace_days" class="col-lg-8 o_light_label"/>
+                                <field name="cc_textile_stmt_followup_grace_days"/>
+                            </div>
+                            <div class="row">
+                                <label for="cc_textile_stmt_followup_repeat_days" class="col-lg-8 o_light_label"/>
+                                <field name="cc_textile_stmt_followup_repeat_days"/>
+                            </div>
+                        </div>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>

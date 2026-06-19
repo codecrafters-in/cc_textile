@@ -12,7 +12,9 @@ class CcTextileSmallBillStatementWizard(models.TransientModel):
     @api.depends("partner_id")
     def _compute_whatsapp_available(self):
         for wizard in self:
-            wizard.whatsapp_available = bool(wizard.partner_id._whatsapp_phone())
+            wizard.whatsapp_available = bool(
+                wizard.partner_id._cc_textile_statement_whatsapp_numbers()
+            )
 
     def _cc_textile_send(self):
         super()._cc_textile_send()
@@ -21,14 +23,19 @@ class CcTextileSmallBillStatementWizard(models.TransientModel):
 
     def _cc_textile_send_whatsapp(self):
         self.ensure_one()
-        partner = self.partner_id
-        if not partner._whatsapp_phone():
-            raise UserError(_("This customer has no WhatsApp number on file."))
+        numbers = self.partner_id._cc_textile_statement_whatsapp_numbers()
+        if not numbers:
+            raise UserError(_("Neither the customer nor the agent has a WhatsApp number on file."))
         report = self.env["cc.wp.reports"].sudo()._get_report("small_bill_statement")
         if not report:
             raise UserError(_("The WhatsApp statement template (small_bill_statement) is not configured."))
         attachment = self._cc_textile_statement_attachment()
-        report.send(partner, values=self._cc_textile_statement_whatsapp_values(), attachments=attachment)
+        report.send(
+            self.partner_id,
+            values=self._cc_textile_statement_whatsapp_values(),
+            attachments=attachment,
+            numbers=numbers,
+        )
 
     def _cc_textile_statement_whatsapp_values(self):
         self.ensure_one()

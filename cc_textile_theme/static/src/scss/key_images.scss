@@ -1,0 +1,29 @@
+// "Image Shape" option for the standard "Key Images" snippet
+// (website.s_key_images). By default the snippet shows the image at its natural
+// ratio. The option (see static/src/website_builder/key_images_option.*) toggles
+// one of the classes below on the section, forcing every image in the snippet to
+// a fixed aspect-ratio and cropping it with object-fit so categories line up
+// neatly. Kept moderate so the grid still fits the page on desktop.
+.s_key_images {
+    &.s_key_images_square,
+    &.s_key_images_landscape,
+    &.s_key_images_portrait {
+        img {
+            width: 100%;
+            height: auto;
+            object-fit: cover;
+        }
+    }
+
+    &.s_key_images_square img {
+        aspect-ratio: 1 / 1;
+    }
+
+    &.s_key_images_landscape img {
+        aspect-ratio: 4 / 3;
+    }
+
+    &.s_key_images_portrait img {
+        aspect-ratio: 3 / 4;
+    }
+}

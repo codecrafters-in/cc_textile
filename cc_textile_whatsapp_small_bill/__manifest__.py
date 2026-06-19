@@ -12,9 +12,12 @@
     "depends": [
         "cc_textile_small_bills",
         "cc_textile_whatsapp",
+        "cc_textile_agent_commission",
     ],
     "data": [
         "data/cc_wp_reports_data.xml",
+        "data/cron.xml",
+        "views/res_config_settings_views.xml",
         "wizard/small_bill_statement_wizard_views.xml",
     ],
     "installable": True,

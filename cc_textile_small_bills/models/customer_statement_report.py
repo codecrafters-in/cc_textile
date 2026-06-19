@@ -20,7 +20,12 @@ class ReportCustomerStatement(models.AbstractModel):
         include_small_bills = ctx.get("cc_stmt_include_small_bills", data.get("include_small_bills", False))
         # Server-side permission gate: never render the CH (small bill) section
         # for a user who is not in the Small Bills group, whatever the request asks.
-        if include_small_bills and not self.env["res.config.settings"]._cc_textile_small_bills_enabled():
+        # `cc_textile_force_small_bills` is a trusted server-only context flag (set
+        # by the automated follow-up) that bypasses the per-user group check.
+        if include_small_bills and not (
+            self.env.context.get("cc_textile_force_small_bills")
+            or self.env["res.config.settings"]._cc_textile_small_bills_enabled()
+        ):
             include_small_bills = False
         return {
             "doc_ids": docids,
