@@ -6,6 +6,14 @@ _logger = logging.getLogger(__name__)
 # Brand palette activated by default on install. Change it any time from
 # Website > Edit > Theme > Colors (all our palettes start with "cc-").
 DEFAULT_PALETTE = "cc-indigo"
+WISHLIST_COMPARE_VIEW = "website_sale_comparison_wishlist.product_wishlist"
+
+
+def _disable_wishlist_compare_button(env):
+    """Disable Odoo's optional wishlist-comparison bridge view if installed."""
+    view = env.ref(WISHLIST_COMPARE_VIEW, raise_if_not_found=False)
+    if view and view.active:
+        view.active = False
 
 
 def post_init_hook(env):
@@ -34,3 +42,5 @@ def post_init_hook(env):
                 website.id,
                 exc_info=True,
             )
+
+    _disable_wishlist_compare_button(env)

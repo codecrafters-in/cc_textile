@@ -61,6 +61,22 @@ class AccountMove(models.Model):
         bottom block follows on the last page (no blank padding)."""
         return max(0, self.CC_TEXTILE_INVOICE_SLOTS["single"] - line_count)
 
+    def _cc_textile_statement_used_rows(self, lines):
+        """Ruled rows the printed item lines visually occupy.
+
+        A description can span several text lines (e.g. a bundle that lists its
+        component products), so it consumes more than one ruled row. A 9.5mm
+        ruled row fits about two 13px text lines, so each line costs one row per
+        two text lines (rounded up). Estimating the height this way keeps the
+        blank padding accurate: it stops a tall bundle line from pushing the
+        bottom block onto the next page, without over-reserving height and
+        leaving a gap below the footer."""
+        used = 0
+        for line in lines:
+            text_lines = (line.name or "").count("\n") + 1
+            used += max(1, (text_lines + 1) // 2)
+        return used
+
     def _cc_textile_previous_outstanding(self):
         """Customer's open receivable from OTHER posted invoices (excluding this
         one), i.e. the older balance carried forward onto this invoice."""

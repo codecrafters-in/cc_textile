@@ -329,6 +329,9 @@
                                                             <small t-if="line.linked_items.length" t-foreach="line.linked_items" t-as="item" t-key="item.id">
                                                                 <t t-esc="item.name"/> x <t t-esc="formatQty(item.quantity)"/>
                                                             </small>
+                                                            <small t-if="(line.components || []).length" t-foreach="line.components" t-as="comp" t-key="comp_index">
+                                                                <t t-esc="comp.name"/> x <t t-esc="formatQty(comp.quantity)"/> @ <t t-esc="comp.price_unit_display"/>
+                                                            </small>
                                                         </div>
                                                     </div>
                                                 </td>
@@ -645,6 +648,11 @@
                                         <strong t-esc="line.name"/>
                                         <small t-if="line.attributes" class="o_cc_ts_line_attrs" t-esc="line.attributes"/>
                                         <small t-elif="(line.linked_items || []).length" class="o_cc_ts_line_attrs" t-esc="line.linked_items[0].attributes || line.linked_items[0].name"/>
+                                        <small t-if="(line.components || []).length" class="o_cc_ts_line_attrs">
+                                            <span t-foreach="line.components" t-as="comp" t-key="comp_index" class="d-block">
+                                                <t t-esc="comp.name"/> x <t t-esc="formatQty(comp.quantity)"/> @ <t t-esc="comp.price_unit_display"/>
+                                            </span>
+                                        </small>
                                         <small><t t-esc="formatQty(line.quantity)"/> x <t t-esc="line.price_unit_display"/></small>
                                     </div>
                                     <span t-esc="line.subtotal_display"/>

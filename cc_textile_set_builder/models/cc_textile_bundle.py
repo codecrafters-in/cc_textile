@@ -2,6 +2,7 @@ import json
 
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
+from odoo.tools import format_amount
 
 
 class CcTextileBundle(models.Model):
@@ -127,6 +128,58 @@ class CcTextileBundle(models.Model):
     @api.model
     def _cc_textile_format_matrix_qty(self, qty):
         return '%g' % qty
+
+    def _cc_textile_component_rows(self):
+        """Ordered component breakdown for this kit/bundle.
+
+        Each row is a dict with the component product, the quantity included in
+        one bundle and the component's own sale price. Shared by the sale order
+        line description, the website cart and the tablet sales screen so every
+        surface shows the same "what's inside" data.
+        """
+        self.ensure_one()
+        rows = []
+        for line in self.line_ids.sorted('sequence'):
+            product = line.product_id
+            rows.append({
+                'product_id': product.id,
+                'name': product.with_context(display_default_code=False).display_name,
+                'quantity': line.quantity,
+                'price_unit': product.lst_price,
+            })
+        return rows
+
+    def _cc_textile_component_description_lines(self, currency=None):
+        """Human-readable component lines, e.g. ``5 x Cotton Saree (Red) @ ₹200.00``.
+
+        When ``currency`` is supplied each line is suffixed with the component's
+        own sale price formatted in that currency; otherwise only the quantity
+        and product name are returned.
+        """
+        self.ensure_one()
+        lines = []
+        for row in self._cc_textile_component_rows():
+            text = '%s x %s' % (
+                self._cc_textile_format_matrix_qty(row['quantity']),
+                row['name'],
+            )
+            if currency is not None:
+                text += ' @ %s' % format_amount(self.env, row['price_unit'], currency)
+            lines.append(text)
+        return lines
+
+    def _cc_textile_component_payload(self, currency):
+        """Component breakdown as JSON-friendly dicts for the tablet sales UI."""
+        self.ensure_one()
+        return [
+            {
+                'name': row['name'],
+                'quantity': row['quantity'],
+                'price_unit': row['price_unit'],
+                'price_unit_display': format_amount(self.env, row['price_unit'], currency),
+            }
+            for row in self._cc_textile_component_rows()
+        ]
 
     @api.model
     def _cc_textile_line_attribute_values(self, line):

@@ -1,7 +1,7 @@
 {
     "name": "CC Textile Tablet Sales",
     "summary": "Touch-friendly tablet sales flow for textile wholesale orders",
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.2.0",
     "category": "Sales/Sales",
     "license": "LGPL-3",
     "author": "CodeCrafters",

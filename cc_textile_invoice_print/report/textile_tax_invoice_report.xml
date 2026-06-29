@@ -25,7 +25,7 @@
         <t t-set="cur" t-value="o.currency_id"/>
         <t t-set="money" t-value="{'widget': 'monetary', 'display_currency': cur}"/>
         <t t-set="prev_out" t-value="o._cc_textile_previous_outstanding()"/>
-        <t t-set="blank_rows" t-value="o._cc_textile_statement_blank_rows(len(lines))"/>
+        <t t-set="blank_rows" t-value="o._cc_textile_statement_blank_rows(o._cc_textile_statement_used_rows(lines))"/>
         <div class="article" t-att-data-oe-model="o and o._name" t-att-data-oe-id="o and o.id" t-att-data-oe-lang="o and o.env.context.get('lang')">
             <style>
                 .cc_ti { font-family: "Noto Sans", sans-serif; font-size: 13px; color: #1a1a1a; }
@@ -49,10 +49,11 @@
                 .cc_ti .terms { font-size: 11px; }
                 .cc_ti .terms ul { margin: 2px 0 0 14px; padding: 0; }
                 .cc_ti .muted { color: #555; }
-                .cc_ti .botblock { page-break-inside: avoid; }
+                .cc_ti .botblock, .cc_ti .botblock table, .cc_ti .botblock tr { page-break-inside: avoid; }
                 .cc_ti .lines { table-layout: fixed; }
+                .cc_ti .lines tr { page-break-inside: avoid; }
                 .cc_ti .lines td { height: 9.5mm; vertical-align: top; white-space: nowrap; overflow: hidden; }
-                .cc_ti .lines td.ld { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                .cc_ti .lines td.ld { white-space: pre-line; overflow: visible; }
             </style>
             <div class="page cc_ti">
                 <!-- Company header -->

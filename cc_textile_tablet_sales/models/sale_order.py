@@ -1819,6 +1819,8 @@ class SaleOrder(models.Model):
                 partner, price_product, price_unit, quantity, discount
             )
             stock = self._cc_textile_tablet_stock_payload(price_product, cart_quantities)
+            bundle = product.product_tmpl_id.cc_textile_bundle_id
+            components = bundle._cc_textile_component_payload(self.currency_id) if bundle else []
             rows.append({
                 "id": raw_line.get("local_id") or raw_line.get("id") or f"draft-{index + 1}",
                 "local_id": raw_line.get("local_id") or raw_line.get("id") or f"draft-{index + 1}",
@@ -1843,6 +1845,7 @@ class SaleOrder(models.Model):
                 "is_combo": product.type == "combo",
                 "image_url": product._cc_textile_tablet_image_url(),
                 "linked_items": linked_items,
+                "components": components,
                 **stock,
             })
         return rows
@@ -2210,6 +2213,13 @@ class SaleOrderLine(models.Model):
             ),
             "template_id": self.product_id.product_tmpl_id.id,
             "image_url": self.product_id._cc_textile_tablet_image_url(),
+            "components": (
+                self.product_id.product_tmpl_id.cc_textile_bundle_id._cc_textile_component_payload(
+                    self.currency_id
+                )
+                if self.product_id.product_tmpl_id.cc_textile_bundle_id
+                else []
+            ),
             "linked_items": [
                 {
                     "id": linked_line.id,

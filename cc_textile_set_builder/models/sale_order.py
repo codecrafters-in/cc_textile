@@ -62,3 +62,21 @@ class SaleOrderLine(models.Model):
                 line.combo_item_id
                 and linked_line.product_template_id.cc_textile_set_id
             )
+
+    def _get_sale_order_line_multiline_description_sale(self):
+        """Append the kit/bundle component breakdown to the line description.
+
+        A bundle is sold as a single kit line, so the products it contains are
+        otherwise invisible until the delivery is exploded. Listing the
+        components (quantity + own sale price) on the line description makes them
+        flow through to the invoice line, the printed invoice and the website
+        cart with no extra work on those surfaces.
+        """
+        description = super()._get_sale_order_line_multiline_description_sale()
+        bundle = self.product_id.product_tmpl_id.cc_textile_bundle_id
+        if bundle:
+            currency = self.order_id.currency_id or self.env.company.currency_id
+            component_lines = bundle._cc_textile_component_description_lines(currency=currency)
+            if component_lines:
+                description += '\n' + '\n'.join(component_lines)
+        return description
