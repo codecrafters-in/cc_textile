@@ -2,6 +2,7 @@ import json
 
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
+from odoo.fields import Command
 from odoo.tools import format_amount
 
 
@@ -108,10 +109,121 @@ class CcTextileBundle(models.Model):
     line_ids = fields.One2many('cc.textile.bundle.line', 'bundle_id', string='Products')
     line_count = fields.Integer(compute='_compute_line_count')
     component_summary = fields.Text(compute='_compute_component_summary')
+    kind = fields.Selection(
+        [('bundle', 'Bundle'), ('set', 'Set')],
+        string='Kit Type',
+        default='bundle',
+        required=True,
+        index=True,
+        help="Bundle = a kit whose components are sets (top level, sold whole).\n"
+             "Set = a kit of individual garments (kurti/bottom/dupatta) that is a member of a bundle.",
+    )
+    member_set_ids = fields.Many2many(
+        'cc.textile.bundle',
+        string='Member Sets',
+        compute='_compute_member_set_ids',
+        help="Sets contained in this bundle (resolved from the bundle's components).",
+    )
+    member_set_count = fields.Integer(compute='_compute_member_set_ids')
 
     def _compute_line_count(self):
         for bundle in self:
             bundle.line_count = len(bundle.line_ids)
+
+    @api.depends('kind', 'line_ids.product_id')
+    def _compute_member_set_ids(self):
+        for bundle in self:
+            sets = self.browse()
+            product_ids = bundle.line_ids.product_id.ids
+            if bundle.kind == 'bundle' and product_ids:
+                sets = self.search([('kind', '=', 'set'), ('product_id', 'in', product_ids)])
+            bundle.member_set_ids = sets
+            bundle.member_set_count = len(sets)
+
+    @api.model
+    def _cc_textile_create_kit(self, name, price, lines, code=None, kind='bundle',
+                               categ=None, public_categs=None, publish=False,
+                               company=None, assign_barcode=True, extra_product_vals=None):
+        """Create a phantom-BoM kit product and its ``cc.textile.bundle`` wrapper.
+
+        ``lines`` is a list of dicts ``{'product_id', 'quantity', 'sequence'}`` describing the
+        kit components (storable ``product.product`` records). This is the single creation
+        primitive shared by the bottom-up bundle build wizard and the top-down bundle composer,
+        so both build kits identically. ``kind`` distinguishes a top-level bundle (lines are
+        set kits) from a set (lines are individual garment variants).
+        """
+        company = company or self.env.company
+        code = code or self.env['ir.sequence'].next_by_code('cc.textile.bundle') or _('New')
+        ProductTemplate = self.env['product.template']
+        Product = self.env['product.product']
+        ordered = sorted(lines, key=lambda line: line.get('sequence', 0))
+
+        bundle = self.create({
+            'name': name,
+            'code': code,
+            'kind': kind,
+            'company_id': company.id,
+            'line_ids': [
+                Command.create({
+                    'sequence': line.get('sequence', 10),
+                    'product_id': line['product_id'],
+                    'quantity': line.get('quantity', 1.0) or 1.0,
+                })
+                for line in ordered
+            ],
+        })
+
+        product_values = {
+            'name': name,
+            'type': 'consu',
+            'is_storable': True,
+            'sale_ok': True,
+            'purchase_ok': False,
+            'allow_out_of_stock_order': False,
+            'list_price': price,
+            'company_id': company.id,
+            'cc_textile_bundle_id': bundle.id,
+        }
+        if categ:
+            product_values['categ_id'] = categ.id
+        if public_categs is not None:
+            product_values['public_categ_ids'] = [Command.set(public_categs.ids)]
+        if 'website_published' in ProductTemplate._fields:
+            product_values['website_published'] = publish
+        if extra_product_vals:
+            product_values.update(extra_product_vals)
+
+        product_template = ProductTemplate.with_context(
+            skip_cc_textile_auto_barcode=True
+        ).create(product_values)
+        product = product_template.product_variant_id
+
+        bom = self.env['mrp.bom'].create({
+            'code': code,
+            'type': 'phantom',
+            'product_tmpl_id': product_template.id,
+            'product_id': product.id,
+            'product_qty': 1.0,
+            'product_uom_id': product_template.uom_id.id,
+            'company_id': company.id,
+            'bom_line_ids': [
+                Command.create({
+                    'product_id': line['product_id'],
+                    'product_qty': line.get('quantity', 1.0) or 1.0,
+                    'product_uom_id': Product.browse(line['product_id']).uom_id.id,
+                    'sequence': line.get('sequence', 10),
+                })
+                for line in ordered
+            ],
+        })
+        bundle.write({
+            'product_tmpl_id': product_template.id,
+            'product_id': product.id,
+            'bom_id': bom.id,
+        })
+        if assign_barcode:
+            product._cc_textile_assign_missing_barcodes()
+        return bundle
 
     @api.depends('product_tmpl_id.product_template_image_ids')
     def _compute_product_media_count(self):

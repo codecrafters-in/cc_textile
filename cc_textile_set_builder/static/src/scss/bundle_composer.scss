@@ -1,0 +1,270 @@
+.o_cc_bc {
+    padding: 16px;
+    max-width: 1100px;
+    margin: 0 auto;
+    height: 100%;
+    overflow: auto;
+
+    .o_cc_bc_loading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 48px;
+        color: #6c757d;
+    }
+
+    .o_cc_bc_title {
+        margin: 0 0 12px;
+        font-weight: 600;
+    }
+
+    .o_cc_bc_header,
+    .o_cc_bc_set {
+        background: #fff;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        padding: 14px 16px;
+        margin-bottom: 14px;
+    }
+
+    .o_cc_bc_header_fields,
+    .o_cc_bc_set_fields {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: flex-end;
+    }
+
+    .o_cc_bc_field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+
+        label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #495057;
+            margin: 0;
+        }
+
+        input[type="text"],
+        input[type="number"] {
+            border: 1px solid #ced4da;
+            border-radius: 6px;
+            padding: 6px 10px;
+            min-width: 160px;
+        }
+
+        &.o_cc_bc_grow {
+            flex: 1 1 280px;
+            input { width: 100%; }
+        }
+
+        &.o_cc_bc_checkbox {
+            label {
+                flex-direction: row;
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                font-weight: 500;
+            }
+        }
+    }
+
+    .o_cc_bc_sets_head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+
+        h3 { margin: 0; font-size: 16px; font-weight: 600; }
+    }
+
+    .o_cc_bc_set {
+        padding: 0;
+        // No overflow:hidden here — it would clip the search/colour/size dropdowns.
+
+        &.is-ok { border-left: 4px solid #198754; }
+        &.is-missing { border-left: 4px solid #ffc107; }
+    }
+
+    .o_cc_bc_set_bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 14px;
+        background: #f8f9fa;
+        border-top-left-radius: 8px;
+        border-top-right-radius: 8px;
+        flex-wrap: wrap;
+
+        .o_cc_bc_set_title { font-weight: 600; }
+
+        .o_cc_bc_caret {
+            border: 0;
+            background: transparent;
+            cursor: pointer;
+            color: #495057;
+        }
+
+        .o_cc_bc_mode {
+            display: flex;
+            gap: 10px;
+            label {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                margin: 0;
+                font-size: 13px;
+                cursor: pointer;
+            }
+        }
+
+        .o_cc_bc_qty {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            input { width: 64px; border: 1px solid #ced4da; border-radius: 6px; padding: 4px 8px; }
+        }
+
+        .o_cc_bc_status {
+            margin-left: auto;
+            font-size: 13px;
+            font-weight: 600;
+            &.is-ok { color: #198754; }
+            &.is-missing { color: #b8860b; }
+        }
+
+        .o_cc_bc_remove {
+            border: 0;
+            background: transparent;
+            color: #dc3545;
+            cursor: pointer;
+        }
+    }
+
+    .o_cc_bc_set_body {
+        padding: 14px 16px;
+    }
+
+    .o_cc_bc_search,
+    .garment,
+    td.ac {
+        position: relative;
+    }
+
+    .o_cc_bc_search input {
+        width: 100%;
+        border: 1px solid #ced4da;
+        border-radius: 6px;
+        padding: 6px 10px;
+    }
+
+    .o_cc_bc_results {
+        position: absolute;
+        z-index: 1080;
+        background: #fff;
+        border: 1px solid #ced4da;
+        border-radius: 6px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+        list-style: none;
+        margin: 2px 0 0;
+        padding: 4px;
+        width: 100%;
+        max-height: 240px;
+        overflow: auto;
+
+        li {
+            padding: 6px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            gap: 8px;
+            align-items: baseline;
+
+            &:hover { background: #eef2ff; }
+            small { color: #6c757d; }
+        }
+    }
+
+    .o_cc_bc_pill {
+        margin-left: auto;
+        font-size: 11px;
+        color: #6c757d;
+        background: #f1f3f5;
+        border-radius: 10px;
+        padding: 1px 8px;
+    }
+
+    .o_cc_bc_picked {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        margin-top: 10px;
+        .o_cc_bc_picked_lines { font-size: 13px; color: #343a40; }
+    }
+
+    .o_cc_bc_components {
+        width: 100%;
+        margin-top: 12px;
+        border-collapse: collapse;
+
+        th, td {
+            padding: 6px 8px;
+            border-bottom: 1px solid #f1f3f5;
+            text-align: left;
+            vertical-align: top;
+        }
+        th {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: #6c757d;
+        }
+        td.num, th.num { width: 86px; }
+        th.role, td:first-child { width: 110px; }
+
+        input, select {
+            width: 100%;
+            border: 1px solid #ced4da;
+            border-radius: 6px;
+            padding: 5px 8px;
+        }
+
+        .o_cc_bc_ok { color: #198754; font-size: 12px; }
+        .o_cc_bc_warn { color: #b8860b; font-size: 12px; }
+        .o_cc_bc_new { color: #0d6efd; font-size: 12px; }
+        td.ac, th.ac { width: 120px; }
+        td.variant, th.variant { min-width: 150px; }
+    }
+
+    .o_cc_bc_swatch {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        border: 1px solid rgba(0, 0, 0, 0.15);
+        vertical-align: middle;
+    }
+
+    .o_cc_bc_row_actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .o_cc_bc_add_comp { padding-left: 0; }
+
+    .o_cc_bc_footer {
+        position: sticky;
+        bottom: 0;
+        padding: 12px 0;
+        background: linear-gradient(180deg, rgba(248, 249, 250, 0) 0%, #f8f9fa 40%);
+        display: flex;
+        justify-content: flex-end;
+
+        .o_cc_bc_create { min-width: 180px; }
+    }
+}

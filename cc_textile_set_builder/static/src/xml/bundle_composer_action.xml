@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="cc_textile_set_builder.BundleComposer">
+        <div class="o_cc_bc">
+            <div t-if="state.loading" class="o_cc_bc_loading">
+                <i class="fa fa-spinner fa-spin me-2"/>
+                <span>Loading bundle composer...</span>
+            </div>
+            <t t-else="">
+                <!-- ── Bundle header ───────────────────────────────────── -->
+                <div class="o_cc_bc_header">
+                    <h2 class="o_cc_bc_title">Build Bundle</h2>
+                    <div class="o_cc_bc_header_fields">
+                        <div class="o_cc_bc_field o_cc_bc_grow">
+                            <label>Bundle name</label>
+                            <input type="text" t-model="state.bundle.name" placeholder="e.g. Design 101 — All Sizes, Red"/>
+                        </div>
+                        <div class="o_cc_bc_field">
+                            <label>Sales price</label>
+                            <input type="number" step="0.01" t-model="state.bundle.price"/>
+                        </div>
+                        <div class="o_cc_bc_field o_cc_bc_checkbox">
+                            <label>
+                                <input type="checkbox" t-model="state.bundle.publish"/>
+                                <span>Publish on website</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ── Sets ────────────────────────────────────────────── -->
+                <div class="o_cc_bc_sets">
+                    <div class="o_cc_bc_sets_head">
+                        <h3>Sets in this bundle</h3>
+                        <button class="btn btn-secondary btn-sm" t-on-click="() => this.addSet()">
+                            <i class="fa fa-plus me-1"/>Add set
+                        </button>
+                    </div>
+
+                    <t t-foreach="state.sets" t-as="setBlock" t-key="setBlock.key">
+                        <div class="o_cc_bc_set" t-att-class="{'is-ok': setStatus(setBlock) === 'ok', 'is-missing': setStatus(setBlock) !== 'ok'}">
+                            <div class="o_cc_bc_set_bar">
+                                <button class="o_cc_bc_caret" t-on-click="() => this.toggleCollapse(setBlock)">
+                                    <i class="fa" t-att-class="setBlock.collapsed ? 'fa-caret-right' : 'fa-caret-down'"/>
+                                </button>
+                                <span class="o_cc_bc_set_title" t-esc="'Set ' + (setBlock_index + 1)"/>
+                                <div class="o_cc_bc_mode">
+                                    <label>
+                                        <input type="radio" t-att-checked="setBlock.mode === 'new'"
+                                               t-on-change="() => this.setMode(setBlock, 'new')"/>
+                                        <span>New</span>
+                                    </label>
+                                    <label>
+                                        <input type="radio" t-att-checked="setBlock.mode === 'existing'"
+                                               t-on-change="() => this.setMode(setBlock, 'existing')"/>
+                                        <span>Existing</span>
+                                    </label>
+                                </div>
+                                <span class="o_cc_bc_qty">
+                                    <span>Qty</span>
+                                    <input type="number" step="1" min="1" t-model="setBlock.quantity"/>
+                                </span>
+                                <span class="o_cc_bc_status" t-att-class="setStatus(setBlock) === 'ok' ? 'is-ok' : 'is-missing'">
+                                    <t t-esc="setStatus(setBlock) === 'ok' ? '● ready' : '○ incomplete'"/>
+                                </span>
+                                <button class="o_cc_bc_remove" t-on-click="() => this.removeSet(setBlock)" title="Remove set">
+                                    <i class="fa fa-trash-o"/>
+                                </button>
+                            </div>
+
+                            <div t-if="!setBlock.collapsed" class="o_cc_bc_set_body">
+                                <!-- Existing set -->
+                                <t t-if="setBlock.mode === 'existing'">
+                                    <div class="o_cc_bc_search">
+                                        <input type="text" placeholder="Search an existing set..."
+                                               t-att-value="setBlock.existing_query"
+                                               t-on-input="(ev) => this.onExistingQuery(setBlock, ev)"/>
+                                        <ul t-if="setBlock.existing_results.length &amp;&amp; !setBlock.existing_set" class="o_cc_bc_results">
+                                            <li t-foreach="setBlock.existing_results" t-as="res" t-key="res.id"
+                                                t-on-click="() => this.pickExistingSet(setBlock, res)">
+                                                <strong t-esc="res.name"/>
+                                                <small t-esc="res.code"/>
+                                                <span class="o_cc_bc_pill" t-esc="'sellable ' + res.sellable_qty"/>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                    <div t-if="setBlock.existing_set" class="o_cc_bc_picked">
+                                        <div class="o_cc_bc_picked_lines">
+                                            <div t-foreach="setBlock.existing_set.components" t-as="c" t-key="c_index">
+                                                <t t-esc="c.quantity"/> × <t t-esc="c.name"/>
+                                            </div>
+                                        </div>
+                                        <button class="btn btn-link btn-sm" t-on-click="() => this.clearExistingSet(setBlock)">Change</button>
+                                    </div>
+                                </t>
+
+                                <!-- New set -->
+                                <t t-else="">
+                                    <div class="o_cc_bc_set_fields">
+                                        <div class="o_cc_bc_field o_cc_bc_grow">
+                                            <label>Set name</label>
+                                            <input type="text" t-model="setBlock.name" placeholder="e.g. Design 101 Red L"/>
+                                        </div>
+                                        <div class="o_cc_bc_field">
+                                            <label>Set price</label>
+                                            <input type="number" step="0.01" t-model="setBlock.price"/>
+                                        </div>
+                                    </div>
+
+                                    <table class="o_cc_bc_components">
+                                        <thead>
+                                            <tr>
+                                                <th class="role">Role</th>
+                                                <th class="garment">Garment</th>
+                                                <th class="ac">Colour</th>
+                                                <th class="ac">Size</th>
+                                                <th class="num">Price</th>
+                                                <th class="num">Qty</th>
+                                                <th class="num">On-hand</th>
+                                                <th class="variant">Variant (SKU)</th>
+                                                <th></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr t-foreach="setBlock.components" t-as="component" t-key="component.key">
+                                                <td><input type="text" t-model="component.role_name"/></td>
+                                                <td class="garment">
+                                                    <input type="text" placeholder="Type or pick garment..."
+                                                           t-att-value="component.garment_name"
+                                                           t-on-input="(ev) => this.onGarmentInput(component, ev)"
+                                                           t-on-focus="() => this.onGarmentInput(component, {target: {value: component.garment_name}})"
+                                                           t-on-blur="() => this.closeGarment(component)"/>
+                                                    <ul t-if="component.garment_open &amp;&amp; component.garment_results.length" class="o_cc_bc_results">
+                                                        <li t-foreach="component.garment_results" t-as="g" t-key="g.id"
+                                                            t-on-click="() => this.pickGarment(component, g)">
+                                                            <t t-esc="g.name"/>
+                                                        </li>
+                                                    </ul>
+                                                </td>
+                                                <td class="ac">
+                                                    <input type="text" placeholder="Colour"
+                                                           t-att-value="component.colour_name"
+                                                           t-on-input="(ev) => this.onColourInput(component, ev)"
+                                                           t-on-focus="() => { component.colour_open = true; }"
+                                                           t-on-blur="() => this.closeColour(component)"/>
+                                                    <ul t-if="component.colour_open &amp;&amp; valuesFor(state.colourAttribute, component.colour_name).length" class="o_cc_bc_results">
+                                                        <li t-foreach="valuesFor(state.colourAttribute, component.colour_name)" t-as="v" t-key="v.id"
+                                                            t-on-click="() => this.pickColour(component, v)">
+                                                            <span t-if="v.html_color" class="o_cc_bc_swatch" t-att-style="'background:' + v.html_color"/>
+                                                            <t t-esc="v.name"/>
+                                                        </li>
+                                                    </ul>
+                                                </td>
+                                                <td class="ac">
+                                                    <input type="text" placeholder="Size"
+                                                           t-att-value="component.size_name"
+                                                           t-on-input="(ev) => this.onSizeInput(component, ev)"
+                                                           t-on-focus="() => { component.size_open = true; }"
+                                                           t-on-blur="() => this.closeSize(component)"/>
+                                                    <ul t-if="component.size_open &amp;&amp; valuesFor(state.sizeAttribute, component.size_name).length" class="o_cc_bc_results">
+                                                        <li t-foreach="valuesFor(state.sizeAttribute, component.size_name)" t-as="v" t-key="v.id"
+                                                            t-on-click="() => this.pickSize(component, v)">
+                                                            <t t-esc="v.name"/>
+                                                        </li>
+                                                    </ul>
+                                                </td>
+                                                <td class="num"><input type="number" step="0.01" min="0" t-model="component.price"/></td>
+                                                <td class="num"><input type="number" step="1" min="1" t-model="component.quantity"/></td>
+                                                <td class="num"><input type="number" step="1" min="0" placeholder="—" t-model="component.on_hand_qty"/></td>
+                                                <td class="variant">
+                                                    <span t-if="component.resolved &amp;&amp; component.resolved.status === 'exists'" class="o_cc_bc_ok">
+                                                        <i class="fa fa-check me-1"/><t t-esc="component.resolved.label"/>
+                                                    </span>
+                                                    <span t-elif="component.resolved &amp;&amp; component.resolved.status === 'new_variant'" class="o_cc_bc_warn">
+                                                        <i class="fa fa-plus-circle me-1"/><t t-esc="component.resolved.label"/>
+                                                    </span>
+                                                    <span t-elif="component.resolved &amp;&amp; component.resolved.status === 'new_garment'" class="o_cc_bc_new">
+                                                        <i class="fa fa-star-o me-1"/><t t-esc="component.resolved.label"/>
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <button class="o_cc_bc_remove" t-on-click="() => this.removeComponent(setBlock, component)" title="Remove">
+                                                        <i class="fa fa-times"/>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                    <div class="o_cc_bc_row_actions">
+                                        <button class="btn btn-link btn-sm o_cc_bc_add_comp" t-on-click="() => this.addComponent(setBlock)">
+                                            <i class="fa fa-plus me-1"/>Add garment
+                                        </button>
+                                        <small class="text-muted">Type a new garment / colour / size name to create it. Price &amp; category belong to the garment (shared across its sizes).</small>
+                                    </div>
+                                </t>
+                            </div>
+                        </div>
+                    </t>
+                </div>
+
+                <!-- ── Footer ──────────────────────────────────────────── -->
+                <div class="o_cc_bc_footer">
+                    <button class="btn btn-primary o_cc_bc_create"
+                            t-att-disabled="!canCreate || state.saving"
+                            t-on-click="() => this.createBundle()">
+                        <t t-if="state.saving"><i class="fa fa-spinner fa-spin me-1"/>Creating...</t>
+                        <t t-else=""><i class="fa fa-cubes me-1"/>Create Bundle</t>
+                    </button>
+                </div>
+            </t>
+        </div>
+    </t>
+</templates>

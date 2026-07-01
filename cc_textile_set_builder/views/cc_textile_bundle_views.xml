@@ -7,6 +7,7 @@
             <list>
                 <field name="code"/>
                 <field name="name"/>
+                <field name="kind" optional="show"/>
                 <field name="product_tmpl_id"/>
                 <field name="bom_id"/>
                 <field name="barcode" optional="show"/>
@@ -175,11 +176,29 @@
         </field>
     </record>
 
+    <record id="cc_textile_bundle_view_search" model="ir.ui.view">
+        <field name="name">cc.textile.bundle.search</field>
+        <field name="model">cc.textile.bundle</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="product_tmpl_id"/>
+                <filter name="filter_bundles" string="Bundles" domain="[('kind', '=', 'bundle')]"/>
+                <filter name="filter_sets" string="Sets" domain="[('kind', '=', 'set')]"/>
+                <separator/>
+                <filter name="group_kind" string="Kit Type" context="{'group_by': 'kind'}"/>
+            </search>
+        </field>
+    </record>
+
     <record id="cc_textile_bundle_action" model="ir.actions.act_window">
         <field name="name">Textile Bundles</field>
         <field name="res_model">cc.textile.bundle</field>
         <field name="view_mode">list,kanban,form</field>
         <field name="mobile_view_mode">kanban</field>
+        <field name="search_view_id" ref="cc_textile_bundle_view_search"/>
+        <field name="context">{'search_default_filter_bundles': 1}</field>
     </record>
 
     <menuitem id="cc_textile_bundle_menu"

@@ -137,63 +137,25 @@ class CcTextileBundleBuildWizard(models.TransientModel):
                 ),
             ))
 
-        code = self.env['ir.sequence'].next_by_code('cc.textile.bundle') or _('New')
-        bundle = self.env['cc.textile.bundle'].create({
-            'name': self.bundle_name,
-            'code': code,
-            'company_id': self.company_id.id,
-            'line_ids': [
-                Command.create({
-                    'sequence': line.sequence,
+        bundle = self.env['cc.textile.bundle']._cc_textile_create_kit(
+            name=self.bundle_name,
+            price=self.bundle_price,
+            lines=[
+                {
                     'product_id': line.product_id.id,
                     'quantity': line.quantity,
-                })
-                for line in self.line_ids.sorted('sequence')
-            ],
-        })
-
-        product_values = {
-            'name': self.bundle_name,
-            'type': 'consu',
-            'is_storable': True,
-            'sale_ok': True,
-            'purchase_ok': False,
-            'allow_out_of_stock_order': False,
-            'list_price': self.bundle_price,
-            'company_id': self.company_id.id,
-            'categ_id': self.product_categ_id.id,
-            'public_categ_ids': [Command.set(self.public_categ_ids.ids)],
-            'cc_textile_bundle_id': bundle.id,
-        }
-        if 'website_published' in self.env['product.template']._fields:
-            product_values['website_published'] = self.publish_website
-        product_template = self.env['product.template'].create(product_values)
-        product = product_template.product_variant_id
-
-        bom = self.env['mrp.bom'].create({
-            'code': code,
-            'type': 'phantom',
-            'product_tmpl_id': product_template.id,
-            'product_id': product.id,
-            'product_qty': 1.0,
-            'product_uom_id': product_template.uom_id.id,
-            'company_id': self.company_id.id,
-            'bom_line_ids': [
-                Command.create({
-                    'product_id': line.product_id.id,
-                    'product_qty': line.quantity,
-                    'product_uom_id': line.product_id.uom_id.id,
                     'sequence': line.sequence,
-                })
+                }
                 for line in self.line_ids.sorted('sequence')
             ],
-        })
-        bundle.write({
-            'product_tmpl_id': product_template.id,
-            'product_id': product.id,
-            'bom_id': bom.id,
-        })
-        product._cc_textile_assign_missing_barcodes()
+            kind='bundle',
+            categ=self.product_categ_id,
+            public_categs=self.public_categ_ids,
+            publish=self.publish_website,
+            company=self.company_id,
+            assign_barcode=True,
+        )
+        product_template = bundle.product_tmpl_id
 
         return {
             'type': 'ir.actions.act_window',

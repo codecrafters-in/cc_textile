@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Top-down bundle composer: single-page OWL builder -->
+    <record id="action_cc_textile_bundle_composer" model="ir.actions.client">
+        <field name="name">Build Bundle</field>
+        <field name="tag">cc_textile_bundle_composer</field>
+    </record>
+
+    <menuitem id="cc_textile_bundle_composer_menu"
+        name="Build Bundle"
+        parent="sale.product_menu_catalog"
+        action="action_cc_textile_bundle_composer"
+        sequence="24"/>
+
+    <menuitem id="cc_textile_bundle_composer_inventory_menu"
+        name="Build Bundle"
+        parent="stock.menu_stock_inventory_control"
+        action="action_cc_textile_bundle_composer"
+        sequence="24"/>
+</odoo>
