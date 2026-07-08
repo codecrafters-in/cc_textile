@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_central_stock" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.cc.textile.central.stock</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="stock.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//block[@name='warehouse_setting_container']" position="inside">
+                <setting
+                    id="cc_textile_central_warehouse_setting"
+                    string="Central Stock Warehouse"
+                    help="Backend branch-company sale orders reserve and deliver from this warehouse while invoicing in their own company.">
+                    <field name="cc_textile_central_warehouse_id" options="{'no_create': True}"/>
+                </setting>
+            </xpath>
+        </field>
+    </record>
+</odoo>

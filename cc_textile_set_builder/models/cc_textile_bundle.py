@@ -178,7 +178,9 @@ class CcTextileBundle(models.Model):
             'type': 'consu',
             'is_storable': True,
             'sale_ok': True,
-            'purchase_ok': False,
+            # Kits are purchasable: buying a bundle/set explodes (via purchase_mrp)
+            # into the underlying garment pieces on receipt.
+            'purchase_ok': True,
             'allow_out_of_stock_order': False,
             'list_price': price,
             'company_id': company.id,
@@ -258,6 +260,50 @@ class CcTextileBundle(models.Model):
                 'name': product.with_context(display_default_code=False).display_name,
                 'quantity': line.quantity,
                 'price_unit': product.lst_price,
+            })
+        return rows
+
+    def _cc_textile_sold_set_rows(self, sold_qty, net_amount):
+        """One printable row per member set for a bundle actually sold.
+
+        Given the bundle was sold ``sold_qty`` times for a net ``net_amount``
+        (excl. tax), return a row per member set with the set's own sale price
+        as ``rate`` and the bundle's net amount distributed across the sets in
+        proportion to their list value. ``amount = disc_rate * quantity`` and
+        the set amounts sum back to ``net_amount`` exactly (the last row absorbs
+        any rounding residual), so no separate discount line is needed on the
+        printed invoice / order form.
+
+        Each row: ``{product, name, quantity, rate, disc_rate, amount, uom}``.
+        The ``product`` record is carried so a report can read further fields
+        (e.g. ``l10n_in_hsn_code``) without this module depending on l10n_in.
+        """
+        self.ensure_one()
+        weighted = []
+        total_list = 0.0
+        for line in self.line_ids.sorted('sequence'):
+            product = line.product_id
+            qty = line.quantity * sold_qty
+            rate = product.lst_price
+            list_total = rate * qty
+            total_list += list_total
+            weighted.append((product, qty, rate, list_total))
+        factor = (net_amount / total_list) if total_list else 0.0
+        rows = []
+        running = 0.0
+        last = len(weighted) - 1
+        for index, (product, qty, rate, list_total) in enumerate(weighted):
+            # Snap the final row so the set amounts sum to net_amount exactly.
+            amount = (net_amount - running) if index == last else list_total * factor
+            running += amount
+            rows.append({
+                'product': product,
+                'name': product.with_context(display_default_code=False).display_name,
+                'quantity': qty,
+                'rate': rate,
+                'disc_rate': (amount / qty) if qty else 0.0,
+                'amount': amount,
+                'uom': product.uom_id.name or '',
             })
         return rows
 

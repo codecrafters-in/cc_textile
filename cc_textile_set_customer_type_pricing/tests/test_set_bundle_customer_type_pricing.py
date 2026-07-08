@@ -287,3 +287,149 @@ class TestSetBundleCustomerTypePricing(TransactionCase):
         self.bundle.invalidate_recordset(["cc_textile_customer_type_price_summary"])
         self.assertIn("119.00", self.bundle.cc_textile_customer_type_price_summary)
         self.assertEqual(self._wizard_line(self._open_wizard(self.bundle), self.wholesaler_type).price_input, "119.00")
+
+    # ------------------------------------------------------------------
+    # Bundle composer customer-type pricing
+    # ------------------------------------------------------------------
+    def _managed_price(self, pricelist, customer_type, template, variant=False):
+        domain = [
+            ("cc_textile_customer_type_price_managed", "=", True),
+            ("cc_textile_customer_type_id", "=", customer_type.id),
+            ("pricelist_id", "=", pricelist.id),
+            ("product_tmpl_id", "=", template.id),
+        ]
+        if variant:
+            domain += [("product_id", "=", variant.id), ("applied_on", "=", "0_product_variant")]
+        else:
+            domain += [("product_id", "=", False), ("applied_on", "=", "1_product")]
+        rule = self.PricelistItem.search(domain)
+        return rule.fixed_price if rule else None
+
+    def test_composer_create_writes_customer_type_prices_at_every_level(self):
+        payload = {
+            "bundle_name": "Composer CT Bundle",
+            "bundle_price": 1000.0,
+            "bundle_ct_prices": {
+                str(self.retailer_type.id): 1100.0,
+                str(self.wholesaler_type.id): 900.0,
+            },
+            "sets": [{
+                "mode": "new",
+                "set_name": "Composer CT Set A",
+                "set_price": 500.0,
+                "set_ct_prices": {
+                    str(self.retailer_type.id): 520.0,
+                    str(self.wholesaler_type.id): 460.0,
+                },
+                "quantity": 2,
+                "components": [
+                    {
+                        "garment_name": "Composer CT Kurti",
+                        "price": 300.0,
+                        "ct_prices": {
+                            str(self.retailer_type.id): 310.0,
+                            str(self.wholesaler_type.id): 280.0,
+                        },
+                        "quantity": 1,
+                    },
+                    {
+                        "garment_name": "Composer CT Bottom",
+                        "price": 200.0,
+                        "ct_prices": {
+                            str(self.retailer_type.id): 210.0,
+                            str(self.wholesaler_type.id): 180.0,
+                        },
+                        "quantity": 1,
+                    },
+                ],
+            }],
+        }
+
+        action = self.env["cc.textile.bundle.composer"].composer_create(payload)
+
+        bundle_tmpl = self.ProductTemplate.browse(action["res_id"])
+        bundle = bundle_tmpl.cc_textile_bundle_id
+        self.assertEqual(bundle.kind, "bundle")
+        # Base prices flow straight into list_price (unchanged behaviour).
+        self.assertEqual(bundle_tmpl.list_price, 1000.0)
+
+        set_bundle = self.env["cc.textile.bundle"].search([
+            ("name", "=", "Composer CT Set A"), ("kind", "=", "set"),
+        ])
+        self.assertEqual(len(set_bundle), 1)
+        self.assertEqual(set_bundle.product_tmpl_id.list_price, 500.0)
+
+        kurti = self.env["product.product"].search([("name", "=", "Composer CT Kurti")])
+        bottom = self.env["product.product"].search([("name", "=", "Composer CT Bottom")])
+        self.assertEqual(len(kurti), 1)
+        self.assertEqual(len(bottom), 1)
+
+        # Bundle-level customer-type rules (product template).
+        self.assertEqual(
+            self._managed_price(self.retailer_pricelist, self.retailer_type, bundle_tmpl), 1100.0
+        )
+        self.assertEqual(
+            self._managed_price(self.wholesaler_pricelist, self.wholesaler_type, bundle_tmpl), 900.0
+        )
+        # Set-level rules (set product template).
+        self.assertEqual(
+            self._managed_price(self.retailer_pricelist, self.retailer_type, set_bundle.product_tmpl_id),
+            520.0,
+        )
+        self.assertEqual(
+            self._managed_price(self.wholesaler_pricelist, self.wholesaler_type, set_bundle.product_tmpl_id),
+            460.0,
+        )
+        # Piece-level rules (garment variants).
+        self.assertEqual(
+            self._managed_price(self.retailer_pricelist, self.retailer_type, kurti.product_tmpl_id, kurti),
+            310.0,
+        )
+        self.assertEqual(
+            self._managed_price(self.wholesaler_pricelist, self.wholesaler_type, bottom.product_tmpl_id, bottom),
+            180.0,
+        )
+
+        # Pricelist resolution returns the customer-type bundle price.
+        self.assertEqual(self.retailer_pricelist._get_product_price(bundle.product_id, 1.0), 1100.0)
+        self.assertEqual(self.wholesaler_pricelist._get_product_price(bundle.product_id, 1.0), 900.0)
+
+    def test_composer_create_skips_customer_types_without_pricelist(self):
+        # A customer type with no pricelist must be silently ignored (no crash).
+        vip_type = self.env.ref("cc_textile_customer_approval.customer_type_vip")
+        vip_type.pricelist_id = False
+
+        payload = {
+            "bundle_name": "Composer CT Bundle No Pricelist",
+            "bundle_price": 800.0,
+            "bundle_ct_prices": {
+                str(self.retailer_type.id): 850.0,
+                str(vip_type.id): 700.0,
+            },
+            "sets": [{
+                "mode": "new",
+                "set_name": "Composer CT Set B",
+                "set_price": 400.0,
+                "set_ct_prices": {str(self.retailer_type.id): 420.0},
+                "quantity": 1,
+                "components": [{
+                    "garment_name": "Composer CT Dupatta",
+                    "price": 400.0,
+                    "ct_prices": {str(self.retailer_type.id): 420.0},
+                    "quantity": 1,
+                }],
+            }],
+        }
+
+        action = self.env["cc.textile.bundle.composer"].composer_create(payload)
+        bundle_tmpl = self.ProductTemplate.browse(action["res_id"])
+
+        self.assertEqual(
+            self._managed_price(self.retailer_pricelist, self.retailer_type, bundle_tmpl), 850.0
+        )
+        # No rule written for the pricelist-less VIP type.
+        vip_rules = self.PricelistItem.search([
+            ("cc_textile_customer_type_id", "=", vip_type.id),
+            ("product_tmpl_id", "=", bundle_tmpl.id),
+        ])
+        self.assertFalse(vip_rules)

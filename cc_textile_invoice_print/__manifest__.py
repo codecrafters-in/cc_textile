@@ -2,7 +2,7 @@
     "name": "CC Textile Invoice & CH Print",
     "summary": "Indian textile tax-invoice print (replaces the standard invoice) and a "
     "group-gated CH 'Order Form / Estimate' print for the linked small bills.",
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.2.0",
     "category": "Accounting/Accounting",
     "author": "CodeCrafters",
     "license": "LGPL-3",
@@ -12,6 +12,7 @@
         "cc_textile_small_bills",
         "cc_textile_invoice_auto_delivery",
         "cc_textile_agent_commission",
+        "cc_textile_set_builder",
     ],
     "data": [
         "report/paperformat.xml",

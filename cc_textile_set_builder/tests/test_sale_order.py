@@ -130,6 +130,55 @@ class TestTextileSetSaleOrder(WebsiteSaleStockCommon, TransactionCase):
         picking.action_assign()
         return picking
 
+    def test_bundle_sold_set_rows_distribute_to_net_amount(self):
+        """A sold bundle expands into one row per set: the set's own price is
+        the Rate, and the bundle's net amount is distributed across the sets by
+        list value so the amounts sum to it exactly (amount = disc_rate * qty)."""
+        set_a = self._create_product(name='Kurti Set', is_storable=True, list_price=400.0)
+        set_b = self._create_product(name='Palazzo Set', is_storable=True, list_price=700.0)
+        bundle = self.env['cc.textile.bundle'].create({
+            'name': 'Diwali Bundle',
+            'code': 'TEST-BUNDLE-ROWS',
+            'kind': 'bundle',
+            'line_ids': [
+                Command.create({'product_id': set_a.id, 'quantity': 1.0}),
+                Command.create({'product_id': set_b.id, 'quantity': 2.0}),
+            ],
+        })
+
+        # 3 bundles sold for a net 3000 (list value would be 3*(400+2*700)=5400).
+        rows = bundle._cc_textile_sold_set_rows(sold_qty=3, net_amount=3000.0)
+
+        self.assertEqual(len(rows), 2)
+        # Rate = each set's own list price.
+        self.assertEqual([r['rate'] for r in rows], [400.0, 700.0])
+        # Qty = set qty in bundle * bundles sold.
+        self.assertEqual([r['quantity'] for r in rows], [3.0, 6.0])
+        # Amounts sum to the sold net amount exactly (last row absorbs residual).
+        self.assertAlmostEqual(sum(r['amount'] for r in rows), 3000.0, places=2)
+        # amount == disc_rate * qty on every row.
+        for r in rows:
+            self.assertAlmostEqual(r['disc_rate'] * r['quantity'], r['amount'], places=6)
+        # Distributed by list value: set A share = 1200 * 3000/5400.
+        self.assertAlmostEqual(rows[0]['amount'], 1200.0 * 3000.0 / 5400.0, places=2)
+
+    def test_bundle_sold_set_rows_zero_list_value(self):
+        """When every set is free the distribution factor is zero, not a
+        ZeroDivisionError, and all amounts are zero."""
+        free_set = self._create_product(name='Free Set', is_storable=True, list_price=0.0)
+        bundle = self.env['cc.textile.bundle'].create({
+            'name': 'Free Bundle',
+            'code': 'TEST-BUNDLE-FREE',
+            'kind': 'bundle',
+            'line_ids': [Command.create({'product_id': free_set.id, 'quantity': 1.0})],
+        })
+
+        rows = bundle._cc_textile_sold_set_rows(sold_qty=1, net_amount=0.0)
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['amount'], 0.0)
+        self.assertEqual(rows[0]['disc_rate'], 0.0)
+
     def _create_normal_delivery(self):
         product = self._create_product(name='Normal Product', is_storable=True)
         self._add_product_qty_to_wh(product.id, 10, self.warehouse.lot_stock_id.id)

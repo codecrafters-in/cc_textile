@@ -17,7 +17,13 @@
                         </div>
                         <div class="o_cc_bc_field">
                             <label>Sales price</label>
-                            <input type="number" step="0.01" t-model="state.bundle.price"/>
+                            <input type="number" step="0.01"
+                                   t-att-value="state.bundle.price"
+                                   t-on-input="(ev) => this.onBundlePriceInput(ev)"/>
+                            <small t-if="state.bundle.price_overridden" class="o_cc_bc_manual">
+                                manual ·
+                                <a href="#" t-on-click.prevent="() => this.resetBundlePrice()">reset to auto</a>
+                            </small>
                         </div>
                         <div class="o_cc_bc_field o_cc_bc_checkbox">
                             <label>
@@ -25,6 +31,33 @@
                                 <span>Publish on website</span>
                             </label>
                         </div>
+                    </div>
+
+                    <!-- Bundle-level customer-type totals -->
+                    <div t-if="state.customerTypes.length" class="o_cc_bc_ct_block">
+                        <div class="o_cc_bc_ct_title">Customer type prices</div>
+                        <table class="o_cc_bc_ct_grid">
+                            <thead>
+                                <tr>
+                                    <th></th>
+                                    <th t-foreach="state.customerTypes" t-as="ct" t-key="ct.id" class="num" t-esc="ct.name"/>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="o_cc_bc_ct_total">
+                                    <td>Bundle total</td>
+                                    <td t-foreach="state.customerTypes" t-as="ct" t-key="ct.id" class="num">
+                                        <div class="o_cc_bc_ct_cell">
+                                            <input type="number" step="0.01" min="0"
+                                                   t-att-value="state.bundle.ct_prices[ct.id]"
+                                                   t-on-input="(ev) => this.onBundleCtInput(ct, ev)"/>
+                                            <a t-if="state.bundle.ct_overridden[ct.id]" href="#" class="o_cc_bc_reset"
+                                               t-on-click.prevent="() => this.resetBundleCt(ct)" title="Reset to auto">↺</a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
 
@@ -58,7 +91,9 @@
                                 </div>
                                 <span class="o_cc_bc_qty">
                                     <span>Qty</span>
-                                    <input type="number" step="1" min="1" t-model="setBlock.quantity"/>
+                                    <input type="number" step="1" min="1"
+                                           t-att-value="setBlock.quantity"
+                                           t-on-input="(ev) => this.onSetQtyInput(setBlock, ev)"/>
                                 </span>
                                 <span class="o_cc_bc_status" t-att-class="setStatus(setBlock) === 'ok' ? 'is-ok' : 'is-missing'">
                                     <t t-esc="setStatus(setBlock) === 'ok' ? '● ready' : '○ incomplete'"/>
@@ -103,7 +138,13 @@
                                         </div>
                                         <div class="o_cc_bc_field">
                                             <label>Set price</label>
-                                            <input type="number" step="0.01" t-model="setBlock.price"/>
+                                            <input type="number" step="0.01"
+                                                   t-att-value="setBlock.price"
+                                                   t-on-input="(ev) => this.onSetPriceInput(setBlock, ev)"/>
+                                            <small t-if="setBlock.price_overridden" class="o_cc_bc_manual">
+                                                manual ·
+                                                <a href="#" t-on-click.prevent="() => this.resetSetPrice(setBlock)">reset to auto</a>
+                                            </small>
                                         </div>
                                     </div>
 
@@ -164,8 +205,12 @@
                                                         </li>
                                                     </ul>
                                                 </td>
-                                                <td class="num"><input type="number" step="0.01" min="0" t-model="component.price"/></td>
-                                                <td class="num"><input type="number" step="1" min="1" t-model="component.quantity"/></td>
+                                                <td class="num"><input type="number" step="0.01" min="0"
+                                                       t-att-value="component.price"
+                                                       t-on-input="(ev) => this.onComponentPriceInput(component, ev)"/></td>
+                                                <td class="num"><input type="number" step="1" min="1"
+                                                       t-att-value="component.quantity"
+                                                       t-on-input="(ev) => this.onComponentQtyInput(component, ev)"/></td>
                                                 <td class="num"><input type="number" step="1" min="0" placeholder="—" t-model="component.on_hand_qty"/></td>
                                                 <td class="variant">
                                                     <span t-if="component.resolved &amp;&amp; component.resolved.status === 'exists'" class="o_cc_bc_ok">
@@ -191,6 +236,45 @@
                                             <i class="fa fa-plus me-1"/>Add garment
                                         </button>
                                         <small class="text-muted">Type a new garment / colour / size name to create it. Price &amp; category belong to the garment (shared across its sizes).</small>
+                                    </div>
+
+                                    <!-- Per-set customer-type prices (piece rows + set total) -->
+                                    <div t-if="state.customerTypes.length" class="o_cc_bc_ct_block">
+                                        <div class="o_cc_bc_ct_title">Customer type prices</div>
+                                        <table class="o_cc_bc_ct_grid">
+                                            <thead>
+                                                <tr>
+                                                    <th>Piece</th>
+                                                    <th t-foreach="state.customerTypes" t-as="ct" t-key="ct.id" class="num" t-esc="ct.name"/>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr t-foreach="setBlock.components" t-as="component" t-key="component.key">
+                                                    <td class="o_cc_bc_ct_label" t-esc="component.garment_name || component.role_name || 'Piece'"/>
+                                                    <td t-foreach="state.customerTypes" t-as="ct" t-key="ct.id" class="num">
+                                                        <div class="o_cc_bc_ct_cell">
+                                                            <input type="number" step="0.01" min="0"
+                                                                   t-att-value="component.ct_prices[ct.id]"
+                                                                   t-on-input="(ev) => this.onComponentCtInput(component, ct, ev)"/>
+                                                            <a t-if="component.ct_overridden[ct.id]" href="#" class="o_cc_bc_reset"
+                                                               t-on-click.prevent="() => this.resetComponentCt(component, ct)" title="Reset to auto">↺</a>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                                <tr class="o_cc_bc_ct_total">
+                                                    <td>Set total</td>
+                                                    <td t-foreach="state.customerTypes" t-as="ct" t-key="ct.id" class="num">
+                                                        <div class="o_cc_bc_ct_cell">
+                                                            <input type="number" step="0.01" min="0"
+                                                                   t-att-value="setBlock.ct_prices[ct.id]"
+                                                                   t-on-input="(ev) => this.onSetCtInput(setBlock, ct, ev)"/>
+                                                            <a t-if="setBlock.ct_overridden[ct.id]" href="#" class="o_cc_bc_reset"
+                                                               t-on-click.prevent="() => this.resetSetCt(setBlock, ct)" title="Reset to auto">↺</a>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
                                     </div>
                                 </t>
                             </div>

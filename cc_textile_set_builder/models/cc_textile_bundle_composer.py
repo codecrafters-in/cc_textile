@@ -83,7 +83,18 @@ class CcTextileBundleComposer(models.TransientModel):
             ),
             'public_categ_ids': bundle_public.ids if bundle_public else [],
             'currency_symbol': self.env.company.currency_id.symbol or '',
+            'customer_types': self._cc_textile_composer_customer_types(),
         }
+
+    @api.model
+    def _cc_textile_composer_customer_types(self):
+        """Active customer types the composer should price for.
+
+        Base returns nothing; ``cc_textile_set_customer_type_pricing`` overrides
+        this to expose the customer types that own a pricelist. Each entry is a
+        JSON-friendly dict ``{'id', 'name', 'currency_symbol'}``.
+        """
+        return []
 
     @api.model
     def _cc_textile_garment_payload(self, templates):
@@ -129,6 +140,7 @@ class CcTextileBundleComposer(models.TransientModel):
                 'price': textile_set.list_price,
                 'product_id': textile_set.product_id.id,
                 'sellable_qty': textile_set.sellable_qty,
+                'ct_prices': self._cc_textile_composer_set_ct_prices(textile_set),
                 'components': [
                     {'name': line.product_id.display_name, 'quantity': line.quantity}
                     for line in textile_set.line_ids.sorted('sequence')
@@ -136,6 +148,17 @@ class CcTextileBundleComposer(models.TransientModel):
             }
             for textile_set in sets
         ]
+
+    @api.model
+    def _cc_textile_composer_set_ct_prices(self, textile_set):
+        """Per-customer-type price of an existing set, keyed by customer type id.
+
+        Used to seed the bundle roll-up when an existing set is added. Base has
+        no customer types, so it returns an empty mapping;
+        ``cc_textile_set_customer_type_pricing`` fills it from the set product's
+        effective pricelist prices.
+        """
+        return {}
 
     # ------------------------------------------------------------------
     # Attribute value + garment resolution (by id or by name)
@@ -314,7 +337,35 @@ class CcTextileBundleComposer(models.TransientModel):
     # ------------------------------------------------------------------
     @api.model
     def composer_create(self, payload):
-        payload = payload or {}
+        """Create the whole Bundle -> Sets -> pieces chain, then price it.
+
+        Creation (``_cc_textile_composer_build``) and pricing
+        (``_cc_textile_composer_after_create``) are separate steps so that
+        ``cc_textile_set_customer_type_pricing`` can layer per-customer-type
+        pricelist rules on top without re-implementing the build.
+        """
+        build_result = self._cc_textile_composer_build(payload or {})
+        self._cc_textile_composer_after_create(build_result, payload or {})
+
+        bundle = build_result['bundle']
+        return {
+            'type': 'ir.actions.act_window',
+            'name': bundle.product_tmpl_id.display_name,
+            'res_model': 'product.template',
+            'res_id': bundle.product_tmpl_id.id,
+            'view_mode': 'form',
+            'views': [[False, 'form']],
+        }
+
+    @api.model
+    def _cc_textile_composer_build(self, payload):
+        """Build the kit chain and return a structured map of what was created.
+
+        Returns ``{'bundle': <bundle>, 'sets': [{'payload', 'set_bundle',
+        'components': [{'payload', 'variant'}]}]}``. ``components`` is empty for
+        existing-set rows. The map lets the pricing hook correlate each payload
+        level (piece / set / bundle) with the created product it must price.
+        """
         bundle_name = (payload.get('bundle_name') or '').strip()
         if not bundle_name:
             raise UserError(_('Enter a bundle name.'))
@@ -341,9 +392,11 @@ class CcTextileBundleComposer(models.TransientModel):
         garment_cache = {}
         new_sets = Bundle
         set_kit_lines = []
+        set_results = []
         sequence = 10
 
         for set_data in sets:
+            component_results = []
             if (set_data.get('mode') or 'new') == 'existing':
                 set_bundle = Bundle.browse(set_data.get('existing_set_id')).exists()
                 if not set_bundle or set_bundle.kind != 'set' or not set_bundle.product_id:
@@ -388,6 +441,7 @@ class CcTextileBundleComposer(models.TransientModel):
                         'quantity': quantity,
                         'sequence': comp_sequence,
                     })
+                    component_results.append({'payload': component, 'variant': variant})
                     comp_sequence += 10
 
                     on_hand = component.get('on_hand_qty')
@@ -410,6 +464,11 @@ class CcTextileBundleComposer(models.TransientModel):
                 new_sets |= set_bundle
                 kit_product = set_bundle.product_id
 
+            set_results.append({
+                'payload': set_data,
+                'set_bundle': set_bundle,
+                'components': component_results,
+            })
             set_kit_lines.append({
                 'product_id': kit_product.id,
                 'quantity': set_data.get('quantity') or 1.0,
@@ -435,11 +494,14 @@ class CcTextileBundleComposer(models.TransientModel):
         products = bundle.product_id | new_sets.mapped('product_id')
         products._cc_textile_assign_missing_barcodes()
 
-        return {
-            'type': 'ir.actions.act_window',
-            'name': bundle.product_tmpl_id.display_name,
-            'res_model': 'product.template',
-            'res_id': bundle.product_tmpl_id.id,
-            'view_mode': 'form',
-            'views': [[False, 'form']],
-        }
+        return {'bundle': bundle, 'sets': set_results}
+
+    @api.model
+    def _cc_textile_composer_after_create(self, build_result, payload):
+        """Post-creation hook. No-op in the base module.
+
+        ``cc_textile_set_customer_type_pricing`` overrides this to write managed
+        customer-type pricelist rules for the bundle, its new sets and their
+        garment variants using the ``*_ct_prices`` entries in ``payload``.
+        """
+        return

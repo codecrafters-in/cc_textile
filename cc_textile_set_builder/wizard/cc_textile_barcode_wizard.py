@@ -1,3 +1,5 @@
+import json
+
 from odoo import _, api, fields, models
 from odoo.fields import Command
 from odoo.exceptions import UserError
@@ -11,19 +13,56 @@ class CcTextileBarcodeWizard(models.TransientModel):
     line_ids = fields.One2many('cc.textile.barcode.wizard.line', 'wizard_id', string='Barcodes')
     product_count = fields.Integer(string='Products', compute='_compute_counts')
     missing_count = fields.Integer(string='Need Barcode', compute='_compute_counts')
-    label_quantity = fields.Integer(string='Label Quantity', default=1)
 
     @api.model
     def default_get(self, fields_list):
         values = super().default_get(fields_list)
         products = self.env['product.product'].browse(self.env.context.get('default_product_ids') or [])
         products = products._cc_textile_get_barcode_products()
+        default_quantities = self._cc_textile_default_label_quantities(products)
         values['product_ids'] = [Command.set(products.ids)]
         values['line_ids'] = [
-            Command.create(self._prepare_line_values(product))
+            Command.create({
+                **self._prepare_line_values(product),
+                'label_quantity': default_quantities.get(product.id, 0),
+            })
             for product in products.sorted(lambda product: (product.display_name, product.id))
         ]
         return values
+
+    def _cc_textile_default_label_quantities(self, products):
+        """Cascade the print-label default quantity across ``products``.
+
+        Kits are allocated on-hand stock top-down (bundles first, then sets,
+        then loose pieces) so a component's stock is never counted twice: each
+        kit gets ``min(floor(available_leaf / qty_per_kit))`` and the leaves it
+        consumes are deducted before the next, lower-level product is served.
+        A loose piece simply gets its remaining on-hand quantity. Returns
+        ``{product_id: int_qty}``.
+        """
+        Product = self.env['product.product']
+        explosions = {
+            product.id: product._cc_textile_explode_leaf_quantities()
+            for product in products
+        }
+        leaf_ids = set()
+        for explosion in explosions.values():
+            leaf_ids.update(explosion)
+        available = {leaf.id: leaf.qty_available for leaf in Product.browse(list(leaf_ids))}
+        result = {}
+        for product in products.sorted(key=lambda product: -product._cc_textile_kit_level()):
+            explosion = explosions[product.id]
+            qty = None
+            for leaf_id, per_unit in explosion.items():
+                if per_unit <= 0:
+                    continue
+                can_make = int(available.get(leaf_id, 0.0) // per_unit)
+                qty = can_make if qty is None else min(qty, can_make)
+            qty = max(qty or 0, 0)
+            for leaf_id, per_unit in explosion.items():
+                available[leaf_id] = available.get(leaf_id, 0.0) - qty * per_unit
+            result[product.id] = qty
+        return result
 
     @api.depends('line_ids.status')
     def _compute_counts(self):
@@ -45,6 +84,7 @@ class CcTextileBarcodeWizard(models.TransientModel):
             'new_barcode': product._cc_textile_next_available_barcode() if needs_change else False,
             'status': status,
             'include': needs_change,
+            'available_qty': product.qty_available,
         }
 
     def _selected_lines(self):
@@ -106,14 +146,30 @@ class CcTextileBarcodeWizard(models.TransientModel):
             saved_lines |= line
         return saved_lines
 
+    def action_recompute_quantities(self):
+        self.ensure_one()
+        lines = self.line_ids.filtered('include')
+        if lines:
+            default_quantities = self._cc_textile_default_label_quantities(lines.mapped('product_id'))
+            for line in lines:
+                line.label_quantity = default_quantities.get(line.product_id.id, 0)
+        return self._action_reload()
+
     def _label_action_for_lines(self, lines):
-        if self.label_quantity <= 0:
-            raise UserError(_('Label quantity must be positive.'))
-        missing_products = lines.mapped('product_id').filtered(lambda product: not product.barcode)
+        lines_to_print = lines.filtered(lambda line: line.label_quantity and line.label_quantity > 0)
+        if not lines_to_print:
+            raise UserError(_('Set a positive print quantity for at least one product.'))
+        missing_products = lines_to_print.mapped('product_id').filtered(lambda product: not product.barcode)
         if missing_products:
             raise UserError(_('Save a barcode before printing labels for %s.', missing_products[0].display_name))
-        action = lines.mapped('product_id').action_open_label_layout()
-        action['context'] = dict(action.get('context', {}), default_custom_quantity=self.label_quantity)
+        quantity_by_product = {
+            line.product_id.id: int(line.label_quantity) for line in lines_to_print
+        }
+        action = lines_to_print.mapped('product_id').action_open_label_layout()
+        action['context'] = dict(
+            action.get('context', {}),
+            default_cc_textile_quantity_json=json.dumps(quantity_by_product),
+        )
         return action
 
     def _refresh_lines(self):
@@ -160,3 +216,15 @@ class CcTextileBarcodeWizardLine(models.TransientModel):
         readonly=True,
     )
     include = fields.Boolean(string='Select', default=True)
+    available_qty = fields.Float(
+        string='On Hand / Buildable',
+        readonly=True,
+        digits='Product Unit',
+        help='On-hand quantity for a piece, or buildable quantity for a kit.',
+    )
+    label_quantity = fields.Integer(
+        string='Print Qty',
+        default=0,
+        help='Number of labels to print for this product. Defaults to the '
+             'calculated available quantity and can be edited.',
+    )

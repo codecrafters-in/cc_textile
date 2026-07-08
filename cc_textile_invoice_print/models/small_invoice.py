@@ -17,9 +17,30 @@ class CcTextileSmallInvoice(models.Model):
         ])
         return sum(others.mapped("remaining_amount"))
 
-    # Ruled-grid capacities for the CH order form (no tax block -> a few more
-    # rows than the tax invoice). Tuned so the footer lands at the bottom.
-    CC_TEXTILE_ORDER_SLOTS = {"single": 24}
+    def _cc_textile_print_rows(self):
+        """Printable item rows for the CH order form.
 
-    def _cc_textile_statement_blank_rows(self, line_count):
-        return max(0, self.CC_TEXTILE_ORDER_SLOTS["single"] - line_count)
+        Mirrors ``account.move._cc_textile_print_rows``: a bundle line expands
+        into one row per member set (set price as Rate, the line's billed net
+        amount distributed as Disc. Rate / Amount); other lines are emitted
+        as-is. Uses ``small_bill_amount`` as each line's net amount."""
+        self.ensure_one()
+        rows = []
+        for line in self.line_ids:
+            bundle = line.product_id.product_tmpl_id.cc_textile_bundle_id
+            if bundle and bundle.kind == "bundle":
+                rows += bundle._cc_textile_sold_set_rows(
+                    line.quantity, line.small_bill_amount
+                )
+            else:
+                qty = line.quantity
+                rows.append({
+                    "product": line.product_id,
+                    "name": line.name,
+                    "quantity": qty,
+                    "rate": line.price_unit,
+                    "disc_rate": (line.small_bill_amount / qty) if qty else 0.0,
+                    "amount": line.small_bill_amount,
+                    "uom": line.product_uom_id.name or "",
+                })
+        return rows

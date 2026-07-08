@@ -129,6 +129,65 @@ class ProductProduct(models.Model):
     def _cc_textile_get_barcode_products(self):
         return self.exists().filtered(lambda product: product.type != 'service')
 
+    def _cc_textile_kit_level(self):
+        """Depth of this product in the piece -> set -> bundle hierarchy.
+
+        2 for a bundle kit, 1 for a set kit (bundle ``kind='set'`` or a combo
+        set option), 0 for a loose piece. Used to allocate shared stock
+        top-down when computing default label quantities.
+        """
+        self.ensure_one()
+        template = self.product_tmpl_id
+        bundle = template.cc_textile_bundle_id
+        if bundle:
+            return 2 if bundle.kind == 'bundle' else 1
+        if template.cc_textile_set_option_id:
+            return 1
+        return 0
+
+    def _cc_textile_explode_leaf_quantities(self, factor=1.0, _seen=None):
+        """Explode a kit product down to its leaf pieces.
+
+        Returns ``{leaf_product_id: qty_per_unit}``. Bundles explode through
+        their member sets, sets through their garment pieces (via the module's
+        own ``cc.textile.bundle.line`` records); combo set options explode via
+        their phantom BoM lines. A loose piece (or any product with no kit
+        definition) explodes to ``{self.id: factor}``.
+        """
+        self.ensure_one()
+        if _seen is None:
+            _seen = frozenset()
+        if self.id in _seen:
+            # Cycle guard: treat as a leaf so recursion terminates.
+            return {self.id: factor}
+        template = self.product_tmpl_id
+        bundle = template.cc_textile_bundle_id
+        option = template.cc_textile_set_option_id
+        result = {}
+        if bundle and bundle.line_ids:
+            child_seen = _seen | {self.id}
+            for line in bundle.line_ids:
+                component = line.product_id
+                if not component:
+                    continue
+                for pid, qty in component._cc_textile_explode_leaf_quantities(
+                    factor * line.quantity, child_seen,
+                ).items():
+                    result[pid] = result.get(pid, 0.0) + qty
+            return result or {self.id: factor}
+        if option and option.bom_id and option.bom_id.bom_line_ids:
+            child_seen = _seen | {self.id}
+            for bom_line in option.bom_id.bom_line_ids:
+                component = bom_line.product_id
+                if not component:
+                    continue
+                for pid, qty in component._cc_textile_explode_leaf_quantities(
+                    factor * bom_line.product_qty, child_seen,
+                ).items():
+                    result[pid] = result.get(pid, 0.0) + qty
+            return result or {self.id: factor}
+        return {self.id: factor}
+
     def _cc_textile_assign_missing_barcodes(self, regenerate=False):
         products = self._cc_textile_get_barcode_products()
         if regenerate:

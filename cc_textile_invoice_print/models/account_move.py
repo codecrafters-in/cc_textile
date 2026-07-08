@@ -47,35 +47,37 @@ class AccountMove(models.Model):
         self.ensure_one()
         return self.partner_bank_id or self.company_id.bank_ids[:1]
 
-    # Ruled-grid capacities (in line-rows), tuned so the bottom block lands at
-    # the bottom of the (last) page. SINGLE = items that fill a single page
-    # (header + items + bottom block); PAGE1 = items on page 1 of a multi-page
-    # doc (header, no bottom block); CONT = items on a full continuation page
-    # (no header/bottom block); LAST = items on the last page (bottom block, no
-    # header).
-    CC_TEXTILE_INVOICE_SLOTS = {"single": 18}
+    def _cc_textile_print_rows(self):
+        """Printable item rows for the tax invoice.
 
-    def _cc_textile_statement_blank_rows(self, line_count):
-        """Blank ruled rows so a single-page invoice fills down and the bottom
-        block lands at the bottom. On multi-page invoices the items flow and the
-        bottom block follows on the last page (no blank padding)."""
-        return max(0, self.CC_TEXTILE_INVOICE_SLOTS["single"] - line_count)
-
-    def _cc_textile_statement_used_rows(self, lines):
-        """Ruled rows the printed item lines visually occupy.
-
-        A description can span several text lines (e.g. a bundle that lists its
-        component products), so it consumes more than one ruled row. A 9.5mm
-        ruled row fits about two 13px text lines, so each line costs one row per
-        two text lines (rounded up). Estimating the height this way keeps the
-        blank padding accurate: it stops a tall bundle line from pushing the
-        bottom block onto the next page, without over-reserving height and
-        leaving a gap below the footer."""
-        used = 0
+        A bundle line expands into one row per member set (the set's own price
+        as Rate, and the bundle's net amount distributed across the sets as the
+        Disc. Rate / Amount); every other line is emitted as-is. The ``kind``
+        check is required because member-set kit products also carry
+        ``cc_textile_bundle_id`` (pointing at their own ``kind='set'`` record)."""
+        self.ensure_one()
+        rows = []
+        lines = self.invoice_line_ids.filtered(
+            lambda l: l.display_type in (False, "product")
+        )
         for line in lines:
-            text_lines = (line.name or "").count("\n") + 1
-            used += max(1, (text_lines + 1) // 2)
-        return used
+            bundle = line.product_id.product_tmpl_id.cc_textile_bundle_id
+            if bundle and bundle.kind == "bundle":
+                rows += bundle._cc_textile_sold_set_rows(
+                    line.quantity, line.price_subtotal
+                )
+            else:
+                qty = line.quantity
+                rows.append({
+                    "product": line.product_id,
+                    "name": line.name,
+                    "quantity": qty,
+                    "rate": line.price_unit,
+                    "disc_rate": (line.price_subtotal / qty) if qty else 0.0,
+                    "amount": line.price_subtotal,
+                    "uom": line.product_uom_id.name or "",
+                })
+        return rows
 
     def _cc_textile_previous_outstanding(self):
         """Customer's open receivable from OTHER posted invoices (excluding this

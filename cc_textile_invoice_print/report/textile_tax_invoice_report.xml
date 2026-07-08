@@ -19,13 +19,12 @@
         <t t-set="company" t-value="o.company_id"/>
         <t t-set="partner" t-value="o.partner_id"/>
         <t t-set="shipping" t-value="o.partner_shipping_id or o.partner_id"/>
-        <t t-set="lines" t-value="o.invoice_line_ids.filtered(lambda l: l.display_type in (False, 'product'))"/>
+        <t t-set="rows" t-value="o._cc_textile_print_rows()"/>
         <t t-set="bank" t-value="o._cc_textile_company_bank()"/>
         <t t-set="agent" t-value="o._cc_textile_invoice_agent()"/>
         <t t-set="cur" t-value="o.currency_id"/>
         <t t-set="money" t-value="{'widget': 'monetary', 'display_currency': cur}"/>
         <t t-set="prev_out" t-value="o._cc_textile_previous_outstanding()"/>
-        <t t-set="blank_rows" t-value="o._cc_textile_statement_blank_rows(o._cc_textile_statement_used_rows(lines))"/>
         <div class="article" t-att-data-oe-model="o and o._name" t-att-data-oe-id="o and o.id" t-att-data-oe-lang="o and o.env.context.get('lang')">
             <style>
                 .cc_ti { font-family: "Noto Sans", sans-serif; font-size: 13px; color: #1a1a1a; }
@@ -119,32 +118,32 @@
                     <thead>
                         <tr>
                             <th width="4%">No</th>
-                            <th width="11%">HSN</th>
+                            <th width="10%">HSN</th>
                             <th>Description</th>
-                            <th width="8%">Qty</th>
-                            <th width="8%">UOM</th>
-                            <th width="13%">Rate</th>
-                            <th width="15%">Amount</th>
+                            <th width="7%">Qty</th>
+                            <th width="7%">UOM</th>
+                            <th width="12%">Rate</th>
+                            <th width="12%">Disc. Rate</th>
+                            <th width="13%">Amount</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr t-foreach="lines" t-as="l">
-                            <td class="ctr" t-out="l_index + 1"/>
-                            <td class="ctr" t-out="l.product_id.l10n_in_hsn_code or ''"/>
-                            <td class="ld" t-out="l.name"/>
-                            <td class="num" t-out="'%.0f' % l.quantity"/>
-                            <td class="ctr" t-out="l.product_uom_id.name or ''"/>
-                            <td class="num"><span t-out="l.price_unit" t-options="money"/></td>
-                            <td class="num"><span t-out="l.price_subtotal" t-options="money"/></td>
-                        </tr>
-                        <tr t-foreach="blank_rows" t-as="b">
-                            <td>&#160;</td><td/><td/><td/><td/><td/><td/>
+                        <tr t-foreach="rows" t-as="r">
+                            <td class="ctr" t-out="r_index + 1"/>
+                            <td class="ctr" t-out="r['product'].l10n_in_hsn_code or ''"/>
+                            <td class="ld" t-out="r['name']"/>
+                            <td class="num" t-out="'%.0f' % r['quantity']"/>
+                            <td class="ctr" t-out="r['uom']"/>
+                            <td class="num"><span t-out="r['rate']" t-options="money"/></td>
+                            <td class="num"><span t-out="r['disc_rate']" t-options="money"/></td>
+                            <td class="num"><span t-out="r['amount']" t-options="money"/></td>
                         </tr>
                     </tbody>
                     <tfoot>
                         <tr class="tot">
                             <td colspan="3" class="num">TOTAL</td>
-                            <td class="num" t-out="'%.0f' % sum(lines.mapped('quantity'))"/>
+                            <td class="num" t-out="'%.0f' % sum([r['quantity'] for r in rows])"/>
+                            <td/>
                             <td/>
                             <td/>
                             <td class="num"><span t-out="o.amount_untaxed" t-options="money"/></td>

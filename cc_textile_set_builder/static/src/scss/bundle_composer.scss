@@ -257,6 +257,82 @@
 
     .o_cc_bc_add_comp { padding-left: 0; }
 
+    // Manual-override badge next to an auto-summed price field.
+    .o_cc_bc_manual {
+        font-size: 11px;
+        color: #b8860b;
+        a { color: #0d6efd; }
+    }
+
+    // Customer-type price grids (bundle-level and per-set).
+    .o_cc_bc_ct_block {
+        margin-top: 14px;
+
+        .o_cc_bc_ct_title {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: #6c757d;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+    }
+
+    .o_cc_bc_ct_grid {
+        width: 100%;
+        border-collapse: collapse;
+
+        th, td {
+            padding: 5px 8px;
+            border-bottom: 1px solid #f1f3f5;
+            text-align: left;
+            vertical-align: middle;
+        }
+        th {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: #6c757d;
+        }
+        td.num, th.num { text-align: right; }
+        td:first-child, th:first-child { width: 160px; }
+
+        .o_cc_bc_ct_label {
+            color: #343a40;
+            font-size: 13px;
+        }
+
+        .o_cc_bc_ct_cell {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            justify-content: flex-end;
+
+            input {
+                width: 96px;
+                border: 1px solid #ced4da;
+                border-radius: 6px;
+                padding: 5px 8px;
+                text-align: right;
+            }
+        }
+
+        .o_cc_bc_reset {
+            font-size: 13px;
+            line-height: 1;
+            text-decoration: none;
+            color: #6c757d;
+            &:hover { color: #0d6efd; }
+        }
+
+        tr.o_cc_bc_ct_total td {
+            font-weight: 600;
+            border-top: 2px solid #dee2e6;
+            border-bottom: none;
+            input { font-weight: 600; }
+        }
+    }
+
     .o_cc_bc_footer {
         position: sticky;
         bottom: 0;

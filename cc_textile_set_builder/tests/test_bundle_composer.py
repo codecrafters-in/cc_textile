@@ -132,6 +132,10 @@ class TestTextileBundleComposer(TransactionCase):
             set(sets.mapped('product_id').ids),
         )
 
+        # Bundle and every set kit are purchasable (buying explodes to the pieces).
+        self.assertTrue(bundle_tmpl.purchase_ok)
+        self.assertTrue(all(sets.mapped('product_tmpl_id.purchase_ok')))
+
         # A new Dupatta Red/L variant was added to the SAME garment (no duplicate product).
         self.assertGreater(len(self.dupatta.product_variant_ids), dupatta_variants_before)
         self.assertTrue(self._variant(self.dupatta, self.red, self.l))

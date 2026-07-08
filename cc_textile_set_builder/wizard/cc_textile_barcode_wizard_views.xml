@@ -11,7 +11,9 @@
                         <field name="missing_count" readonly="1"/>
                     </group>
                     <group>
-                        <field name="label_quantity"/>
+                        <button name="action_recompute_quantities" string="Recalculate Quantities"
+                                type="object" class="btn-secondary"
+                                help="Reset the Print Qty of the selected lines to the calculated available quantity."/>
                     </group>
                 </group>
                 <field name="product_ids" invisible="1"/>
@@ -21,6 +23,8 @@
                         <field name="product_id" force_save="1"/>
                         <field name="existing_barcode" optional="show" force_save="1"/>
                         <field name="new_barcode"/>
+                        <field name="available_qty" readonly="1" force_save="1"/>
+                        <field name="label_quantity"/>
                         <field name="status" invisible="1" force_save="1"/>
                     </list>
                 </field>

@@ -24,9 +24,13 @@ export class CcTextileBundleComposer extends Component {
             colourAttribute: false,
             sizeAttribute: false,
             currencySymbol: "",
+            customerTypes: [],
             bundle: {
                 name: "",
                 price: 0,
+                price_overridden: false,
+                ct_prices: {},
+                ct_overridden: {},
                 category_id: false,
                 public_categ_ids: [],
                 publish: false,
@@ -44,7 +48,9 @@ export class CcTextileBundleComposer extends Component {
             this.state.bundle.category_id = data.bundle_category ? data.bundle_category.id : false;
             this.state.bundle.public_categ_ids = data.public_categ_ids || [];
             this.state.currencySymbol = data.currency_symbol || "";
+            this.state.customerTypes = data.customer_types || [];
             this.addSet();
+            this.recomputeTotals();
             this.state.loading = false;
         });
     }
@@ -66,6 +72,8 @@ export class CcTextileBundleComposer extends Component {
             size_name: "",
             size_open: false,
             price: 0,
+            ct_prices: {},
+            ct_overridden: {},
             quantity: 1,
             on_hand_qty: "",
             resolved: null,
@@ -84,33 +92,41 @@ export class CcTextileBundleComposer extends Component {
             existing_searching: false,
             name: "",
             price: 0,
+            price_overridden: false,
+            ct_prices: {},
+            ct_overridden: {},
             components: this.defaultRoles.map((role) => this.blankComponent(role)),
         };
     }
 
     addSet() {
         this.state.sets.push(this.blankSet());
+        this.recomputeTotals();
     }
     removeSet(setBlock) {
         const idx = this.state.sets.indexOf(setBlock);
         if (idx >= 0) {
             this.state.sets.splice(idx, 1);
         }
+        this.recomputeTotals();
     }
     setMode(setBlock, mode) {
         setBlock.mode = mode;
+        this.recomputeTotals();
     }
     toggleCollapse(setBlock) {
         setBlock.collapsed = !setBlock.collapsed;
     }
     addComponent(setBlock) {
         setBlock.components.push(this.blankComponent(""));
+        this.recomputeTotals();
     }
     removeComponent(setBlock, component) {
         const idx = setBlock.components.indexOf(component);
         if (idx >= 0) {
             setBlock.components.splice(idx, 1);
         }
+        this.recomputeTotals();
     }
 
     debounce(key, fn, delay = 220) {
@@ -135,11 +151,13 @@ export class CcTextileBundleComposer extends Component {
         setBlock.existing_set = result;
         setBlock.existing_query = result.name;
         setBlock.existing_results = [];
+        this.recomputeTotals();
     }
     clearExistingSet(setBlock) {
         setBlock.existing_set = null;
         setBlock.existing_query = "";
         setBlock.existing_results = [];
+        this.recomputeTotals();
     }
 
     // ── garment picker (existing OR create-by-name) ────────────────────
@@ -173,6 +191,7 @@ export class CcTextileBundleComposer extends Component {
         if (!component.price) {
             component.price = garment.list_price || 0;
         }
+        this.recomputeTotals();
         this.resolveComponent(component);
     }
     closeGarment(component) {
@@ -252,6 +271,166 @@ export class CcTextileBundleComposer extends Component {
         }, 250);
     }
 
+    // ── pricing roll-up (base + per customer type) ─────────────────────
+    round2(value) {
+        return Math.round((parseFloat(value) || 0) * 100) / 100;
+    }
+    num(value) {
+        return parseFloat(value) || 0;
+    }
+
+    // Base price a piece contributes to its set for a given customer type.
+    // Default = the piece's base price unless that customer-type cell is overridden.
+    componentCtPrice(component, ctId) {
+        if (component.ct_overridden[ctId]) {
+            return this.num(component.ct_prices[ctId]);
+        }
+        return this.num(component.price);
+    }
+
+    // Auto set total = Σ (piece price × piece qty); existing sets use their own price.
+    setBaseTotal(setBlock) {
+        if (setBlock.mode === "existing") {
+            return setBlock.existing_set ? this.num(setBlock.existing_set.price) : 0;
+        }
+        return setBlock.components.reduce(
+            (sum, c) => sum + this.num(c.price) * this.num(c.quantity),
+            0
+        );
+    }
+    setCtBaseTotal(setBlock, ctId) {
+        if (setBlock.mode === "existing") {
+            if (!setBlock.existing_set) {
+                return 0;
+            }
+            const ctPrices = setBlock.existing_set.ct_prices || {};
+            const value = ctPrices[ctId];
+            return value === undefined || value === null
+                ? this.num(setBlock.existing_set.price)
+                : this.num(value);
+        }
+        return setBlock.components.reduce(
+            (sum, c) => sum + this.componentCtPrice(c, ctId) * this.num(c.quantity),
+            0
+        );
+    }
+
+    // Auto bundle total = Σ (effective set price × set qty).
+    bundleBaseTotal() {
+        return this.state.sets.reduce(
+            (sum, s) => sum + this.num(s.price) * this.num(s.quantity),
+            0
+        );
+    }
+    bundleCtBaseTotal(ctId) {
+        return this.state.sets.reduce(
+            (sum, s) => sum + this.num(s.ct_prices[ctId]) * this.num(s.quantity),
+            0
+        );
+    }
+
+    // Re-flow every total that the user has NOT manually overridden. Overridden
+    // fields keep their value (with a "reset to auto" affordance in the UI).
+    recomputeTotals() {
+        const cts = this.state.customerTypes;
+        for (const setBlock of this.state.sets) {
+            if (setBlock.mode !== "existing") {
+                for (const component of setBlock.components) {
+                    for (const ct of cts) {
+                        if (!component.ct_overridden[ct.id]) {
+                            component.ct_prices[ct.id] = this.round2(component.price);
+                        }
+                    }
+                }
+            }
+            if (!setBlock.price_overridden) {
+                setBlock.price = this.round2(this.setBaseTotal(setBlock));
+            }
+            for (const ct of cts) {
+                if (!setBlock.ct_overridden[ct.id]) {
+                    setBlock.ct_prices[ct.id] = this.round2(this.setCtBaseTotal(setBlock, ct.id));
+                }
+            }
+        }
+        if (!this.state.bundle.price_overridden) {
+            this.state.bundle.price = this.round2(this.bundleBaseTotal());
+        }
+        for (const ct of cts) {
+            if (!this.state.bundle.ct_overridden[ct.id]) {
+                this.state.bundle.ct_prices[ct.id] = this.round2(this.bundleCtBaseTotal(ct.id));
+            }
+        }
+    }
+
+    // ── price / quantity input handlers ────────────────────────────────
+    onComponentPriceInput(component, ev) {
+        component.price = this.num(ev.target.value);
+        this.recomputeTotals();
+    }
+    onComponentQtyInput(component, ev) {
+        component.quantity = this.num(ev.target.value);
+        this.recomputeTotals();
+    }
+    onComponentCtInput(component, ct, ev) {
+        component.ct_prices[ct.id] = this.num(ev.target.value);
+        component.ct_overridden[ct.id] = true;
+        this.recomputeTotals();
+    }
+    resetComponentCt(component, ct) {
+        component.ct_overridden[ct.id] = false;
+        this.recomputeTotals();
+    }
+
+    onSetQtyInput(setBlock, ev) {
+        setBlock.quantity = this.num(ev.target.value);
+        this.recomputeTotals();
+    }
+    onSetPriceInput(setBlock, ev) {
+        setBlock.price = this.num(ev.target.value);
+        setBlock.price_overridden = true;
+        this.recomputeTotals();
+    }
+    resetSetPrice(setBlock) {
+        setBlock.price_overridden = false;
+        this.recomputeTotals();
+    }
+    onSetCtInput(setBlock, ct, ev) {
+        setBlock.ct_prices[ct.id] = this.num(ev.target.value);
+        setBlock.ct_overridden[ct.id] = true;
+        this.recomputeTotals();
+    }
+    resetSetCt(setBlock, ct) {
+        setBlock.ct_overridden[ct.id] = false;
+        this.recomputeTotals();
+    }
+
+    onBundlePriceInput(ev) {
+        this.state.bundle.price = this.num(ev.target.value);
+        this.state.bundle.price_overridden = true;
+        this.recomputeTotals();
+    }
+    resetBundlePrice() {
+        this.state.bundle.price_overridden = false;
+        this.recomputeTotals();
+    }
+    onBundleCtInput(ct, ev) {
+        this.state.bundle.ct_prices[ct.id] = this.num(ev.target.value);
+        this.state.bundle.ct_overridden[ct.id] = true;
+        this.recomputeTotals();
+    }
+    resetBundleCt(ct) {
+        this.state.bundle.ct_overridden[ct.id] = false;
+        this.recomputeTotals();
+    }
+
+    ctPayload(dict) {
+        const out = {};
+        for (const ct of this.state.customerTypes) {
+            out[ct.id] = this.round2(dict[ct.id]);
+        }
+        return out;
+    }
+
     // ── validation ─────────────────────────────────────────────────────
     setStatus(setBlock) {
         if (setBlock.mode === "existing") {
@@ -280,6 +459,7 @@ export class CcTextileBundleComposer extends Component {
         return {
             bundle_name: this.state.bundle.name,
             bundle_price: parseFloat(this.state.bundle.price) || 0,
+            bundle_ct_prices: this.ctPayload(this.state.bundle.ct_prices),
             category_id: this.state.bundle.category_id || false,
             public_categ_ids: this.state.bundle.public_categ_ids || [],
             publish: !!this.state.bundle.publish,
@@ -295,6 +475,7 @@ export class CcTextileBundleComposer extends Component {
                     mode: "new",
                     set_name: setBlock.name,
                     set_price: parseFloat(setBlock.price) || 0,
+                    set_ct_prices: this.ctPayload(setBlock.ct_prices),
                     quantity: parseFloat(setBlock.quantity) || 1,
                     components: setBlock.components.map((component) => ({
                         role_name: component.role_name,
@@ -305,6 +486,7 @@ export class CcTextileBundleComposer extends Component {
                         size_value_id: component.size_id || false,
                         size_name: component.size_name || false,
                         price: parseFloat(component.price) || 0,
+                        ct_prices: this.ctPayload(component.ct_prices),
                         quantity: parseFloat(component.quantity) || 1,
                         on_hand_qty:
                             component.on_hand_qty === "" || component.on_hand_qty === null

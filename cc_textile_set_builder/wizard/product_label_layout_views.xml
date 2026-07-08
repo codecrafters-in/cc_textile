@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cc_textile_product_label_layout_form" model="ir.ui.view">
+        <field name="name">product.label.layout.form.cc.textile</field>
+        <field name="model">product.label.layout</field>
+        <field name="inherit_id" ref="product.product_label_layout_form"/>
+        <field name="arch" type="xml">
+            <field name="custom_quantity" position="before">
+                <field name="cc_textile_quantity_json" invisible="1"/>
+            </field>
+            <field name="custom_quantity" position="attributes">
+                <attribute name="invisible">cc_textile_quantity_json</attribute>
+            </field>
+            <field name="custom_quantity" position="after">
+                <div class="text-muted" invisible="not cc_textile_quantity_json">
+                    Quantities are set per product in the barcode wizard.
+                </div>
+            </field>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,365 @@
+from odoo import Command
+from odoo.addons.account.tests.common import AccountTestInvoicingCommon
+from odoo.tests import new_test_user, tagged
+
+
+@tagged("post_install", "-at_install", "cc_textile_central_stock")
+class TestCentralStock(AccountTestInvoicingCommon):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.central_company = cls.company_data["company"]
+        branch_data = cls.setup_other_company(name="Central Stock Branch")
+        cls.branch_company = branch_data["company"]
+
+        cls.env.user.write({
+            "company_ids": [
+                Command.link(cls.central_company.id),
+                Command.link(cls.branch_company.id),
+            ],
+            "group_ids": [
+                Command.link(cls.env.ref("sales_team.group_sale_manager").id),
+            ],
+        })
+
+        cls.central_warehouse = cls._ensure_warehouse(cls.central_company, "CEN")
+        cls.branch_warehouse = cls._ensure_warehouse(cls.branch_company, "BRN")
+
+        cls._set_central_param(cls.central_warehouse.id)
+
+        cls.customer = cls.env["res.partner"].create({
+            "name": "Central Stock Customer",
+        })
+
+    # ------------------------------------------------------------------
+    # Helpers
+    # ------------------------------------------------------------------
+    @classmethod
+    def _ensure_warehouse(cls, company, code):
+        warehouse = cls.env["stock.warehouse"].search(
+            [("company_id", "=", company.id)], limit=1
+        )
+        if not warehouse:
+            warehouse = cls.env["stock.warehouse"].with_company(company).create({
+                "name": "%s Warehouse" % company.name,
+                "code": code,
+                "company_id": company.id,
+            })
+        return warehouse
+
+    @classmethod
+    def _set_central_param(cls, warehouse_id):
+        cls.env["ir.config_parameter"].sudo().set_param(
+            "cc_textile_central_stock.central_warehouse_id",
+            warehouse_id or "",
+        )
+
+    @classmethod
+    def _product(cls, name="Central Product", price=100.0, storable=True):
+        return cls.env["product.product"].create({
+            "name": name,
+            "sale_ok": True,
+            "is_storable": storable,
+            "type": "consu" if storable else "service",
+            "invoice_policy": "order",
+            "categ_id": cls.product_category.id,
+            "taxes_id": [Command.clear()],
+            "lst_price": price,
+        })
+
+    @classmethod
+    def _seed_stock(cls, product, qty):
+        cls.env["stock.quant"]._update_available_quantity(
+            product, cls.central_warehouse.lot_stock_id, qty,
+        )
+
+    def _branch_order(self, lines):
+        """lines = list of (product, qty)."""
+        return self.env["sale.order"].create({
+            "partner_id": self.customer.id,
+            "company_id": self.branch_company.id,
+            "order_line": [
+                Command.create({
+                    "product_id": product.id,
+                    "product_uom_qty": qty,
+                    "tax_ids": [Command.clear()],
+                })
+                for product, qty in lines
+            ],
+        })
+
+    def _central_pickings(self, order):
+        return order.picking_ids.filtered(
+            lambda p: p.picking_type_code == "outgoing"
+            and p.company_id == self.central_company
+            and p.state != "cancel"
+        )
+
+    def _branch_pickings(self, order):
+        return order.picking_ids.filtered(
+            lambda p: p.company_id == self.branch_company and p.state != "cancel"
+        )
+
+    @staticmethod
+    def _post_with_lr(invoice, lr="LR-CEN-001"):
+        invoice.cc_textile_lr_no = lr
+        invoice.action_post()
+
+    # ------------------------------------------------------------------
+    # Reserve-on-create + live sync
+    # ------------------------------------------------------------------
+    def test_reserve_on_create_from_central(self):
+        product = self._product()
+        self._seed_stock(product, 10.0)
+        order = self._branch_order([(product, 3.0)])
+
+        self.assertEqual(order.company_id, self.branch_company)
+        self.assertEqual(order.state, "draft")
+        pickings = self._central_pickings(order)
+        self.assertEqual(len(pickings), 1)
+        self.assertEqual(pickings.company_id, self.central_company)
+        self.assertEqual(pickings.location_id, self.central_warehouse.lot_stock_id)
+        self.assertEqual(pickings.state, "assigned")
+        self.assertEqual(pickings.move_ids.product_uom_qty, 3.0)
+        self.assertEqual(
+            order.cc_textile_order_now_stock_warehouse_id, self.central_warehouse
+        )
+        self.assertEqual(
+            order.cc_textile_order_now_stock_company_id, self.central_company
+        )
+
+    def test_live_resync_add_line(self):
+        product_a = self._product("A")
+        product_b = self._product("B")
+        self._seed_stock(product_a, 10.0)
+        self._seed_stock(product_b, 10.0)
+        order = self._branch_order([(product_a, 2.0)])
+
+        order.write({
+            "order_line": [Command.create({
+                "product_id": product_b.id,
+                "product_uom_qty": 4.0,
+                "tax_ids": [Command.clear()],
+            })],
+        })
+
+        pickings = self._central_pickings(order)
+        self.assertEqual(len(pickings), 1)
+        moves = pickings.move_ids
+        self.assertEqual(set(moves.mapped("product_id")), {product_a, product_b})
+        self.assertEqual(moves.filtered(lambda m: m.product_id == product_b).product_uom_qty, 4.0)
+        self.assertEqual(pickings.state, "assigned")
+
+    def test_live_resync_change_qty(self):
+        product = self._product()
+        self._seed_stock(product, 20.0)
+        order = self._branch_order([(product, 2.0)])
+        move = self._central_pickings(order).move_ids
+        self.assertEqual(move.product_uom_qty, 2.0)
+
+        order.order_line.product_uom_qty = 7.0
+
+        pickings = self._central_pickings(order)
+        self.assertEqual(len(pickings.move_ids), 1)
+        self.assertEqual(pickings.move_ids.product_uom_qty, 7.0)
+        self.assertEqual(pickings.state, "assigned")
+
+    def test_live_resync_remove_line(self):
+        product_a = self._product("A")
+        product_b = self._product("B")
+        self._seed_stock(product_a, 10.0)
+        self._seed_stock(product_b, 10.0)
+        order = self._branch_order([(product_a, 2.0), (product_b, 3.0)])
+        self.assertEqual(len(self._central_pickings(order).move_ids), 2)
+
+        line_b = order.order_line.filtered(lambda sol: sol.product_id == product_b)
+        order.write({"order_line": [Command.delete(line_b.id)]})
+
+        live_moves = self._central_pickings(order).move_ids.filtered(
+            lambda m: m.state != "cancel"
+        )
+        self.assertEqual(live_moves.product_id, product_a)
+        self.assertEqual(live_moves.product_uom_qty, 2.0)
+
+    def test_company_switch_central_to_branch_reserves(self):
+        product = self._product()
+        self._seed_stock(product, 10.0)
+        # Created in the central company -> no central reservation initially.
+        order = self.env["sale.order"].create({
+            "partner_id": self.customer.id,
+            "company_id": self.central_company.id,
+            "order_line": [Command.create({
+                "product_id": product.id,
+                "product_uom_qty": 2.0,
+                "tax_ids": [Command.clear()],
+            })],
+        })
+        self.assertFalse(self._central_pickings(order))
+
+        order.company_id = self.branch_company
+        pickings = self._central_pickings(order)
+        self.assertEqual(len(pickings), 1)
+        self.assertEqual(pickings.company_id, self.central_company)
+
+    def test_company_switch_branch_to_central_tears_down(self):
+        product = self._product()
+        self._seed_stock(product, 10.0)
+        order = self._branch_order([(product, 2.0)])
+        self.assertEqual(len(self._central_pickings(order)), 1)
+
+        order.company_id = self.central_company
+        self.assertFalse(self._central_pickings(order))
+        self.assertFalse(order.cc_textile_order_now_stock_warehouse_id)
+        self.assertFalse(order.cc_textile_order_now_stock_company_id)
+
+    # ------------------------------------------------------------------
+    # Confirm / invoice / delivery
+    # ------------------------------------------------------------------
+    def test_confirm_creates_no_branch_picking(self):
+        product = self._product()
+        self._seed_stock(product, 10.0)
+        order = self._branch_order([(product, 2.0)])
+
+        order.action_confirm()
+
+        self.assertEqual(order.state, "sale")
+        self.assertEqual(len(self._central_pickings(order)), 1)
+        self.assertEqual(self._central_pickings(order).company_id, self.central_company)
+        self.assertFalse(self._branch_pickings(order))
+
+    def test_warehouse_stays_on_branch_and_confirm_passes(self):
+        product = self._product()
+        self._seed_stock(product, 10.0)
+        order = self._branch_order([(product, 2.0)])
+
+        self.assertEqual(order.warehouse_id.company_id, self.branch_company)
+        # Must not raise the _check_warehouse constraint.
+        order.action_confirm()
+        self.assertEqual(order.state, "sale")
+
+    def test_invoice_posts_in_branch_and_validates_central_delivery(self):
+        product = self._product()
+        self._seed_stock(product, 10.0)
+        order = self._branch_order([(product, 4.0)])
+        order.action_confirm()
+        picking = self._central_pickings(order)
+        self.assertEqual(picking.state, "assigned")
+
+        invoice = order._create_invoices()
+        self.assertEqual(invoice.company_id, self.branch_company)
+        self._post_with_lr(invoice)
+
+        self.assertEqual(invoice.state, "posted")
+        self.assertEqual(picking.state, "done")
+        self.assertEqual(picking.company_id, self.central_company)
+        self.assertEqual(picking.move_ids.quantity, 4.0)
+        self.assertEqual(order.order_line.qty_delivered, 4.0)
+
+    def test_partial_stock_forces_full_delivery(self):
+        product = self._product()
+        self._seed_stock(product, 1.0)
+        order = self._branch_order([(product, 5.0)])
+        order.action_confirm()
+
+        invoice = order._create_invoices()
+        self._post_with_lr(invoice)
+
+        picking = self._central_pickings(order)
+        self.assertEqual(picking.state, "done")
+        self.assertEqual(picking.move_ids.quantity, 5.0)
+        self.assertLess(
+            product.with_context(
+                warehouse_id=self.central_warehouse.id
+            ).qty_available,
+            0.0,
+        )
+
+    def test_service_only_order_has_no_picking(self):
+        service = self._product("Service", storable=False)
+        order = self._branch_order([(service, 2.0)])
+
+        self.assertFalse(self._central_pickings(order))
+        order.action_confirm()
+        invoice = order._create_invoices()
+        invoice.action_post()  # no delivery => LR No not required
+        self.assertEqual(invoice.state, "posted")
+        self.assertFalse(self._branch_pickings(order))
+
+    def test_downpayment_invoice_does_not_validate_delivery(self):
+        product = self._product()
+        self._seed_stock(product, 10.0)
+        order = self._branch_order([(product, 4.0)])
+        order.action_confirm()
+        picking = self._central_pickings(order)
+
+        downpayment = self.env["sale.advance.payment.inv"].with_context(
+            active_model="sale.order", active_ids=order.ids
+        ).create({
+            "advance_payment_method": "fixed",
+            "fixed_amount": 10.0,
+        })
+        downpayment.create_invoices()
+        dp_invoice = order.invoice_ids
+        dp_invoice.action_post()  # down-payment only => no delivery to validate
+        self.assertEqual(dp_invoice.state, "posted")
+        self.assertEqual(picking.state, "assigned")
+
+        final_invoice = order._create_invoices(final=True)
+        self._post_with_lr(final_invoice, lr="LR-CEN-002")
+        self.assertEqual(picking.state, "done")
+
+    def test_unconfigured_central_is_inert(self):
+        self._set_central_param(False)
+        product = self._product()
+        self._seed_stock(product, 10.0)
+        order = self._branch_order([(product, 2.0)])
+
+        # No central reservation; behaves like a normal branch-company order.
+        self.assertFalse(self._central_pickings(order))
+        order.action_confirm()
+        self.assertTrue(self._branch_pickings(order))
+        # restore for any later assertions in this method
+        self._set_central_param(self.central_warehouse.id)
+
+    def test_salesperson_without_central_company(self):
+        product = self._product()
+        self._seed_stock(product, 10.0)
+        restricted = new_test_user(
+            self.env,
+            login="cc_textile_central_branch_seller",
+            groups="sales_team.group_sale_salesman,stock.group_stock_user",
+            name="Branch Seller",
+            company_id=self.branch_company.id,
+        )
+        restricted.write({"company_ids": [Command.set(self.branch_company.ids)]})
+
+        order = self.env["sale.order"].with_user(restricted).create({
+            "partner_id": self.customer.id,
+            "company_id": self.branch_company.id,
+            "order_line": [Command.create({
+                "product_id": product.id,
+                "product_uom_qty": 2.0,
+                "tax_ids": [Command.clear()],
+            })],
+        })
+        pickings = self._central_pickings(order)
+        self.assertEqual(len(pickings), 1)
+        self.assertEqual(pickings.company_id, self.central_company)
+        self.assertEqual(pickings.state, "assigned")
+
+        order.with_user(restricted).action_confirm()
+        self.assertEqual(order.state, "sale")
+        self.assertFalse(self._branch_pickings(order))
+
+    def test_no_approval_flag_is_set(self):
+        product = self._product()
+        self._seed_stock(product, 10.0)
+        order = self._branch_order([(product, 2.0)])
+        self.assertFalse(order.cc_textile_order_now_requires_approval)
+        self.assertFalse(order.cc_textile_order_now_approval_state)
+        # Delivery validation is not blocked by the website approval gate.
+        order.action_confirm()
+        invoice = order._create_invoices()
+        self._post_with_lr(invoice)
+        self.assertEqual(self._central_pickings(order).state, "done")
