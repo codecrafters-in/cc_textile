@@ -1,4 +1,5 @@
-from odoo import api, models
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 
 
 class SaleOrder(models.Model):
@@ -227,9 +228,113 @@ class SaleOrder(models.Model):
             res = super(SaleOrder, other_orders).action_confirm()
         return res
 
+    # ------------------------------------------------------------------
+    # Invoice guard: no invoice unless the central delivery is fully reserved
+    # ------------------------------------------------------------------
+    def _cc_textile_central_delivery_shortfalls(self):
+        """For central branch orders, return {order: [(product, demand, reserved)]}
+        for delivery moves whose reserved quantity is below their demand.
+
+        Re-runs reservation first so newly-available central stock is counted.
+        """
+        shortfalls = {}
+        for order in self:
+            if not order._cc_textile_is_central_branch_order():
+                continue
+            pickings = order.picking_ids.filtered(
+                lambda p: p.picking_type_code == "outgoing"
+                and p.state not in ("done", "cancel")
+            )
+            if not pickings:
+                continue
+            pickings.sudo().action_assign()
+            short = []
+            for move in pickings.sudo().move_ids:
+                if move.state in ("done", "cancel"):
+                    continue
+                # move.quantity holds the reserved qty for a not-yet-done move.
+                if move.product_uom.compare(move.quantity, move.product_uom_qty) < 0:
+                    short.append(
+                        (move.product_id, move.product_uom_qty, move.quantity)
+                    )
+            if short:
+                shortfalls[order] = short
+        return shortfalls
+
+    def _cc_textile_check_central_delivery_reserved(self):
+        """Raise if a central branch order cannot fully reserve its delivery."""
+        shortfalls = self._cc_textile_central_delivery_shortfalls()
+        if not shortfalls:
+            return
+        details = []
+        for order, short in shortfalls.items():
+            for product, demand, reserved in short:
+                details.append(_(
+                    "%(order)s — %(product)s: ordered %(demand)s, only "
+                    "%(reserved)s available in the central warehouse",
+                    order=order.name,
+                    product=product.display_name,
+                    demand=demand,
+                    reserved=reserved,
+                ))
+        raise UserError(_(
+            "Not enough stock in the central warehouse to deliver, so these "
+            "orders cannot be invoiced yet:\n\n%s",
+            "\n".join(details),
+        ))
+
+    def _create_invoices(self, *args, **kwargs):
+        self._cc_textile_check_central_delivery_reserved()
+        return super()._create_invoices(*args, **kwargs)
+
 
 class SaleOrderLine(models.Model):
     _inherit = "sale.order.line"
+
+    cc_textile_line_on_hand = fields.Float(
+        string="On Hand",
+        compute="_compute_cc_textile_line_stock",
+        digits="Product Unit",
+        help="Physical quantity on hand for this product at the warehouse the "
+        "order ships from (the central warehouse for branch orders).",
+    )
+    cc_textile_line_free_qty = fields.Float(
+        string="Free Qty",
+        compute="_compute_cc_textile_line_stock",
+        digits="Product Unit",
+        help="Free-to-use quantity (on hand minus reserved) for this product at "
+        "the warehouse the order ships from.",
+    )
+
+    @api.depends(
+        "product_id",
+        "order_id.cc_textile_order_now_stock_warehouse_id",
+        "order_id.warehouse_id",
+    )
+    def _compute_cc_textile_line_stock(self):
+        # Batch by ship-from warehouse so product quantities are read once per
+        # warehouse instead of once per line.
+        by_warehouse = {}
+        for line in self:
+            line.cc_textile_line_on_hand = 0.0
+            line.cc_textile_line_free_qty = 0.0
+            warehouse = (
+                line.order_id.cc_textile_order_now_stock_warehouse_id
+                or line.order_id.warehouse_id
+            )
+            if line.product_id and line.product_id.is_storable and warehouse:
+                by_warehouse.setdefault(warehouse.id, self.browse())
+                by_warehouse[warehouse.id] |= line
+        for warehouse_id, lines in by_warehouse.items():
+            products = lines.product_id.with_context(warehouse_id=warehouse_id)
+            quantities = {
+                product.id: (product.qty_available, product.free_qty)
+                for product in products
+            }
+            for line in lines:
+                on_hand, free_qty = quantities.get(line.product_id.id, (0.0, 0.0))
+                line.cc_textile_line_on_hand = on_hand
+                line.cc_textile_line_free_qty = free_qty
 
     def write(self, vals):
         res = super().write(vals)

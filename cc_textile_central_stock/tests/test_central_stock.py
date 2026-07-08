@@ -1,4 +1,5 @@
 from odoo import Command
+from odoo.exceptions import UserError
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 from odoo.tests import new_test_user, tagged
 
@@ -256,24 +257,46 @@ class TestCentralStock(AccountTestInvoicingCommon):
         self.assertEqual(picking.move_ids.quantity, 4.0)
         self.assertEqual(order.order_line.qty_delivered, 4.0)
 
-    def test_partial_stock_forces_full_delivery(self):
+    def test_short_stock_blocks_invoice_creation(self):
+        product = self._product()
+        self._seed_stock(product, 1.0)  # only 1 available, order 5
+        order = self._branch_order([(product, 5.0)])
+        order.action_confirm()
+
+        # The central delivery can only reserve 1 of 5 -> invoicing is blocked.
+        with self.assertRaises(UserError):
+            order._create_invoices()
+
+    def test_short_stock_blocks_invoice_post_when_reservation_lost(self):
+        product = self._product()
+        self._seed_stock(product, 5.0)
+        order = self._branch_order([(product, 5.0)])
+        order.action_confirm()
+        invoice = order._create_invoices()  # fully reserved -> allowed
+
+        # Stock disappears after the invoice is created: unreserve + remove it.
+        picking = self._central_pickings(order)
+        picking.move_ids.sudo()._do_unreserve()
+        self._seed_stock(product, -5.0)
+
+        invoice.cc_textile_lr_no = "LR-CEN-SHORT"
+        with self.assertRaises(UserError):
+            invoice.action_post()
+
+    def test_short_stock_allows_invoice_once_restocked(self):
         product = self._product()
         self._seed_stock(product, 1.0)
         order = self._branch_order([(product, 5.0)])
         order.action_confirm()
+        with self.assertRaises(UserError):
+            order._create_invoices()
 
+        # Top up the central warehouse -> reservation completes -> invoice allowed.
+        self._seed_stock(product, 4.0)
         invoice = order._create_invoices()
+        self.assertEqual(invoice.company_id, self.branch_company)
         self._post_with_lr(invoice)
-
-        picking = self._central_pickings(order)
-        self.assertEqual(picking.state, "done")
-        self.assertEqual(picking.move_ids.quantity, 5.0)
-        self.assertLess(
-            product.with_context(
-                warehouse_id=self.central_warehouse.id
-            ).qty_available,
-            0.0,
-        )
+        self.assertEqual(self._central_pickings(order).state, "done")
 
     def test_service_only_order_has_no_picking(self):
         service = self._product("Service", storable=False)
@@ -363,3 +386,47 @@ class TestCentralStock(AccountTestInvoicingCommon):
         invoice = order._create_invoices()
         self._post_with_lr(invoice)
         self.assertEqual(self._central_pickings(order).state, "done")
+
+    # ------------------------------------------------------------------
+    # On Hand / Free Qty order-line columns
+    # ------------------------------------------------------------------
+    def test_line_shows_central_warehouse_qty(self):
+        product = self._product()
+        self._seed_stock(product, 10.0)
+        order = self._branch_order([(product, 3.0)])
+        line = order.order_line
+
+        self.env.invalidate_all()
+        # On Hand = physical stock at the central warehouse.
+        self.assertEqual(line.cc_textile_line_on_hand, 10.0)
+        # Free Qty is net of this order's own central reservation (3 of 10).
+        self.assertEqual(line.cc_textile_line_free_qty, 7.0)
+
+    def test_line_qty_reads_own_warehouse_for_main_order(self):
+        product = self._product()
+        self._seed_stock(product, 8.0)
+        order = self.env["sale.order"].create({
+            "partner_id": self.customer.id,
+            "company_id": self.central_company.id,
+            "order_line": [Command.create({
+                "product_id": product.id,
+                "product_uom_qty": 2.0,
+                "tax_ids": [Command.clear()],
+            })],
+        })
+        line = order.order_line
+
+        self.env.invalidate_all()
+        # Main-company order: no central decoupling, reads its own warehouse
+        # (which is the central/main warehouse), nothing reserved while draft.
+        self.assertEqual(line.cc_textile_line_on_hand, 8.0)
+        self.assertEqual(line.cc_textile_line_free_qty, 8.0)
+
+    def test_service_line_qty_is_zero(self):
+        service = self._product("Service", storable=False)
+        order = self._branch_order([(service, 2.0)])
+        line = order.order_line
+
+        self.env.invalidate_all()
+        self.assertEqual(line.cc_textile_line_on_hand, 0.0)
+        self.assertEqual(line.cc_textile_line_free_qty, 0.0)
