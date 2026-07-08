@@ -68,10 +68,9 @@
                                 <tr>
                                     <th width="5%">No</th>
                                     <th>Description</th>
-                                    <th width="12%">Quantity</th>
-                                    <th width="14%">Rate</th>
-                                    <th width="14%">Disc. Rate</th>
-                                    <th width="15%">Amount</th>
+                                    <th width="14%">Quantity</th>
+                                    <th width="16%">Rate</th>
+                                    <th width="18%">Amount</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -79,7 +78,6 @@
                                     <td class="ctr" t-out="r_index + 1"/>
                                     <td class="ld" t-out="r['name']"/>
                                     <td class="num" t-out="'%.0f' % r['quantity']"/>
-                                    <td class="num"><span t-out="r['rate']" t-options="money"/></td>
                                     <td class="num"><span t-out="r['disc_rate']" t-options="money"/></td>
                                     <td class="num"><span t-out="r['amount']" t-options="money"/></td>
                                 </tr>
@@ -88,7 +86,6 @@
                                 <tr class="tot">
                                     <td colspan="2" class="num">TOTAL</td>
                                     <td class="num" t-out="'%.0f' % sum([r['quantity'] for r in rows])"/>
-                                    <td/>
                                     <td/>
                                     <td class="num"><span t-out="o.total_amount" t-options="money"/></td>
                                 </tr>

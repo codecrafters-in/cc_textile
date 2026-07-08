@@ -118,13 +118,12 @@
                     <thead>
                         <tr>
                             <th width="4%">No</th>
-                            <th width="10%">HSN</th>
+                            <th width="11%">HSN</th>
                             <th>Description</th>
-                            <th width="7%">Qty</th>
-                            <th width="7%">UOM</th>
-                            <th width="12%">Rate</th>
-                            <th width="12%">Disc. Rate</th>
-                            <th width="13%">Amount</th>
+                            <th width="8%">Qty</th>
+                            <th width="8%">UOM</th>
+                            <th width="14%">Rate</th>
+                            <th width="15%">Amount</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -134,7 +133,6 @@
                             <td class="ld" t-out="r['name']"/>
                             <td class="num" t-out="'%.0f' % r['quantity']"/>
                             <td class="ctr" t-out="r['uom']"/>
-                            <td class="num"><span t-out="r['rate']" t-options="money"/></td>
                             <td class="num"><span t-out="r['disc_rate']" t-options="money"/></td>
                             <td class="num"><span t-out="r['amount']" t-options="money"/></td>
                         </tr>
@@ -143,7 +141,6 @@
                         <tr class="tot">
                             <td colspan="3" class="num">TOTAL</td>
                             <td class="num" t-out="'%.0f' % sum([r['quantity'] for r in rows])"/>
-                            <td/>
                             <td/>
                             <td/>
                             <td class="num"><span t-out="o.amount_untaxed" t-options="money"/></td>
