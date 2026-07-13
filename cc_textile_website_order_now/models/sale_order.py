@@ -109,10 +109,30 @@ class SaleOrder(models.Model):
             and line.product_uom_qty > 0
         )
 
+    def _cc_textile_cancel_detached_reservation_pickings(self):
+        """Cancel reservation pickings that lost their link to this order.
+
+        The reservation picking is tied to the order only through its moves'
+        ``sale_line_id``; when every linked sale line is deleted, the picking's
+        ``sale_id`` recomputes to False and it drops out of ``picking_ids``
+        while staying in ready state — silently holding the reservation. Find
+        such strays by origin and release them.
+        """
+        for order in self:
+            detached = self.env["stock.picking"].sudo().search([
+                ("origin", "=", order.name),
+                ("sale_id", "=", False),
+                ("picking_type_code", "=", "outgoing"),
+                ("state", "not in", ("done", "cancel")),
+            ]).filtered(lambda picking: not picking.move_ids.sale_line_id)
+            if detached:
+                detached.action_cancel()
+
     def _cc_textile_create_order_now_stock_reservation(self):
         for order in self:
             if order.picking_ids.filtered(lambda picking: picking.state != "cancel"):
                 continue
+            order._cc_textile_cancel_detached_reservation_pickings()
             warehouse = order.cc_textile_order_now_stock_warehouse_id
             if not warehouse:
                 raise UserError(_("Configure a website stock warehouse before reserving this order."))
@@ -337,3 +357,37 @@ class SaleOrder(models.Model):
         if "cc_textile_order_now_approval_state" in tracked_fields:
             return _("Website approval status updated")
         return super()._track_get_default_log_message(tracked_fields)
+
+
+class SaleOrderLine(models.Model):
+    _inherit = "sale.order.line"
+
+    def unlink(self):
+        # Reservation pickings created while the order is still draft (website
+        # Order Now, tablet, central stock) hang on the lines only through
+        # stock.move.sale_line_id. Deleting a line merely nulls that link, so
+        # the reservation move would survive in ready state — and once the last
+        # linked line is gone the whole picking detaches from the order and
+        # keeps stock reserved forever. Capture the moves first, release them
+        # after the deletion.
+        moves = self.env["stock.move"].sudo().search([
+            ("sale_line_id", "in", self.ids),
+            ("state", "not in", ("done", "cancel")),
+        ])
+        pickings = moves.picking_id
+        res = super().unlink()
+        moves = moves.exists().filtered(lambda move: move.state not in ("done", "cancel"))
+        if moves:
+            moves._action_cancel()
+        for picking in pickings.exists():
+            # All moves cancelled -> the picking state already computes to
+            # "cancel"; keep the cancelled moves so it stays that way (an
+            # empty picking would fall back to draft). When other lines keep
+            # the picking alive, drop our cancelled moves for a clean list.
+            if picking.state in ("done", "cancel"):
+                continue
+            if picking.move_ids.filtered(lambda move: move.state not in ("done", "cancel")):
+                (moves & picking.move_ids).filtered(lambda move: move.state == "cancel").unlink()
+            else:
+                picking.action_cancel()
+        return res

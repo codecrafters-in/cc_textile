@@ -2,7 +2,7 @@
     "name": "CC Textile Central Stock",
     "summary": "Branch sale orders reserve and deliver from the parent company's "
     "central warehouse while invoicing in their own branch company.",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Sales/Sales",
     "license": "LGPL-3",
     "author": "CodeCrafters",

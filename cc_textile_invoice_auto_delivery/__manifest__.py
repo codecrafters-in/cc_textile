@@ -3,7 +3,7 @@
     "summary": "Validate the sale order's deliveries automatically when the customer "
     "invoice is confirmed. Quantities are forced to the full demand (stock may go "
     "negative); if the delivery cannot be validated, the invoice posting is blocked.",
-    "version": "19.0.1.1.0",
+    "version": "19.0.2.0.0",
     "category": "Sales/Sales",
     "license": "LGPL-3",
     "author": "CodeCrafters",
@@ -13,8 +13,6 @@
         "account",
     ],
     "data": [
-        "security/ir.model.access.csv",
-        "data/transport_mode_data.xml",
         "views/account_move_views.xml",
     ],
     "installable": True,

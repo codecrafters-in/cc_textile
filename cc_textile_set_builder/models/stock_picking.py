@@ -47,7 +47,10 @@ class StockPicking(models.Model):
         for move in self.move_ids.filtered(lambda stock_move: stock_move.state != 'cancel'):
             kit_product = move._cc_textile_get_delivery_summary_kit_product()
             if kit_product:
-                key = (kit_product.id, move.sale_line_id.id or 0, move.bom_line_id.bom_id.id or 0)
+                # No BoM in the key: a bundle of sets (kit of kits) explodes
+                # into moves whose bom_line_id spans one BoM per nested set,
+                # yet they are all the same customer-facing product.
+                key = (kit_product.id, move.sale_line_id.id or 0)
                 group = kit_groups.setdefault(key, {
                     'type': 'kit',
                     'product': kit_product,
@@ -65,8 +68,12 @@ class StockPicking(models.Model):
         rows = []
         for group in kit_groups.values():
             moves = group['moves']
-            group['demand_qty'] = moves._cc_textile_compute_kit_quantity('product_uom_qty')
-            group['quantity'] = moves._cc_textile_compute_kit_quantity('quantity')
+            group['demand_qty'] = moves._cc_textile_compute_kit_quantity(
+                'product_uom_qty', kit_product=group['product']
+            )
+            group['quantity'] = moves._cc_textile_compute_kit_quantity(
+                'quantity', kit_product=group['product']
+            )
             group['component_count'] = len(moves.bom_line_id)
             group['status'] = self._cc_textile_get_summary_status(
                 moves, group['demand_qty'], group['quantity'], group['uom']
@@ -174,7 +181,8 @@ class StockMove(models.Model):
             return bundle.product_id
         return self.env['product.product']
 
-    def _cc_textile_compute_kit_quantity(self, quantity_field):
+    def _cc_textile_compute_kit_quantity(self, quantity_field, kit_product=None):
+        unit_factors = self._cc_textile_kit_unit_factors(kit_product)
         quantities_by_bom_line = defaultdict(float)
         for move in self.filtered('bom_line_id'):
             bom_line = move.bom_line_id
@@ -185,7 +193,34 @@ class StockMove(models.Model):
             )
         ratios = []
         for bom_line, quantity in quantities_by_bom_line.items():
-            if float_is_zero(bom_line.product_qty, precision_rounding=bom_line.product_uom_id.rounding):
+            per_kit_qty = unit_factors.get(bom_line, bom_line.product_qty)
+            if float_is_zero(per_kit_qty, precision_rounding=bom_line.product_uom_id.rounding):
                 continue
-            ratios.append(quantity / bom_line.product_qty)
+            ratios.append(quantity / per_kit_qty)
         return min(ratios) if ratios else 0.0
+
+    def _cc_textile_kit_unit_factors(self, kit_product):
+        """Component quantity per ONE kit, keyed by leaf BoM line.
+
+        A bundle of sets explodes recursively: the moves' bom_line_id belong to
+        the nested set BoMs, and each leaf quantity is the product of the whole
+        chain (bundle line qty x set line qty). Exploding the kit's own phantom
+        BoM for a single unit yields exactly those per-kit leaf quantities.
+        Falls back to {} (caller then divides by the raw BoM line quantity,
+        correct for flat kits) when no phantom BoM is resolvable.
+        """
+        if not kit_product:
+            return {}
+        bom = self.env['mrp.bom'].sudo()._bom_find(
+            kit_product,
+            company_id=(self.company_id[:1].id or self.env.company.id),
+            bom_type='phantom',
+        )[kit_product]
+        if not bom:
+            return {}
+        factor = kit_product.uom_id._compute_quantity(1.0, bom.product_uom_id) / bom.product_qty
+        _dummy, leaf_lines = bom.sudo().explode(kit_product, factor)
+        unit_factors = defaultdict(float)
+        for bom_line, line_data in leaf_lines:
+            unit_factors[bom_line] += line_data['qty']
+        return unit_factors

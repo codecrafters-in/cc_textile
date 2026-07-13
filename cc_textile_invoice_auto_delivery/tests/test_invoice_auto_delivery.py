@@ -145,9 +145,8 @@ class TestInvoiceAutoDelivery(TransactionCase):
         product = self._create_product("LR Detailed", qty=10.0)
         order = self._create_order(product, qty=2.0)
         invoice = order._create_invoices()
-        mode = self.env.ref("cc_textile_invoice_auto_delivery.transport_mode_road")
         invoice.write({
-            "cc_textile_transport_mode_id": mode.id,
+            "cc_textile_transport_partner_name": "VRL Logistics",
             "cc_textile_lr_no": "LR-2026-0451",
             "cc_textile_package_count": 12,
             "cc_textile_total_set": 48,
@@ -157,7 +156,7 @@ class TestInvoiceAutoDelivery(TransactionCase):
 
         self.assertEqual(invoice.state, "posted")
         self.assertEqual(order.picking_ids.state, "done")
-        self.assertEqual(invoice.cc_textile_transport_mode_id, mode)
+        self.assertEqual(invoice.cc_textile_transport_partner_name, "VRL Logistics")
         self.assertEqual(invoice.cc_textile_lr_no, "LR-2026-0451")
         self.assertEqual(invoice.cc_textile_package_count, 12)
         self.assertEqual(invoice.cc_textile_total_set, 48)
@@ -177,8 +176,3 @@ class TestInvoiceAutoDelivery(TransactionCase):
         })
         invoice.action_post()
         self.assertEqual(invoice.state, "posted")
-
-    def test_default_transport_modes_seeded(self):
-        modes = self.env["cc.textile.transport.mode"].search([])
-        self.assertGreaterEqual(len(modes), 5)
-        self.assertIn("By Road", modes.mapped("name"))

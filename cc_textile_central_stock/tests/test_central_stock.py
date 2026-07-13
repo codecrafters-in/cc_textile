@@ -430,3 +430,146 @@ class TestCentralStock(AccountTestInvoicingCommon):
         self.env.invalidate_all()
         self.assertEqual(line.cc_textile_line_on_hand, 0.0)
         self.assertEqual(line.cc_textile_line_free_qty, 0.0)
+
+    # ------------------------------------------------------------------
+    # Line removal must release the reservation (no orphaned pickings)
+    # ------------------------------------------------------------------
+    def _order_pickings_by_origin(self, order):
+        """All non-cancelled pickings carrying this order's origin, including
+        ones that detached from the order (sale_id lost)."""
+        return self.env["stock.picking"].sudo().search([
+            ("origin", "=", order.name),
+            ("state", "not in", ("done", "cancel")),
+        ])
+
+    def _central_free_qty(self, product):
+        self.env.invalidate_all()
+        return product.with_context(warehouse_id=self.central_warehouse.id).free_qty
+
+    def test_remove_all_lines_releases_reservation(self):
+        product = self._product()
+        self._seed_stock(product, 10.0)
+        order = self._branch_order([(product, 3.0)])
+        self.assertEqual(self._central_free_qty(product), 7.0)
+
+        order.write({"order_line": [Command.delete(order.order_line.id)]})
+
+        self.assertFalse(self._order_pickings_by_origin(order))
+        self.assertEqual(self._central_free_qty(product), 10.0)
+
+        # Re-adding a line must yield exactly one live picking and a single
+        # reservation — not a stale one plus a new one.
+        order.write({
+            "order_line": [Command.create({
+                "product_id": product.id,
+                "product_uom_qty": 3.0,
+                "tax_ids": [Command.clear()],
+            })],
+        })
+
+        pickings = self._order_pickings_by_origin(order)
+        self.assertEqual(len(pickings), 1)
+        self.assertEqual(pickings.state, "assigned")
+        self.assertEqual(pickings.move_ids.product_uom_qty, 3.0)
+        self.assertEqual(self._central_free_qty(product), 7.0)
+
+    def test_direct_line_unlink_releases_reservation(self):
+        product = self._product()
+        self._seed_stock(product, 10.0)
+        order = self._branch_order([(product, 4.0)])
+        self.assertEqual(self._central_free_qty(product), 6.0)
+
+        order.order_line.unlink()
+
+        self.assertFalse(self._order_pickings_by_origin(order))
+        self.assertEqual(self._central_free_qty(product), 10.0)
+
+    def test_legacy_detached_picking_is_cancelled_on_recreate(self):
+        product = self._product()
+        self._seed_stock(product, 10.0)
+        order = self._branch_order([(product, 3.0)])
+        old_picking = self._central_pickings(order)
+
+        # Simulate pre-fix orphaned data: the moves lost their sale-line link
+        # without any cleanup, so the picking detached but stayed reserved.
+        old_picking.move_ids.sudo().write({"sale_line_id": False})
+        self.env.invalidate_all()
+        self.assertFalse(old_picking.sale_id)
+        self.assertFalse(order.picking_ids)
+
+        # The next sync must cancel the stray before reserving again.
+        order.order_line.product_uom_qty = 5.0
+
+        self.assertEqual(old_picking.state, "cancel")
+        pickings = self._order_pickings_by_origin(order)
+        self.assertEqual(len(pickings), 1)
+        self.assertEqual(pickings.move_ids.product_uom_qty, 5.0)
+        self.assertEqual(self._central_free_qty(product), 5.0)
+
+    # ------------------------------------------------------------------
+    # Kit (phantom BoM) lines: component moves stay correct on edits
+    # ------------------------------------------------------------------
+    def _kit_with_components(self):
+        if "mrp.bom" not in self.env:
+            self.skipTest("mrp is not installed")
+        kit = self._product("Central Kit")
+        comp_one = self._product("Kit Component 1")
+        comp_two = self._product("Kit Component 2")
+        self._seed_stock(comp_one, 50.0)
+        self._seed_stock(comp_two, 50.0)
+        self.env["mrp.bom"].create({
+            "product_tmpl_id": kit.product_tmpl_id.id,
+            "type": "phantom",
+            "product_qty": 1.0,
+            "company_id": False,
+            "bom_line_ids": [
+                Command.create({"product_id": comp_one.id, "product_qty": 1.0}),
+                Command.create({"product_id": comp_two.id, "product_qty": 2.0}),
+            ],
+        })
+        return kit, comp_one, comp_two
+
+    def test_kit_line_explodes_once_into_components(self):
+        kit, comp_one, comp_two = self._kit_with_components()
+        order = self._branch_order([(kit, 2.0)])
+
+        moves = self._central_pickings(order).move_ids.filtered(
+            lambda m: m.state != "cancel"
+        )
+        self.assertEqual(len(moves), 2)
+        self.assertEqual(set(moves.mapped("product_id")), {comp_one, comp_two})
+        self.assertEqual(
+            moves.filtered(lambda m: m.product_id == comp_one).product_uom_qty, 2.0
+        )
+        self.assertEqual(
+            moves.filtered(lambda m: m.product_id == comp_two).product_uom_qty, 4.0
+        )
+
+    def test_kit_line_qty_change_scales_components(self):
+        kit, comp_one, comp_two = self._kit_with_components()
+        order = self._branch_order([(kit, 2.0)])
+
+        order.order_line.product_uom_qty = 3.0
+
+        pickings = self._central_pickings(order)
+        self.assertEqual(len(pickings), 1)
+        moves = pickings.move_ids.filtered(lambda m: m.state != "cancel")
+        self.assertEqual(len(moves), 2)
+        self.assertEqual(
+            moves.filtered(lambda m: m.product_id == comp_one).product_uom_qty, 3.0
+        )
+        self.assertEqual(
+            moves.filtered(lambda m: m.product_id == comp_two).product_uom_qty, 6.0
+        )
+        self.assertEqual(pickings.state, "assigned")
+
+    def test_kit_line_removal_releases_components(self):
+        kit, comp_one, comp_two = self._kit_with_components()
+        order = self._branch_order([(kit, 2.0)])
+        self.assertEqual(self._central_free_qty(comp_two), 46.0)
+
+        order.write({"order_line": [Command.delete(order.order_line.id)]})
+
+        self.assertFalse(self._order_pickings_by_origin(order))
+        self.assertEqual(self._central_free_qty(comp_one), 50.0)
+        self.assertEqual(self._central_free_qty(comp_two), 50.0)

@@ -104,7 +104,7 @@ class SaleOrder(models.Model):
             "amount_paid_display": format_amount(self.env, paid, invoice.currency_id),
             # dispatch / logistics captured at invoicing
             "lr_no": invoice.cc_textile_lr_no or "",
-            "transport_mode": invoice.cc_textile_transport_mode_id.name if invoice.cc_textile_transport_mode_id else "",
+            "transport_partner_name": invoice.cc_textile_transport_partner_name or "",
             "package_count": invoice.cc_textile_package_count or 0,
             "total_set": invoice.cc_textile_total_set or 0,
             "attachments": [
@@ -251,16 +251,16 @@ class SaleOrder(models.Model):
         self,
         order_id,
         lr_no=None,
-        transport_mode_id=False,
         package_count=0,
         total_set=0,
         attachments=None,
     ):
         """Create + post the customer invoice for a confirmed order.
 
-        Captures the dispatch details (LR No required, transport mode / packages
-        / total set optional) and any dispatch PDFs, which are stored in the
-        "WhatsApp Documents" field so they merge with the invoice. Posting runs
+        Captures the dispatch details (LR No required, packages / total set
+        optional) and any dispatch PDFs, which are stored in the "WhatsApp
+        Documents" field so they merge with the invoice. The transport partner
+        name flows automatically from the sale order. Posting runs
         ``cc_textile_invoice_auto_delivery``'s ``_post`` hook, which requires the
         LR No and then auto-validates the linked delivery.
         """
@@ -278,8 +278,6 @@ class SaleOrder(models.Model):
         lr_no = (lr_no or "").strip()
         if lr_no:
             vals["cc_textile_lr_no"] = lr_no
-        if transport_mode_id:
-            vals["cc_textile_transport_mode_id"] = int(transport_mode_id)
         if package_count:
             vals["cc_textile_package_count"] = int(package_count)
         if total_set:

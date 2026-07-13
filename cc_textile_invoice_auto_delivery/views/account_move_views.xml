@@ -11,7 +11,7 @@
                       invisible="move_type != 'out_invoice'">
                     <group>
                         <group string="Dispatch">
-                            <field name="cc_textile_transport_mode_id"/>
+                            <field name="cc_textile_transport_partner_name"/>
                             <field name="cc_textile_lr_no"/>
                             <field name="cc_textile_package_count"/>
                             <field name="cc_textile_total_set"/>

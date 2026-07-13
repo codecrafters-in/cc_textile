@@ -56,7 +56,7 @@
                                     <div>Order No: <strong t-out="o.name"/></div>
                                     <div>Order Date: <span t-field="o.invoice_date"/></div>
                                     <div>Agent Name: <span t-out="agent.name or ''"/></div>
-                                    <div>Transport Name: <span t-out="move.cc_textile_transport_mode_id.display_name or ''"/></div>
+                                    <div>Transport Name: <span t-out="move.cc_textile_transport_partner_name or ''"/></div>
                                     <div>Total No. Of Parcel: <span t-out="move.cc_textile_package_count or 0"/></div>
                                     <div>Total Set: <span t-out="move.cc_textile_total_set or 0"/></div>
                                 </td>

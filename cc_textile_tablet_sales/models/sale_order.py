@@ -1072,6 +1072,9 @@ class SaleOrder(models.Model):
                         "company_id": warehouse.company_id.id,
                         "picking_type_id": warehouse.out_type_id.id,
                     })]})
+                # Confirm so the added move leaves draft (and a kit product
+                # explodes into its components) before reserving.
+                pending_pickings.action_confirm()
                 pending_pickings.action_assign()
         return order._cc_textile_tablet_payload()
 

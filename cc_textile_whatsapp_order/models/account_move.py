@@ -59,7 +59,7 @@ class AccountMove(models.Model):
         return {
             "order": order_name or self.invoice_origin or "",
             "lr": self.cc_textile_lr_no or "",
-            "transport": self.cc_textile_transport_mode_id.display_name or "",
+            "transport": self.cc_textile_transport_partner_name or "",
             "packages": str(self.cc_textile_package_count or 0),
         }
 

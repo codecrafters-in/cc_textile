@@ -226,3 +226,57 @@ class TestTextileBundleComposer(TransactionCase):
         ).cc_textile_bundle_id
         self.assertEqual(second_bundle.member_set_ids, reusable_set)
         self.assertEqual(second_bundle.bom_id.bom_line_ids.product_qty, 2)
+
+    def test_delivery_summary_groups_nested_bundle_once(self):
+        # A bundle of two sets explodes into six garment moves spread over the
+        # two set BoMs; the delivery summary must still show ONE bundle row
+        # with the sold quantity, not one row per nested set BoM.
+        action = self.composer.composer_create({
+            'bundle_name': 'CCBC Summary Bundle',
+            'bundle_price': 9000,
+            'sets': [
+                {
+                    'mode': 'new', 'set_name': 'CCBC Summary M', 'set_price': 2800, 'quantity': 1,
+                    'components': [
+                        self._component(self.kurti, self.red, self.m, 50),
+                        self._component(self.bottom, self.red, self.m, 50),
+                        self._component(self.dupatta, self.red, self.m, 50),
+                    ],
+                },
+                {
+                    'mode': 'new', 'set_name': 'CCBC Summary L', 'set_price': 2800, 'quantity': 1,
+                    'components': [
+                        self._component(self.kurti, self.blue, self.l, 50),
+                        self._component(self.bottom, self.blue, self.l, 50),
+                        self._component(self.dupatta, self.blue, self.m, 50),
+                    ],
+                },
+            ],
+        })
+        bundle_product = self.env['product.template'].browse(
+            action['res_id']
+        ).product_variant_id
+
+        order = self.env['sale.order'].create({
+            'partner_id': self.env['res.partner'].create({'name': 'CCBC Summary Customer'}).id,
+            'order_line': [Command.create({
+                'product_id': bundle_product.id,
+                'product_uom_qty': 10.0,
+            })],
+        })
+        order.action_confirm()
+        picking = order.picking_ids
+        self.assertEqual(len(picking), 1)
+        moves = picking.move_ids.filtered(lambda move: move.state != 'cancel')
+        self.assertEqual(len(moves), 6)
+        self.assertEqual(len(moves.bom_line_id.bom_id), 2)
+
+        self.assertTrue(picking.cc_textile_has_delivery_summary)
+        kit_rows = [
+            row for row in picking.cc_textile_delivery_summary_data['rows']
+            if row['type'] == 'kit'
+        ]
+        self.assertEqual(len(kit_rows), 1)
+        self.assertEqual(kit_rows[0]['product_id'], bundle_product.id)
+        self.assertEqual(kit_rows[0]['demand_qty'], 10.0)
+        self.assertEqual(kit_rows[0]['component_label'], '6 items')

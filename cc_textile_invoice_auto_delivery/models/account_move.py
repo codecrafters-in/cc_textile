@@ -5,9 +5,8 @@ from odoo.exceptions import UserError
 class AccountMove(models.Model):
     _inherit = "account.move"
 
-    cc_textile_transport_mode_id = fields.Many2one(
-        "cc.textile.transport.mode",
-        string="Transport Mode",
+    cc_textile_transport_partner_name = fields.Char(
+        string="Transport Partner Name",
         copy=False,
     )
     cc_textile_lr_no = fields.Char(string="LR No", copy=False)

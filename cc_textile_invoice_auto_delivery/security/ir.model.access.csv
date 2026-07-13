@@ -1,4 +1,0 @@
-id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_cc_textile_transport_mode_user,cc.textile.transport.mode user,model_cc_textile_transport_mode,base.group_user,1,0,0,0
-access_cc_textile_transport_mode_invoice,cc.textile.transport.mode invoicing,model_cc_textile_transport_mode,account.group_account_invoice,1,1,1,0
-access_cc_textile_transport_mode_manager,cc.textile.transport.mode accountant,model_cc_textile_transport_mode,account.group_account_manager,1,1,1,1

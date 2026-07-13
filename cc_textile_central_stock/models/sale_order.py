@@ -169,17 +169,32 @@ class SaleOrder(models.Model):
         if live_moves:
             live_moves._do_unreserve()
 
-        seen_line_ids = set()
+        moves_by_line = {}
         moves_to_cancel = self.env["stock.move"].sudo()
         for move in live_moves:
-            line = move.sale_line_id
-            if line and line.id in lines_by_id:
-                seen_line_ids.add(line.id)
-                target_qty = lines_by_id[line.id].product_uom_qty
-                if move.product_uom.compare(move.product_uom_qty, target_qty) != 0:
-                    move.product_uom_qty = target_qty
+            if move.sale_line_id and move.sale_line_id.id in lines_by_id:
+                moves_by_line.setdefault(move.sale_line_id.id, self.env["stock.move"].sudo())
+                moves_by_line[move.sale_line_id.id] |= move
             else:
                 moves_to_cancel |= move
+
+        seen_line_ids = set()
+        for line_id, moves in moves_by_line.items():
+            line = lines_by_id[line_id]
+            kit_moves = moves.filtered("bom_line_id")
+            simple_moves = moves - kit_moves
+            if kit_moves and not simple_moves and self._cc_textile_reconcile_kit_moves(line, kit_moves):
+                seen_line_ids.add(line_id)
+            elif not kit_moves and len(simple_moves) == 1 and simple_moves.product_id == line.product_id:
+                seen_line_ids.add(line_id)
+                target_qty = line.product_uom_qty
+                if simple_moves.product_uom.compare(simple_moves.product_uom_qty, target_qty) != 0:
+                    simple_moves.product_uom_qty = target_qty
+            else:
+                # Product changed, BoM changed, or an unexpected move mix:
+                # rebuild the line's moves from scratch (a fresh kit move
+                # re-explodes into the right components at confirm).
+                moves_to_cancel |= moves
 
         if moves_to_cancel:
             moves_to_cancel._action_cancel()
@@ -203,6 +218,37 @@ class SaleOrder(models.Model):
             picking.action_cancel()
             return
         picking.action_assign()
+
+    def _cc_textile_reconcile_kit_moves(self, line, moves):
+        """Rescale a kit line's component moves to the line's current quantity.
+
+        A phantom-BoM sale line owns several component moves (one per BoM
+        line), so the one-move-per-line quantity sync cannot apply. Re-explode
+        the BoM at the new kit quantity and write each component's own demand.
+        Returns False when the moves no longer match the line's product or the
+        BoM structure changed — the caller then rebuilds the moves instead.
+        """
+        bom = moves.bom_line_id.bom_id
+        if len(bom) != 1 or bom.type != "phantom":
+            return False
+        if bom.product_id:
+            if bom.product_id != line.product_id:
+                return False
+        elif bom.product_tmpl_id != line.product_id.product_tmpl_id:
+            return False
+        factor = (
+            line.product_uom_id._compute_quantity(line.product_uom_qty, bom.product_uom_id)
+            / bom.product_qty
+        )
+        _dummy, exploded = bom.sudo().explode(line.product_id, factor, picking_type=bom.picking_type_id)
+        expected = {bom_line.id: data["qty"] for bom_line, data in exploded}
+        if set(expected) != set(moves.bom_line_id.ids):
+            return False
+        for move in moves:
+            target_qty = expected[move.bom_line_id.id]
+            if move.product_uom.compare(move.product_uom_qty, target_qty) != 0:
+                move.product_uom_qty = target_qty
+        return True
 
     # ------------------------------------------------------------------
     # Confirm: suppress the branch-warehouse procurement

@@ -1,7 +1,7 @@
 {
     "name": "CC Textile Website Order Now",
     "summary": "Confirm website sale orders without online payment",
-    "version": "19.0.1.3.0",
+    "version": "19.0.1.4.0",
     "category": "Website/Website",
     "license": "LGPL-3",
     "author": "CodeCrafters",

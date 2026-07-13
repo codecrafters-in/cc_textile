@@ -102,7 +102,7 @@
                     <tr>
                         <td width="25%">Invoice No: <strong t-out="o.name"/></td>
                         <td width="25%">Invoice Date: <span t-field="o.invoice_date"/></td>
-                        <td width="25%">Transport: <span t-out="o.cc_textile_transport_mode_id.display_name or ''"/></td>
+                        <td width="25%">Transport: <span t-out="o.cc_textile_transport_partner_name or ''"/></td>
                         <td width="25%">LR No: <span t-out="o.cc_textile_lr_no or ''"/></td>
                     </tr>
                     <tr>
