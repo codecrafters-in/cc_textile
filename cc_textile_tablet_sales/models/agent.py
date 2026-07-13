@@ -56,7 +56,7 @@ class CCTextileAgent(models.Model):
                 "commission_percent": line.commission_percent,
                 "commission_amount": line.commission_amount,
                 "commission_amount_display": money(line.commission_amount),
-                "payout_state": line.payout_state or "available",
+                "payout_state": "available" if line.payout_status == "none" else line.payout_status,
             })
 
         payouts = []
