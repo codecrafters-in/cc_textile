@@ -105,7 +105,7 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
             "state",
             "total_amount",
         ])
-        self.env["cc.textile.small.invoice.payment"].flush_model(["small_invoice_id", "amount", "date", "state"])
+        self.env["cc.textile.small.invoice.payment"].flush_model(["small_invoice_id", "amount", "settled_amount", "date", "state"])
 
         date_to = fields.Date.from_string(options["date"]["date_to"])
         interval = options["aging_interval"]
@@ -241,7 +241,7 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
                 JOIN account_move ON account_move.id = small_invoice.account_move_id
                 %(small_currency_table_join)s
                 LEFT JOIN (
-                    SELECT small_invoice_id, SUM(amount) AS paid_amount
+                    SELECT small_invoice_id, SUM(settled_amount) AS paid_amount
                     FROM cc_textile_small_invoice_payment
                     WHERE state = 'active' AND date <= %(date_to)s
                     GROUP BY small_invoice_id

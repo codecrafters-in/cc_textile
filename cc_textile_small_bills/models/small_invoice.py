@@ -44,6 +44,13 @@ class CcTextileSmallInvoice(models.Model):
     )
     line_ids = fields.One2many("cc.textile.small.invoice.line", "small_invoice_id", string="Lines", copy=True)
     payment_ids = fields.One2many("cc.textile.small.invoice.payment", "small_invoice_id", string="Payments", copy=False)
+    deduction_ids = fields.One2many(
+        "cc.textile.small.invoice.payment.deduction",
+        "small_invoice_id",
+        string="Deductions",
+        readonly=True,
+        copy=False,
+    )
     total_amount = fields.Monetary(
         compute="_compute_amounts",
         store=True,
@@ -56,6 +63,19 @@ class CcTextileSmallInvoice(models.Model):
         store=True,
         currency_field="currency_id",
         string="Paid Amount",
+    )
+    deduction_amount = fields.Monetary(
+        compute="_compute_amounts",
+        store=True,
+        currency_field="currency_id",
+        string="Deductions",
+    )
+    settled_amount = fields.Monetary(
+        compute="_compute_amounts",
+        store=True,
+        currency_field="currency_id",
+        string="Settled Amount",
+        help="Amount received plus deductions granted; the bill is settled when this reaches the total.",
     )
     remaining_amount = fields.Monetary(
         compute="_compute_amounts",
@@ -110,19 +130,31 @@ class CcTextileSmallInvoice(models.Model):
             raise UserError(_("Only Sales Managers can change small invoice state."))
         return super().write(vals)
 
-    @api.depends("line_ids.small_bill_amount", "payment_ids.amount", "payment_ids.state", "state")
+    @api.depends(
+        "line_ids.small_bill_amount",
+        "payment_ids.amount",
+        "payment_ids.deduction_total",
+        "payment_ids.state",
+        "state",
+    )
     def _compute_amounts(self):
         for invoice in self:
             total = sum(invoice.line_ids.mapped("small_bill_amount"))
-            paid = sum(invoice.payment_ids.filtered(lambda payment: payment.state == "active").mapped("amount"))
+            active_payments = invoice.payment_ids.filtered(lambda payment: payment.state == "active")
+            paid = sum(active_payments.mapped("amount"))
+            deduction = sum(active_payments.mapped("deduction_total"))
             if invoice.state == "cancelled":
                 paid = 0.0
+                deduction = 0.0
+            settled = paid + deduction
             invoice.total_amount = total
             invoice.paid_amount = paid
-            invoice.remaining_amount = max(total - paid, 0.0)
-            if float_is_zero(paid, precision_rounding=invoice.currency_id.rounding):
+            invoice.deduction_amount = deduction
+            invoice.settled_amount = settled
+            invoice.remaining_amount = max(total - settled, 0.0)
+            if float_is_zero(settled, precision_rounding=invoice.currency_id.rounding):
                 invoice.payment_state = "not_paid"
-            elif float_compare(paid, total, precision_rounding=invoice.currency_id.rounding) >= 0:
+            elif float_compare(settled, total, precision_rounding=invoice.currency_id.rounding) >= 0:
                 invoice.payment_state = "paid"
             else:
                 invoice.payment_state = "partial"
@@ -167,6 +199,20 @@ class CcTextileSmallInvoice(models.Model):
                 invoice.with_context(cc_textile_sync_small_invoice_state=True).state = "done"
             elif invoice.state == "done":
                 invoice.with_context(cc_textile_sync_small_invoice_state=True).state = "confirmed"
+
+    def _cc_textile_raw_total(self):
+        """Total from the snapshot lines, read straight from stored data. Safe to call
+        from within constraints while total_amount is still being (re)computed."""
+        self.ensure_one()
+        return sum(self.line_ids.mapped("small_bill_amount"))
+
+    def _cc_textile_raw_settled(self):
+        """Cash received + deductions across active payments, from raw fields only."""
+        self.ensure_one()
+        return sum(
+            payment.amount + sum(payment.deduction_ids.mapped("amount"))
+            for payment in self.payment_ids.filtered(lambda payment: payment.state == "active")
+        )
 
 
 class CcTextileSmallInvoiceLine(models.Model):
@@ -234,8 +280,26 @@ class CcTextileSmallInvoicePayment(models.Model):
         default="cash",
         required=True,
     )
-    amount = fields.Monetary(required=True, currency_field="currency_id")
+    amount = fields.Monetary(string="Amount Received", required=True, currency_field="currency_id")
     reference = fields.Char()
+    deduction_ids = fields.One2many(
+        "cc.textile.small.invoice.payment.deduction",
+        "payment_id",
+        string="Deductions",
+    )
+    deduction_total = fields.Monetary(
+        compute="_compute_settled_amount",
+        store=True,
+        currency_field="currency_id",
+        string="Deductions Total",
+    )
+    settled_amount = fields.Monetary(
+        compute="_compute_settled_amount",
+        store=True,
+        currency_field="currency_id",
+        string="Total Settled",
+        help="Amount received plus all deductions recorded on this payment.",
+    )
     state = fields.Selection(
         [
             ("active", "Active"),
@@ -244,6 +308,13 @@ class CcTextileSmallInvoicePayment(models.Model):
         default="active",
         required=True,
     )
+
+    @api.depends("amount", "deduction_ids.amount")
+    def _compute_settled_amount(self):
+        for payment in self:
+            deduction = sum(payment.deduction_ids.mapped("amount"))
+            payment.deduction_total = deduction
+            payment.settled_amount = payment.amount + deduction
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -269,7 +340,7 @@ class CcTextileSmallInvoicePayment(models.Model):
         if active_locked:
             raise UserError(_("Payments can only be edited while the small invoice is confirmed."))
         result = super().write(vals)
-        if {"amount", "state"}.intersection(vals):
+        if {"amount", "state", "deduction_ids"}.intersection(vals):
             self.small_invoice_id._sync_state_from_payments()
         return result
 
@@ -299,22 +370,90 @@ class CcTextileSmallInvoicePayment(models.Model):
         self.filtered(lambda payment: payment.state == "active").write({"state": "cancelled"})
         return True
 
+    # Deliberately NOT constrained on deduction_total: that field is (re)computed for every
+    # payment on module upgrade, and re-validating this constraint then would wrongly reject
+    # payments sitting on already-"done" (fully settled) invoices. Adding/editing a deduction
+    # is validated on the deduction line itself (see _check_amount there).
     @api.constrains("amount", "small_invoice_id", "state")
     def _check_amount(self):
         for payment in self:
             if payment.state == "cancelled":
                 continue
-            if float_compare(payment.amount, 0.0, precision_rounding=payment.currency_id.rounding) <= 0:
-                raise ValidationError(_("Payment amount must be greater than zero."))
-            if payment.small_invoice_id.state != "confirmed":
+            invoice = payment.small_invoice_id
+            rounding = payment.currency_id.rounding
+            payment_settled = payment.amount + sum(payment.deduction_ids.mapped("amount"))
+            if float_compare(payment.amount, 0.0, precision_rounding=rounding) < 0:
+                raise ValidationError(_("Amount received cannot be negative."))
+            if float_compare(payment_settled, 0.0, precision_rounding=rounding) <= 0:
+                raise ValidationError(_("Record a received amount or at least one deduction."))
+            if invoice.state != "confirmed":
                 raise ValidationError(_("Payments can only be added to confirmed small bill invoices."))
-            total_paid = sum(payment.small_invoice_id.payment_ids.filtered(lambda row: row.state == "active").mapped("amount"))
-            if float_compare(
-                total_paid,
-                payment.small_invoice_id.total_amount,
-                precision_rounding=payment.currency_id.rounding,
-            ) > 0:
-                raise ValidationError(_("Small invoice payments cannot exceed the total amount."))
+            if float_compare(invoice._cc_textile_raw_settled(), invoice._cc_textile_raw_total(), precision_rounding=rounding) > 0:
+                raise ValidationError(_("Small invoice payments and deductions cannot exceed the total amount."))
 
     def action_save_and_close(self):
         return {"type": "ir.actions.act_window_close"}
+
+
+class CcTextileSmallInvoicePaymentDeduction(models.Model):
+    _name = "cc.textile.small.invoice.payment.deduction"
+    _description = "Small Bill Invoice Payment Deduction"
+    _order = "id"
+
+    payment_id = fields.Many2one(
+        "cc.textile.small.invoice.payment",
+        string="Payment",
+        required=True,
+        ondelete="cascade",
+        index=True,
+    )
+    small_invoice_id = fields.Many2one(
+        related="payment_id.small_invoice_id", store=True, readonly=True
+    )
+    type_id = fields.Many2one(
+        "cc.textile.small.bill.deduction.type",
+        string="Type",
+        required=True,
+        ondelete="restrict",
+    )
+    currency_id = fields.Many2one(related="payment_id.currency_id", readonly=True)
+    payment_date = fields.Date(related="payment_id.date", string="Date", readonly=True)
+    payment_method = fields.Selection(related="payment_id.method", string="Method", readonly=True)
+    payment_state = fields.Selection(related="payment_id.state", string="Payment", readonly=True)
+    amount = fields.Monetary(required=True, currency_field="currency_id")
+    note = fields.Char()
+
+    @api.constrains("amount")
+    def _check_amount(self):
+        for deduction in self:
+            rounding = deduction.currency_id.rounding
+            if float_compare(deduction.amount, 0.0, precision_rounding=rounding) <= 0:
+                raise ValidationError(_("Deduction amount must be greater than zero."))
+            invoice = deduction.payment_id.small_invoice_id
+            if float_compare(invoice._cc_textile_raw_settled(), invoice._cc_textile_raw_total(), precision_rounding=rounding) > 0:
+                raise ValidationError(_("Small invoice payments and deductions cannot exceed the total amount."))
+
+    def _check_editable(self):
+        for deduction in self.filtered(lambda row: row.payment_id.state == "active"):
+            if deduction.payment_id.small_invoice_id.state != "confirmed":
+                raise UserError(_("Deductions can only be changed while the small invoice is confirmed."))
+
+    # NOTE: deductions never trigger _sync_state_from_payments themselves. The parent
+    # payment's create/write drives the sync at a safe point (after super()), so the bill
+    # is not flipped to "done" mid-create while the payment's own constraints still run.
+    @api.model_create_multi
+    def create(self, vals_list):
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
+        deductions = super().create(vals_list)
+        deductions._check_editable()
+        return deductions
+
+    def write(self, vals):
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
+        self._check_editable()
+        return super().write(vals)
+
+    def unlink(self):
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
+        self._check_editable()
+        return super().unlink()

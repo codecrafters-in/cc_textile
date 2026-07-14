@@ -132,6 +132,10 @@ class TestSmallBills(TransactionCase):
 
     def _create_payment_register_wizard(self, invoice):
         if invoice.state == "draft":
+            # cc_textile_invoice_auto_delivery (when installed) requires an LR No
+            # before an invoice that still has a delivery to validate can be posted.
+            if "cc_textile_lr_no" in invoice._fields and not invoice.cc_textile_lr_no:
+                invoice.cc_textile_lr_no = "TEST-LR"
             invoice.action_post()
         action = invoice.action_register_payment()
         return self.env[action["res_model"]].with_context(action.get("context", {})).create({})
@@ -798,3 +802,162 @@ class TestSmallBills(TransactionCase):
         self.assertIn(bill.name, order.cc_textile_small_bill_ref)
         self._cancel_small_bill(bill, user=self.manager)
         self.assertFalse(order.cc_textile_small_bill_ref)
+
+    def _deduction_type(self, xmlid):
+        return self.env.ref(f"cc_textile_small_bills.{xmlid}")
+
+    def test_deduction_types_are_seeded(self):
+        names = set(self.env["cc.textile.small.bill.deduction.type"].search([]).mapped("name"))
+        self.assertIn("Discount", names)
+        self.assertIn("Aadat / Agadia", names)
+
+    def test_payment_with_deductions_settles_small_invoice(self):
+        order = self._create_order()
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        small_invoice = invoice.cc_textile_small_invoice_ids
+
+        payment = self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": small_invoice.id,
+            "amount": 200.0,
+            "method": "cash",
+            "deduction_ids": [
+                Command.create({"type_id": self._deduction_type("deduction_type_aadat").id, "amount": 30.0}),
+                Command.create({"type_id": self._deduction_type("deduction_type_discount").id, "amount": 10.0}),
+            ],
+        })
+
+        self.assertEqual(payment.deduction_total, 40.0)
+        self.assertEqual(payment.settled_amount, 240.0)
+        self.assertEqual(small_invoice.paid_amount, 200.0)
+        self.assertEqual(small_invoice.deduction_amount, 40.0)
+        self.assertEqual(small_invoice.settled_amount, 240.0)
+        self.assertEqual(small_invoice.remaining_amount, 0.0)
+        self.assertEqual(small_invoice.payment_state, "paid")
+        self.assertEqual(small_invoice.state, "done")
+
+        # The bill exposes every deduction line with its reason (type) for review.
+        self.assertEqual(len(small_invoice.deduction_ids), 2)
+        self.assertEqual(
+            small_invoice.deduction_ids.mapped("type_id"),
+            self._deduction_type("deduction_type_aadat") | self._deduction_type("deduction_type_discount"),
+        )
+        self.assertEqual(sum(small_invoice.deduction_ids.mapped("amount")), 40.0)
+
+    def test_pure_discount_payment_closes_small_invoice(self):
+        order = self._create_order()
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        small_invoice = invoice.cc_textile_small_invoice_ids
+
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": small_invoice.id,
+            "amount": 0.0,
+            "method": "other",
+            "deduction_ids": [
+                Command.create({"type_id": self._deduction_type("deduction_type_discount").id, "amount": 240.0}),
+            ],
+        })
+
+        self.assertEqual(small_invoice.paid_amount, 0.0)
+        self.assertEqual(small_invoice.deduction_amount, 240.0)
+        self.assertEqual(small_invoice.remaining_amount, 0.0)
+        self.assertEqual(small_invoice.payment_state, "paid")
+        self.assertEqual(small_invoice.state, "done")
+
+    def test_payment_plus_deductions_cannot_exceed_total(self):
+        order = self._create_order()
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        small_invoice = invoice.cc_textile_small_invoice_ids
+
+        with self.assertRaises(ValidationError):
+            self.env["cc.textile.small.invoice.payment"].create({
+                "small_invoice_id": small_invoice.id,
+                "amount": 240.0,
+                "method": "cash",
+                "deduction_ids": [
+                    Command.create({"type_id": self._deduction_type("deduction_type_aadat").id, "amount": 40.0}),
+                ],
+            })
+
+    def test_empty_payment_without_amount_or_deduction_is_blocked(self):
+        order = self._create_order()
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        small_invoice = invoice.cc_textile_small_invoice_ids
+
+        with self.assertRaises(ValidationError):
+            self.env["cc.textile.small.invoice.payment"].create({
+                "small_invoice_id": small_invoice.id,
+                "amount": 0.0,
+                "method": "cash",
+            })
+
+    def test_deduction_amount_must_be_positive(self):
+        order = self._create_order()
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        small_invoice = invoice.cc_textile_small_invoice_ids
+
+        with self.assertRaises(ValidationError):
+            self.env["cc.textile.small.invoice.payment"].create({
+                "small_invoice_id": small_invoice.id,
+                "amount": 100.0,
+                "method": "cash",
+                "deduction_ids": [
+                    Command.create({"type_id": self._deduction_type("deduction_type_aadat").id, "amount": 0.0}),
+                ],
+            })
+
+    def test_cancel_payment_with_deductions_reopens_small_invoice(self):
+        order = self._create_order()
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        small_invoice = invoice.cc_textile_small_invoice_ids
+        payment = self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": small_invoice.id,
+            "amount": 200.0,
+            "method": "cash",
+            "deduction_ids": [
+                Command.create({"type_id": self._deduction_type("deduction_type_aadat").id, "amount": 40.0}),
+            ],
+        })
+        self.assertEqual(small_invoice.state, "done")
+
+        self._cancel_payment(payment)
+
+        self.assertEqual(payment.state, "cancelled")
+        self.assertEqual(small_invoice.paid_amount, 0.0)
+        self.assertEqual(small_invoice.deduction_amount, 0.0)
+        self.assertEqual(small_invoice.remaining_amount, 240.0)
+        self.assertEqual(small_invoice.payment_state, "not_paid")
+        self.assertEqual(small_invoice.state, "confirmed")
+
+    def test_small_bill_receivable_report_counts_deductions_as_settled(self):
+        order = self._create_order()
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        small_invoice = invoice.cc_textile_small_invoice_ids
+        # Pay the accounting (WT) side in full so only the CH side can remain.
+        self._create_payment_register_wizard(invoice).action_create_payments()
+
+        report = self.env.ref("cc_textile_small_bills.small_bill_receivable_report")
+        options = report.get_options({
+            "date": {
+                "date_from": False,
+                "date_to": fields.Date.to_string(fields.Date.context_today(self.env.user)),
+                "filter": "custom",
+                "mode": "single",
+            },
+        })
+        handler = self.env[report.custom_handler_model_name]
+        rows = handler._get_small_bill_receivable_rows(report, options, "move_id")
+        invoice_rows = [row for row in rows if row["grouping_key"] == invoice.id]
+        self.assertEqual(len(invoice_rows), 1)
+        self.assertEqual(invoice_rows[0]["small_bill_due"], 240.0)
+
+        # Settle the CH side with cash + a deduction; the report drops the fully-settled bill.
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": small_invoice.id,
+            "amount": 200.0,
+            "method": "cash",
+            "deduction_ids": [
+                Command.create({"type_id": self._deduction_type("deduction_type_aadat").id, "amount": 40.0}),
+            ],
+        })
+        rows = handler._get_small_bill_receivable_rows(report, options, "move_id")
+        self.assertFalse([row for row in rows if row["grouping_key"] == invoice.id])

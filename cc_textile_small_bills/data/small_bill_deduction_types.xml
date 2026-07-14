@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="deduction_type_discount" model="cc.textile.small.bill.deduction.type">
+        <field name="name">Discount</field>
+        <field name="sequence">10</field>
+    </record>
+    <record id="deduction_type_aadat" model="cc.textile.small.bill.deduction.type">
+        <field name="name">Aadat / Agadia</field>
+        <field name="sequence">20</field>
+    </record>
+    <record id="deduction_type_hamali" model="cc.textile.small.bill.deduction.type">
+        <field name="name">Hamali</field>
+        <field name="sequence">30</field>
+    </record>
+    <record id="deduction_type_freight" model="cc.textile.small.bill.deduction.type">
+        <field name="name">Freight</field>
+        <field name="sequence">40</field>
+    </record>
+    <record id="deduction_type_bank_charges" model="cc.textile.small.bill.deduction.type">
+        <field name="name">Bank Charges</field>
+        <field name="sequence">50</field>
+    </record>
+    <record id="deduction_type_other" model="cc.textile.small.bill.deduction.type">
+        <field name="name">Other</field>
+        <field name="sequence">60</field>
+    </record>
+</odoo>

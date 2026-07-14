@@ -62,6 +62,8 @@
                             <field name="currency_id" invisible="1"/>
                             <field name="total_amount" widget="monetary"/>
                             <field name="paid_amount" widget="monetary"/>
+                            <field name="deduction_amount" widget="monetary"/>
+                            <field name="settled_amount" widget="monetary"/>
                             <field name="remaining_amount" widget="monetary"/>
                             <field name="payment_state" widget="badge"/>
                         </group>
@@ -94,11 +96,27 @@
                                         groups="sales_team.group_sale_manager"
                                         invisible="state == 'cancelled' or parent.state == 'cancelled'"
                                     />
+                                    <field name="currency_id" column_invisible="True"/>
                                     <field name="state" widget="badge"/>
                                     <field name="date" readonly="parent.state != 'confirmed' or state == 'cancelled'"/>
                                     <field name="method" readonly="parent.state != 'confirmed' or state == 'cancelled'"/>
                                     <field name="amount" widget="monetary" readonly="parent.state != 'confirmed' or state == 'cancelled'"/>
+                                    <field name="deduction_total" widget="monetary"/>
+                                    <field name="settled_amount" widget="monetary"/>
                                     <field name="reference" readonly="parent.state != 'confirmed' or state == 'cancelled'"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Deductions" name="deductions">
+                            <field name="deduction_ids" readonly="1">
+                                <list decoration-muted="payment_state == 'cancelled'">
+                                    <field name="payment_date"/>
+                                    <field name="payment_method"/>
+                                    <field name="type_id"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="amount" widget="monetary" sum="Total Deductions"/>
+                                    <field name="note"/>
+                                    <field name="payment_state" widget="badge"/>
                                 </list>
                             </field>
                         </page>
@@ -118,15 +136,30 @@
         <field name="arch" type="xml">
             <form string="Register Small Invoice Payment">
                 <sheet>
+                    <field name="currency_id" invisible="1"/>
                     <group>
-                        <field name="small_invoice_id" readonly="1"/>
-                        <field name="currency_id" invisible="1"/>
-                        <field name="state" widget="badge"/>
-                        <field name="date" readonly="state == 'cancelled'"/>
-                        <field name="method" readonly="state == 'cancelled'"/>
-                        <field name="amount" widget="monetary" readonly="state == 'cancelled'"/>
-                        <field name="reference" readonly="state == 'cancelled'"/>
+                        <group>
+                            <field name="small_invoice_id" readonly="1"/>
+                            <field name="state" widget="badge"/>
+                            <field name="date" readonly="state == 'cancelled'"/>
+                            <field name="method" readonly="state == 'cancelled'"/>
+                            <field name="reference" readonly="state == 'cancelled'"/>
+                        </group>
+                        <group>
+                            <field name="amount" widget="monetary" readonly="state == 'cancelled'"/>
+                            <field name="deduction_total" widget="monetary"/>
+                            <field name="settled_amount" widget="monetary"/>
+                        </group>
                     </group>
+                    <separator string="Deductions (discount, aadat, hamali, …)"/>
+                    <field name="deduction_ids" readonly="state == 'cancelled'">
+                        <list editable="bottom">
+                            <field name="currency_id" column_invisible="True"/>
+                            <field name="type_id"/>
+                            <field name="amount" widget="monetary"/>
+                            <field name="note"/>
+                        </list>
+                    </field>
                 </sheet>
                 <footer>
                     <button name="action_save_and_close" string="Save" type="object" class="btn-primary"/>
