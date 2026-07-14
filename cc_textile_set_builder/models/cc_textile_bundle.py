@@ -539,6 +539,16 @@ class CcTextileBundle(models.Model):
         self.ensure_one()
         return self.product_id.action_open_label_layout() if self.product_id else False
 
+    def action_open_in_composer(self):
+        """Reopen this bundle in the one-page builder to edit it in place."""
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'cc_textile_bundle_composer',
+            'name': _('Edit %s', self.name),
+            'context': {'cc_bc_bundle_id': self.id},
+        }
+
     def website_publish_button(self):
         self.ensure_one()
         return self.product_tmpl_id.website_publish_button() if self.product_tmpl_id else False
@@ -605,6 +615,15 @@ class CcTextileBundleLine(models.Model):
         if {'quantity', 'product_id', 'sequence'} & set(vals):
             self._sync_bom_line_quantity()
         return result
+
+    def unlink(self):
+        # Keep the phantom BoM in step: a removed bundle/set line must also
+        # drop its kit component, or the kit would keep exploding into it.
+        for line in self:
+            bom_line = line._get_matching_bom_line()
+            if bom_line:
+                bom_line.unlink()
+        return super().unlink()
 
     def _sync_bom_line_quantity(self):
         for line in self:

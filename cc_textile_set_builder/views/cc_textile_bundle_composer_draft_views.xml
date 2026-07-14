@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_cc_textile_bundle_composer_draft_list" model="ir.ui.view">
+        <field name="name">cc.textile.bundle.composer.draft.list</field>
+        <field name="model">cc.textile.bundle.composer.draft</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="user_id" widget="many2one_avatar_user"/>
+                <field name="write_date" string="Last Saved"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'draft'"
+                       decoration-success="state == 'done'"/>
+                <field name="bundle_id"/>
+                <button name="action_open_in_composer" type="object"
+                        string="Open in Builder" icon="fa-external-link"
+                        invisible="state != 'draft'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_cc_textile_bundle_composer_draft_form" model="ir.ui.view">
+        <field name="name">cc.textile.bundle.composer.draft.form</field>
+        <field name="model">cc.textile.bundle.composer.draft</field>
+        <field name="arch" type="xml">
+            <form string="Bundle Draft">
+                <header>
+                    <button name="action_open_in_composer" type="object"
+                            string="Open in Builder" class="btn-primary"
+                            invisible="state != 'draft'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="user_id"/>
+                        <field name="bundle_id"/>
+                        <field name="company_id" groups="base.group_multi_company"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_cc_textile_bundle_composer_draft" model="ir.actions.act_window">
+        <field name="name">Bundle Drafts</field>
+        <field name="res_model">cc.textile.bundle.composer.draft</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No saved bundle drafts yet</p>
+            <p>Use "Save Draft" in the bundle builder to park an unfinished
+               bundle here and continue it later.</p>
+        </field>
+    </record>
+
+    <menuitem id="cc_textile_bundle_composer_draft_menu"
+        name="Bundle Drafts"
+        parent="sale.product_menu_catalog"
+        action="action_cc_textile_bundle_composer_draft"
+        sequence="25"/>
+</odoo>

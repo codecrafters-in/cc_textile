@@ -57,15 +57,30 @@ class CcTextileBundleComposer(models.TransientModel):
 
     @api.model
     def _cc_textile_composer_after_create(self, build_result, payload):
-        """Write managed customer-type pricelist rules for the created chain.
+        """Write managed customer-type pricelist rules for the created chain."""
+        super()._cc_textile_composer_after_create(build_result, payload)
+        self._cc_textile_composer_apply_ct_prices(build_result, payload)
+
+    @api.model
+    def _cc_textile_composer_after_update(self, update_result, payload):
+        """Re-apply managed customer-type pricelist rules after an edit.
+
+        The rule writer updates its own managed fixed-price rules in place, so
+        running it again over the edited chain is idempotent.
+        """
+        super()._cc_textile_composer_after_update(update_result, payload)
+        self._cc_textile_composer_apply_ct_prices(update_result, payload)
+
+    @api.model
+    def _cc_textile_composer_apply_ct_prices(self, build_result, payload):
+        """Apply composer-entered customer-type prices at every chain level.
 
         For every active customer type with a pricelist, apply the price the user
         entered/rolled-up in the composer at each level: the bundle template, each
-        newly created set template, and each new-set garment variant. Existing
-        sets are left untouched -- they only feed the bundle-level total.
+        new or edited set template, and their garment variants. Existing sets
+        added by reference are left untouched -- they only feed the bundle-level
+        total.
         """
-        super()._cc_textile_composer_after_create(build_result, payload)
-
         customer_types = self.env["cc.textile.customer.type"].search([
             ("active", "=", True),
             ("pricelist_id", "!=", False),
@@ -104,6 +119,37 @@ class CcTextileBundleComposer(models.TransientModel):
                     if price is None:
                         continue
                     variant._cc_textile_apply_customer_type_price(customer_type, price)
+
+    @api.model
+    def _cc_textile_composer_template_ct_prices(self, template):
+        """Effective per-type prices of a bundle/set template (edit-mode load)."""
+        return self._cc_textile_composer_effective_ct_prices(template)
+
+    @api.model
+    def _cc_textile_composer_variant_ct_prices(self, variant):
+        """Effective per-type prices of a garment variant (edit-mode load)."""
+        return self._cc_textile_composer_effective_ct_prices(variant)
+
+    @api.model
+    def _cc_textile_composer_effective_ct_prices(self, product):
+        """Shared reader: current price per customer type for any product record
+        (template or variant), falling back to its list price."""
+        customer_types = self.env["cc.textile.customer.type"].search([
+            ("active", "=", True),
+            ("pricelist_id", "!=", False),
+        ])
+        if not product or not customer_types:
+            return {}
+        prices_by_pricelist = product._cc_textile_effective_customer_type_prices(
+            customer_types.pricelist_id
+        )
+        result = {}
+        for customer_type in customer_types:
+            price, _rule = prices_by_pricelist.get(
+                customer_type.pricelist_id.id, (product.list_price, False)
+            )
+            result[customer_type.id] = price if price is not False else product.list_price
+        return result
 
     @api.model
     def _cc_textile_parse_ct_price(self, value):

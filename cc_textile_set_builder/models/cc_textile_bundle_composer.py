@@ -20,6 +20,10 @@ class CcTextileBundleComposer(models.TransientModel):
     _description = 'Textile Bundle Composer'
 
     name = fields.Char(default='Bundle Composer')
+    # Anchor for the per-user "last used stock location" ir.default. Never set
+    # on records -- the composer is stateless; only the ir.default machinery
+    # needs a real field to attach the remembered value to.
+    location_id = fields.Many2one('stock.location', string='Stock Location')
 
     # ------------------------------------------------------------------
     # Axis attributes (Colour + Size only)
@@ -66,7 +70,8 @@ class CcTextileBundleComposer(models.TransientModel):
     # Load / search
     # ------------------------------------------------------------------
     @api.model
-    def composer_load(self):
+    def composer_load(self, options=None):
+        options = options or {}
         colour, size = self._cc_textile_axis_attributes()
         bundle_categ = self.env.ref(
             'cc_textile_set_builder.cc_textile_bundle_product_category', raise_if_not_found=False
@@ -74,7 +79,8 @@ class CcTextileBundleComposer(models.TransientModel):
         bundle_public = self.env.ref(
             'cc_textile_set_builder.cc_textile_bundle_public_category', raise_if_not_found=False
         )
-        return {
+        warehouses, locations = self._cc_textile_composer_location_data()
+        result = {
             'colour_attribute': self._cc_textile_attribute_payload(colour),
             'size_attribute': self._cc_textile_attribute_payload(size),
             'default_roles': ['Kurti', 'Bottom', 'Dupatta'],
@@ -84,7 +90,191 @@ class CcTextileBundleComposer(models.TransientModel):
             'public_categ_ids': bundle_public.ids if bundle_public else [],
             'currency_symbol': self.env.company.currency_id.symbol or '',
             'customer_types': self._cc_textile_composer_customer_types(),
+            'templates': self.env['cc.textile.bundle.template']._cc_textile_composer_payload(),
+            'warehouses': warehouses,
+            'locations': locations,
+            'default_location_id': self._cc_textile_composer_default_location_id(),
+            'draft': False,
+            'edit': False,
         }
+        if options.get('draft_id'):
+            draft = self.env['cc.textile.bundle.composer.draft'].browse(
+                options['draft_id']
+            ).exists()
+            if draft:
+                result['draft'] = {'id': draft.id, 'name': draft.name, 'payload': draft.payload}
+        if options.get('bundle_id'):
+            result['edit'] = self._cc_textile_composer_edit_state_payload(options['bundle_id'])
+        return result
+
+    @api.model
+    def _cc_textile_composer_edit_state_payload(self, bundle_id):
+        """Reconstructed composer state for editing an existing bundle.
+
+        Base returns ``False`` (create-only); the edit extension implements it.
+        """
+        return False
+
+    # ------------------------------------------------------------------
+    # Stock locations
+    # ------------------------------------------------------------------
+    @api.model
+    def _cc_textile_composer_location_data(self):
+        """Warehouses and internal locations for the location cascade.
+
+        Locations carry ``parent_id`` so the client builds the warehouse ->
+        godown -> rack drill-down itself (same payload idea as the tablet
+        internal-transfer bootstrap).
+        """
+        company = self.env.company
+        warehouses = self.env['stock.warehouse'].search([('company_id', '=', company.id)])
+        locations = self.env['stock.location'].search(
+            [('usage', '=', 'internal'), ('company_id', 'in', [False, company.id])],
+            order='complete_name',
+        )
+        return (
+            [
+                {'id': warehouse.id, 'name': warehouse.name,
+                 'lot_stock_id': warehouse.lot_stock_id.id}
+                for warehouse in warehouses
+            ],
+            [
+                {
+                    'id': location.id,
+                    'name': location.name,
+                    'complete_name': location.complete_name,
+                    'parent_id': location.location_id.id,
+                    'warehouse_id': location.warehouse_id.id,
+                }
+                for location in locations
+            ],
+        )
+
+    @api.model
+    def _cc_textile_composer_default_location_id(self):
+        location_id = self.env['ir.default']._get(
+            'cc.textile.bundle.composer', 'location_id', user_id=True, company_id=True,
+        )
+        if location_id:
+            location = self.env['stock.location'].browse(location_id).exists()
+            if location and location.usage == 'internal':
+                return location.id
+        location = self._cc_textile_default_stock_location()
+        return location.id if location else False
+
+    @api.model
+    def _cc_textile_composer_remember_location(self, location):
+        if location:
+            self.env['ir.default'].sudo().set(
+                'cc.textile.bundle.composer', 'location_id', location.id,
+                user_id=self.env.uid, company_id=self.env.company.id,
+            )
+
+    @api.model
+    def _cc_textile_composer_resolve_location(self, location_id):
+        """Validate a client-chosen location; fall back to the default one."""
+        if location_id:
+            location = self.env['stock.location'].browse(location_id).exists()
+            if not location or location.usage != 'internal':
+                raise UserError(_('The chosen stock location is not an internal location.'))
+            return location
+        return self._cc_textile_default_stock_location()
+
+    @api.model
+    def composer_stock_at_location(self, variant_ids, location_id):
+        """Per-variant quantity at the EXACT location (children excluded).
+
+        ``qty_available`` with a location context sums child sub-locations,
+        which would misreport rack-level stock -- so read the quants directly.
+        """
+        variant_ids = [vid for vid in (variant_ids or []) if vid]
+        result = {vid: {'qty': 0.0, 'available': 0.0} for vid in variant_ids}
+        if not variant_ids or not location_id:
+            return result
+        quants = self.env['stock.quant'].search([
+            ('product_id', 'in', variant_ids),
+            ('location_id', '=', location_id),
+        ])
+        for quant in quants:
+            entry = result[quant.product_id.id]
+            entry['qty'] += quant.quantity
+            entry['available'] += quant.quantity - quant.reserved_quantity
+        return result
+
+    @api.model
+    def composer_location_summary(self, location_id):
+        if not location_id:
+            return {'product_count': 0, 'total_qty': 0.0}
+        [(product_count, total_qty)] = self.env['stock.quant']._read_group(
+            [('location_id', '=', location_id), ('quantity', '!=', 0)],
+            aggregates=['product_id:count_distinct', 'quantity:sum'],
+        )
+        return {'product_count': product_count or 0, 'total_qty': total_qty or 0.0}
+
+    # ------------------------------------------------------------------
+    # Vendors / templates / drafts
+    # ------------------------------------------------------------------
+    @api.model
+    def composer_search_vendors(self, query=None, limit=20):
+        domain = ['|', ('supplier_rank', '>', 0), ('is_company', '=', True)]
+        if query:
+            domain += [('name', 'ilike', query)]
+        vendors = self.env['res.partner'].search(domain, limit=limit, order='supplier_rank desc, name')
+        return [{'id': vendor.id, 'name': vendor.display_name} for vendor in vendors]
+
+    @api.model
+    def composer_save_template(self, name, lines):
+        name = (name or '').strip()
+        if not name:
+            raise UserError(_('Enter a name for the template.'))
+        if not lines:
+            raise UserError(_('Add at least one role line before saving a template.'))
+        Template = self.env['cc.textile.bundle.template']
+        if Template.with_context(active_test=False).search_count([
+            ('name', '=ilike', name),
+            ('company_id', 'in', [False, self.env.company.id]),
+        ]):
+            raise UserError(_('A set template named "%s" already exists.', name))
+        line_commands = []
+        for sequence, line in enumerate(lines, start=1):
+            category = self.env['product.category'].browse(
+                line.get('role_categ_id') or 0
+            ).exists()
+            if not category:
+                category = self._cc_textile_role_category(line.get('role_name'))
+            if not category:
+                raise UserError(_('Every template line needs a role (product category).'))
+            line_commands.append(Command.create({
+                'sequence': sequence * 10,
+                'role_categ_id': category.id,
+                'label': (line.get('role_name') or '').strip() or category.name,
+                'default_qty': line.get('default_qty') or 1.0,
+            }))
+        template = Template.create({'name': name, 'line_ids': line_commands})
+        return Template._cc_textile_composer_payload(template)[0]
+
+    @api.model
+    def composer_draft_save(self, payload, draft_id=None, name=None):
+        Draft = self.env['cc.textile.bundle.composer.draft']
+        name = (name or '').strip() or (
+            (payload or {}).get('bundle', {}).get('name') or ''
+        ).strip() or _('Untitled bundle draft')
+        location = self.env['stock.location'].browse(
+            (payload or {}).get('locationId') or 0
+        ).exists()
+        self._cc_textile_composer_remember_location(location)
+        if draft_id:
+            draft = Draft.browse(draft_id).exists()
+            if draft:
+                draft.write({'name': name, 'payload': payload})
+                return {'draft_id': draft.id, 'name': draft.name}
+        draft = Draft.create({'name': name, 'payload': payload})
+        return {'draft_id': draft.id, 'name': draft.name}
+
+    @api.model
+    def composer_draft_delete(self, draft_id):
+        self.env['cc.textile.bundle.composer.draft'].browse(draft_id).exists().unlink()
+        return True
 
     @api.model
     def _cc_textile_composer_customer_types(self):
@@ -107,6 +297,7 @@ class CcTextileBundleComposer(models.TransientModel):
                 'id': template.id,
                 'name': template.display_name,
                 'list_price': template.list_price,
+                'standard_price': template.standard_price,
                 'colour_value_ids': colour_line.value_ids.ids,
                 'size_value_ids': size_line.value_ids.ids,
             })
@@ -267,7 +458,7 @@ class CcTextileBundleComposer(models.TransientModel):
     @api.model
     def composer_resolve_variant(self, garment_tmpl_id=None, garment_name=None,
                                  colour_value_id=None, colour_name=None,
-                                 size_value_id=None, size_name=None):
+                                 size_value_id=None, size_name=None, location_id=None):
         Template = self.env['product.template']
         template = Template
         if garment_tmpl_id:
@@ -291,11 +482,17 @@ class CcTextileBundleComposer(models.TransientModel):
         size_missing = bool((size_name or '').strip()) and not size_value
         variant = self._cc_textile_find_variant_by_values(template, colour_value, size_value)
         if variant and not colour_missing and not size_missing:
+            at_location = self.composer_stock_at_location(
+                [variant.id], location_id
+            )[variant.id] if location_id else {'qty': 0.0, 'available': 0.0}
             return {
                 'status': 'exists',
                 'variant_id': variant.id,
                 'label': variant.display_name,
                 'on_hand': variant.qty_available,
+                'qty_at_location': at_location['qty'],
+                'available_at_location': at_location['available'],
+                'cost_price': variant.standard_price,
             }
         return {
             'status': 'new_variant',
@@ -318,10 +515,10 @@ class CcTextileBundleComposer(models.TransientModel):
         )
 
     @api.model
-    def _cc_textile_apply_stock(self, qty_by_variant):
+    def _cc_textile_apply_stock(self, qty_by_variant, location=None):
         if not qty_by_variant:
             return
-        location = self._cc_textile_default_stock_location()
+        location = location or self._cc_textile_default_stock_location()
         if not location:
             raise UserError(_('No internal stock location found to apply on-hand quantities.'))
         Quant = self.env['stock.quant'].with_context(inventory_mode=True)
@@ -339,13 +536,20 @@ class CcTextileBundleComposer(models.TransientModel):
     def composer_create(self, payload):
         """Create the whole Bundle -> Sets -> pieces chain, then price it.
 
-        Creation (``_cc_textile_composer_build``) and pricing
-        (``_cc_textile_composer_after_create``) are separate steps so that
-        ``cc_textile_set_customer_type_pricing`` can layer per-customer-type
-        pricelist rules on top without re-implementing the build.
+        Creation (``_cc_textile_composer_build``), costing/stock
+        (``_cc_textile_composer_apply_costs`` / ``_apply_inventory``) and
+        pricing (``_cc_textile_composer_after_create``) are separate steps so
+        that ``cc_textile_set_customer_type_pricing`` can layer
+        per-customer-type pricelist rules on top without re-implementing the
+        build, and the purchase extension can swap the plain inventory
+        adjustment for a received purchase order.
         """
-        build_result = self._cc_textile_composer_build(payload or {})
-        self._cc_textile_composer_after_create(build_result, payload or {})
+        payload = payload or {}
+        build_result = self._cc_textile_composer_build(payload)
+        self._cc_textile_composer_apply_costs(build_result)
+        self._cc_textile_composer_apply_inventory(build_result, payload)
+        self._cc_textile_composer_after_create(build_result, payload)
+        self._cc_textile_composer_finalize(build_result, payload)
 
         bundle = build_result['bundle']
         return {
@@ -358,13 +562,158 @@ class CcTextileBundleComposer(models.TransientModel):
         }
 
     @api.model
+    def _cc_textile_composer_apply_costs(self, build_result):
+        """Write the entered per-piece cost prices on the garment variants.
+
+        Zero/absent costs are skipped so untouched rows never wipe an existing
+        cost. ``standard_price`` drives both the profit figures on the screen
+        and (with the purchase extension) the PO line price fallback.
+        """
+        cost_by_variant = build_result['stock_plan']['cost_by_variant']
+        for variant_id, cost in cost_by_variant.items():
+            self.env['product.product'].browse(variant_id).standard_price = cost
+
+    @api.model
+    def _cc_textile_composer_apply_inventory(self, build_result, payload):
+        """Make the entered on-hand quantities real at the chosen location.
+
+        Base applies a plain inventory adjustment; the purchase extension
+        overrides this to route the quantities through a confirmed + received
+        purchase order when the purchase toggle is on.
+        """
+        plan = build_result['stock_plan']
+        self._cc_textile_apply_stock(plan['qty_by_variant'], plan['location'])
+
+    @api.model
+    def _cc_textile_composer_finalize(self, build_result, payload):
+        """Post-create bookkeeping: close the source draft, remember the location."""
+        plan = build_result['stock_plan']
+        self._cc_textile_composer_remember_location(plan['location'])
+        if payload.get('draft_id'):
+            draft = self.env['cc.textile.bundle.composer.draft'].browse(
+                payload['draft_id']
+            ).exists()
+            if draft:
+                draft.write({'state': 'done', 'bundle_id': build_result['bundle'].id})
+
+    @api.model
+    def _cc_textile_composer_new_build_ctx(self, only_touched_stock=False):
+        """Shared working context for building/updating the kit chain.
+
+        ``only_touched_stock`` restricts the stock plan to rows the user
+        actually edited (edit mode) instead of every row with a value.
+        """
+        colour_attr, size_attr = self._cc_textile_get_or_create_axis_attributes()
+        return {
+            'colour_attr': colour_attr,
+            'size_attr': size_attr,
+            'set_category': self.env.ref(
+                'cc_textile_set_builder.cc_textile_set_product_category', raise_if_not_found=False
+            ),
+            'company': self.env.company,
+            'garment_cache': {},
+            'qty_by_variant': {},
+            'cost_by_variant': {},
+            'only_touched_stock': only_touched_stock,
+        }
+
+    @api.model
+    def _cc_textile_composer_track_component(self, component, variant, ctx):
+        """Collect a component row's on-hand / cost into the stock plan.
+
+        The same variant appearing in several sets SUMS its on-hand values:
+        each row is that set's contribution to the physical stock (e.g. the
+        same dupatta bought 10 + 20 + 30 across three sets = 60 pieces).
+        """
+        on_hand = component.get('on_hand_qty')
+        if on_hand not in (None, '', False) and (
+            not ctx['only_touched_stock'] or component.get('on_hand_touched')
+        ):
+            on_hand = float(on_hand)
+            ctx['qty_by_variant'][variant.id] = (
+                ctx['qty_by_variant'].get(variant.id, 0.0) + on_hand
+            )
+        cost = component.get('cost_price')
+        if cost not in (None, '', False) and float(cost) > 0:
+            ctx['cost_by_variant'][variant.id] = float(cost)
+
+    @api.model
+    def _cc_textile_composer_resolve_component_variant(self, component, ctx, set_name):
+        """Resolve/create the garment template and exact variant of one row."""
+        template = self._cc_textile_get_or_create_garment(
+            tmpl_id=component.get('garment_tmpl_id'),
+            name=component.get('garment_name'),
+            role=component.get('role_name'),
+            price=component.get('price') or 0.0,
+            cache=ctx['garment_cache'],
+        )
+        if not template:
+            raise UserError(_(
+                'Select or name a garment for every component of set "%s".', set_name
+            ))
+        colour_value = self._cc_textile_resolve_value(
+            ctx['colour_attr'], component.get('colour_value_id'),
+            component.get('colour_name'), create=True,
+        )
+        size_value = self._cc_textile_resolve_value(
+            ctx['size_attr'], component.get('size_value_id'),
+            component.get('size_name'), create=True,
+        )
+        return self._cc_textile_resolve_or_create_variant(template, colour_value, size_value)
+
+    @api.model
+    def _cc_textile_composer_build_new_set(self, set_data, ctx):
+        """Create one new set kit from its payload row.
+
+        Returns ``(set_bundle, component_results)``. Shared by the create flow
+        and the edit flow (a set added while editing builds identically).
+        """
+        set_name = (set_data.get('set_name') or '').strip()
+        if not set_name:
+            raise UserError(_('Enter a name for every new set.'))
+        components = set_data.get('components') or []
+        if not components:
+            raise UserError(_('Add at least one garment to set "%s".', set_name))
+
+        component_lines = []
+        component_results = []
+        comp_sequence = 10
+        for component in components:
+            variant = self._cc_textile_composer_resolve_component_variant(
+                component, ctx, set_name
+            )
+            component_lines.append({
+                'product_id': variant.id,
+                'quantity': component.get('quantity') or 1.0,
+                'sequence': comp_sequence,
+            })
+            component_results.append({'payload': component, 'variant': variant})
+            comp_sequence += 10
+            self._cc_textile_composer_track_component(component, variant, ctx)
+
+        set_bundle = self.env['cc.textile.bundle']._cc_textile_create_kit(
+            name=set_name,
+            price=set_data.get('set_price') or 0.0,
+            lines=component_lines,
+            kind='set',
+            categ=ctx['set_category'],
+            publish=False,
+            company=ctx['company'],
+            assign_barcode=False,
+        )
+        return set_bundle, component_results
+
+    @api.model
     def _cc_textile_composer_build(self, payload):
         """Build the kit chain and return a structured map of what was created.
 
         Returns ``{'bundle': <bundle>, 'sets': [{'payload', 'set_bundle',
-        'components': [{'payload', 'variant'}]}]}``. ``components`` is empty for
-        existing-set rows. The map lets the pricing hook correlate each payload
-        level (piece / set / bundle) with the created product it must price.
+        'components': [{'payload', 'variant'}]}], 'stock_plan':
+        {'qty_by_variant', 'cost_by_variant', 'location'}}``. ``components`` is
+        empty for existing-set rows. The map lets the pricing hook correlate
+        each payload level (piece / set / bundle) with the created product it
+        must price; the stock plan is applied by the caller (plain adjustment
+        or purchase reception), NOT here.
         """
         bundle_name = (payload.get('bundle_name') or '').strip()
         if not bundle_name:
@@ -372,13 +721,10 @@ class CcTextileBundleComposer(models.TransientModel):
         sets = payload.get('sets') or []
         if not sets:
             raise UserError(_('Add at least one set to the bundle.'))
+        location = self._cc_textile_composer_resolve_location(payload.get('location_id'))
 
         Bundle = self.env['cc.textile.bundle']
-        company = self.env.company
-        colour_attr, size_attr = self._cc_textile_get_or_create_axis_attributes()
-        set_category = self.env.ref(
-            'cc_textile_set_builder.cc_textile_set_product_category', raise_if_not_found=False
-        )
+        ctx = self._cc_textile_composer_new_build_ctx()
         bundle_category = self.env['product.category'].browse(payload.get('category_id')).exists()
         if not bundle_category:
             bundle_category = self.env.ref(
@@ -388,8 +734,6 @@ class CcTextileBundleComposer(models.TransientModel):
             payload.get('public_categ_ids') or []
         ).exists()
 
-        qty_by_variant = {}
-        garment_cache = {}
         new_sets = Bundle
         set_kit_lines = []
         set_results = []
@@ -403,63 +747,8 @@ class CcTextileBundleComposer(models.TransientModel):
                     raise UserError(_('Select a valid existing set for every "existing" row.'))
                 kit_product = set_bundle.product_id
             else:
-                set_name = (set_data.get('set_name') or '').strip()
-                if not set_name:
-                    raise UserError(_('Enter a name for every new set.'))
-                components = set_data.get('components') or []
-                if not components:
-                    raise UserError(_('Add at least one garment to set "%s".', set_name))
-
-                component_lines = []
-                comp_sequence = 10
-                for component in components:
-                    template = self._cc_textile_get_or_create_garment(
-                        tmpl_id=component.get('garment_tmpl_id'),
-                        name=component.get('garment_name'),
-                        role=component.get('role_name'),
-                        price=component.get('price') or 0.0,
-                        cache=garment_cache,
-                    )
-                    if not template:
-                        raise UserError(_(
-                            'Select or name a garment for every component of set "%s".', set_name
-                        ))
-                    colour_value = self._cc_textile_resolve_value(
-                        colour_attr, component.get('colour_value_id'),
-                        component.get('colour_name'), create=True,
-                    )
-                    size_value = self._cc_textile_resolve_value(
-                        size_attr, component.get('size_value_id'),
-                        component.get('size_name'), create=True,
-                    )
-                    variant = self._cc_textile_resolve_or_create_variant(
-                        template, colour_value, size_value
-                    )
-                    quantity = component.get('quantity') or 1.0
-                    component_lines.append({
-                        'product_id': variant.id,
-                        'quantity': quantity,
-                        'sequence': comp_sequence,
-                    })
-                    component_results.append({'payload': component, 'variant': variant})
-                    comp_sequence += 10
-
-                    on_hand = component.get('on_hand_qty')
-                    if on_hand not in (None, '', False):
-                        on_hand = float(on_hand)
-                        qty_by_variant[variant.id] = max(
-                            qty_by_variant.get(variant.id, on_hand), on_hand
-                        )
-
-                set_bundle = Bundle._cc_textile_create_kit(
-                    name=set_name,
-                    price=set_data.get('set_price') or 0.0,
-                    lines=component_lines,
-                    kind='set',
-                    categ=set_category,
-                    publish=False,
-                    company=company,
-                    assign_barcode=False,
+                set_bundle, component_results = self._cc_textile_composer_build_new_set(
+                    set_data, ctx
                 )
                 new_sets |= set_bundle
                 kit_product = set_bundle.product_id
@@ -476,9 +765,6 @@ class CcTextileBundleComposer(models.TransientModel):
             })
             sequence += 10
 
-        # Apply on-hand once per unique garment variant.
-        self._cc_textile_apply_stock(qty_by_variant)
-
         bundle = Bundle._cc_textile_create_kit(
             name=bundle_name,
             price=payload.get('bundle_price') or 0.0,
@@ -487,14 +773,23 @@ class CcTextileBundleComposer(models.TransientModel):
             categ=bundle_category,
             public_categs=public_categs,
             publish=bool(payload.get('publish')),
-            company=company,
+            company=ctx['company'],
             assign_barcode=False,
         )
 
         products = bundle.product_id | new_sets.mapped('product_id')
         products._cc_textile_assign_missing_barcodes()
 
-        return {'bundle': bundle, 'sets': set_results}
+        return {
+            'bundle': bundle,
+            'sets': set_results,
+            # On-hand summed per variant across all set rows; applied by the caller.
+            'stock_plan': {
+                'qty_by_variant': ctx['qty_by_variant'],
+                'cost_by_variant': ctx['cost_by_variant'],
+                'location': location,
+            },
+        }
 
     @api.model
     def _cc_textile_composer_after_create(self, build_result, payload):

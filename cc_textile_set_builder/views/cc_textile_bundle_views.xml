@@ -57,6 +57,8 @@
         <field name="arch" type="xml">
             <form>
                 <header>
+                    <field name="kind" invisible="1"/>
+                    <button name="action_open_in_composer" string="Edit in Builder" type="object" class="btn-primary" invisible="kind != 'bundle' or not product_tmpl_id"/>
                     <button name="action_open_bundle_product" string="Open Bundle Product" type="object" class="btn-primary" invisible="not product_tmpl_id"/>
                     <button name="action_open_barcode_wizard" string="Barcodes &amp; Labels" type="object" class="btn-secondary" invisible="not product_id"/>
                     <button name="action_print_barcode_labels" string="Print Labels" type="object" class="btn-secondary" invisible="not product_id"/>
