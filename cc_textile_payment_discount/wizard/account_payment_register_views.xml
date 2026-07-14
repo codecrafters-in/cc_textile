@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="account_payment_register_view_form_cc_discount" model="ir.ui.view">
+        <field name="name">account.payment.register.form.cc.textile.discount</field>
+        <field name="model">account.payment.register</field>
+        <field name="inherit_id" ref="account.view_account_payment_register_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='group2']/field[@name='communication']" position="after">
+                <field name="cc_discount_available" invisible="1"/>
+                <field
+                    name="cc_discount_amount"
+                    string="Discount / Kasar"
+                    invisible="not cc_discount_available"/>
+                <field
+                    name="cc_discount_account_id"
+                    invisible="not cc_discount_available or not cc_discount_amount"
+                    required="cc_discount_available and cc_discount_amount"/>
+                <field
+                    name="cc_discount_label"
+                    invisible="not cc_discount_available or not cc_discount_amount"
+                    required="cc_discount_available and cc_discount_amount"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

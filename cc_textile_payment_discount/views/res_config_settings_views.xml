@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_cc_discount" model="ir.ui.view">
+        <field name="name">res.config.settings.form.cc.textile.discount</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="account.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//block[@id='pay_invoice_online_setting_container']" position="inside">
+                <setting id="cc_discount_account_setting"
+                         string="Customer Discount / Kasar"
+                         help="Default account used to book customer discounts / kasar given while registering an invoice payment.">
+                    <field name="cc_discount_account_id"/>
+                </setting>
+            </xpath>
+        </field>
+    </record>
+</odoo>
