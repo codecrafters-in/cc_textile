@@ -625,13 +625,25 @@ class CcTextileAgentCommissionLine(models.Model):
         return min(max(paid_weighted / total, 0.0), 1.0)
 
     @api.model
+    def _cc_textile_commission_agent_and_partner(self, invoice_line, partner):
+        """Resolve ``(agent, commission_partner)`` for a customer invoice line.
+
+        Base behaviour: the agent is the one linked to the billing (commercial)
+        partner, and that same partner scopes the commission (rate + customer type).
+        Bridge modules may override to source the agent elsewhere — e.g. from the
+        sale order's Agent field when the bill is raised on the agent while the goods
+        ship to a buyer.
+        """
+        return partner.cc_textile_agent_id, partner
+
+    @api.model
     def _prepare_account_move_line_values(self, invoice_line, invoice_paid_ratio):
         move = invoice_line.move_id
         partner = move.commercial_partner_id or move.partner_id
-        agent = partner.cc_textile_agent_id
+        agent, commission_partner = self._cc_textile_commission_agent_and_partner(invoice_line, partner)
         if not agent:
             return False
-        rate, rule = agent._cc_textile_rule_rate(partner, invoice_line.product_id)
+        rate, rule = agent._cc_textile_rule_rate(commission_partner, invoice_line.product_id)
         if float_is_zero(rate, precision_digits=2):
             return False
         base_amount_invoice = invoice_line.price_subtotal
@@ -642,8 +654,8 @@ class CcTextileAgentCommissionLine(models.Model):
         sale_line = invoice_line.sale_line_ids[:1]
         return {
             "agent_id": agent.id,
-            "partner_id": partner.id,
-            "customer_type_id": partner.cc_textile_customer_type_id.id,
+            "partner_id": commission_partner.id,
+            "customer_type_id": commission_partner.cc_textile_customer_type_id.id,
             "sale_order_id": sale_line.order_id.id if sale_line else False,
             "sale_order_line_id": sale_line.id,
             "product_id": invoice_line.product_id.id,

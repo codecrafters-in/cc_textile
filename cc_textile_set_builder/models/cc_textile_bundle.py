@@ -263,6 +263,17 @@ class CcTextileBundle(models.Model):
             })
         return rows
 
+    def _cc_textile_set_count(self):
+        """Number of member sets contained in one unit of this bundle.
+
+        A bundle's ``line_ids`` are its set-kit components, so the sum of the
+        line quantities is how many sets make up one bundle (e.g. a bundle of
+        4 sets returns 4). Multiply by the sold bundle quantity to get the
+        total sets on an order/invoice line.
+        """
+        self.ensure_one()
+        return sum(self.line_ids.mapped('quantity'))
+
     def _cc_textile_sold_set_rows(self, sold_qty, net_amount):
         """One printable row per member set for a bundle actually sold.
 

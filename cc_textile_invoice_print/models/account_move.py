@@ -50,33 +50,36 @@ class AccountMove(models.Model):
     def _cc_textile_print_rows(self):
         """Printable item rows for the tax invoice.
 
-        A bundle line expands into one row per member set (the set's own price
-        as Rate, and the bundle's net amount distributed across the sets as the
-        Disc. Rate / Amount); every other line is emitted as-is. The ``kind``
-        check is required because member-set kit products also carry
-        ``cc_textile_bundle_id`` (pointing at their own ``kind='set'`` record)."""
+        A bundle line is printed as a SINGLE row (the bundle itself), carrying a
+        ``set_count`` = total member sets it contains (sets per bundle x sold
+        bundle qty). ``quantity`` stays the bundle quantity and Rate is the
+        discounted per-bundle rate. Every other line is emitted as-is with no
+        set count. The ``kind`` check is required because member-set kit
+        products also carry ``cc_textile_bundle_id`` (pointing at their own
+        ``kind='set'`` record)."""
         self.ensure_one()
         rows = []
         lines = self.invoice_line_ids.filtered(
             lambda l: l.display_type in (False, "product")
         )
         for line in lines:
+            qty = line.quantity
             bundle = line.product_id.product_tmpl_id.cc_textile_bundle_id
-            if bundle and bundle.kind == "bundle":
-                rows += bundle._cc_textile_sold_set_rows(
-                    line.quantity, line.price_subtotal
-                )
-            else:
-                qty = line.quantity
-                rows.append({
-                    "product": line.product_id,
-                    "name": line.name,
-                    "quantity": qty,
-                    "rate": line.price_unit,
-                    "disc_rate": (line.price_subtotal / qty) if qty else 0.0,
-                    "amount": line.price_subtotal,
-                    "uom": line.product_uom_id.name or "",
-                })
+            is_bundle = bool(bundle and bundle.kind == "bundle")
+            rows.append({
+                "product": line.product_id,
+                "name": (
+                    line.product_id.with_context(display_default_code=False).display_name
+                    if is_bundle else line.name
+                ),
+                "set_count": (bundle._cc_textile_set_count() * qty) if is_bundle else 0,
+                "quantity": qty,
+                "rate": line.price_unit,
+                "disc_rate": (line.price_subtotal / qty) if qty else 0.0,
+                "amount": line.price_subtotal,
+                "uom": line.product_uom_id.name or "",
+                "is_bundle": is_bundle,
+            })
         return rows
 
     def _cc_textile_previous_outstanding(self):

@@ -20,27 +20,30 @@ class CcTextileSmallInvoice(models.Model):
     def _cc_textile_print_rows(self):
         """Printable item rows for the CH order form.
 
-        Mirrors ``account.move._cc_textile_print_rows``: a bundle line expands
-        into one row per member set (set price as Rate, the line's billed net
-        amount distributed as Disc. Rate / Amount); other lines are emitted
-        as-is. Uses ``small_bill_amount`` as each line's net amount."""
+        Mirrors ``account.move._cc_textile_print_rows``: a bundle line is
+        printed as a SINGLE row (the bundle itself) carrying a ``set_count`` =
+        total member sets (sets per bundle x sold bundle qty); ``quantity``
+        stays the bundle qty and Rate is the discounted per-bundle rate. Other
+        lines are emitted as-is with no set count. Uses ``small_bill_amount``
+        as each line's net amount."""
         self.ensure_one()
         rows = []
         for line in self.line_ids:
+            qty = line.quantity
             bundle = line.product_id.product_tmpl_id.cc_textile_bundle_id
-            if bundle and bundle.kind == "bundle":
-                rows += bundle._cc_textile_sold_set_rows(
-                    line.quantity, line.small_bill_amount
-                )
-            else:
-                qty = line.quantity
-                rows.append({
-                    "product": line.product_id,
-                    "name": line.name,
-                    "quantity": qty,
-                    "rate": line.price_unit,
-                    "disc_rate": (line.small_bill_amount / qty) if qty else 0.0,
-                    "amount": line.small_bill_amount,
-                    "uom": line.product_uom_id.name or "",
-                })
+            is_bundle = bool(bundle and bundle.kind == "bundle")
+            rows.append({
+                "product": line.product_id,
+                "name": (
+                    line.product_id.with_context(display_default_code=False).display_name
+                    if is_bundle else line.name
+                ),
+                "set_count": (bundle._cc_textile_set_count() * qty) if is_bundle else 0,
+                "quantity": qty,
+                "rate": line.price_unit,
+                "disc_rate": (line.small_bill_amount / qty) if qty else 0.0,
+                "amount": line.small_bill_amount,
+                "uom": line.product_uom_id.name or "",
+                "is_bundle": is_bundle,
+            })
         return rows

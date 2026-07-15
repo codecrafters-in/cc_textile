@@ -21,6 +21,7 @@
                 <t t-set="money" t-value="{'widget': 'monetary', 'display_currency': cur}"/>
                 <t t-set="prev_out" t-value="o._cc_textile_previous_outstanding()"/>
                 <t t-set="rows" t-value="o._cc_textile_print_rows()"/>
+                <t t-set="set_total" t-value="sum([r['set_count'] for r in rows])"/>
                 <div class="article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id" t-att-data-oe-lang="o.env.context.get('lang')">
                     <style>
                         .cc_of { font-family: "Noto Sans", sans-serif; font-size: 13px; color: #1a1a1a; }
@@ -68,15 +69,17 @@
                                 <tr>
                                     <th width="5%">No</th>
                                     <th>Description</th>
-                                    <th width="14%">Quantity</th>
-                                    <th width="16%">Rate</th>
-                                    <th width="18%">Amount</th>
+                                    <th width="12%">Sets</th>
+                                    <th width="13%">Quantity</th>
+                                    <th width="15%">Rate</th>
+                                    <th width="17%">Amount</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr t-foreach="rows" t-as="r">
                                     <td class="ctr" t-out="r_index + 1"/>
                                     <td class="ld" t-out="r['name']"/>
+                                    <td class="num"><t t-if="r['is_bundle']" t-out="'%.0f' % r['set_count']"/></td>
                                     <td class="num" t-out="'%.0f' % r['quantity']"/>
                                     <td class="num"><span t-out="r['disc_rate']" t-options="money"/></td>
                                     <td class="num"><span t-out="r['amount']" t-options="money"/></td>
@@ -85,6 +88,7 @@
                             <tfoot>
                                 <tr class="tot">
                                     <td colspan="2" class="num">TOTAL</td>
+                                    <td class="num"><t t-if="set_total" t-out="'%.0f' % set_total"/></td>
                                     <td class="num" t-out="'%.0f' % sum([r['quantity'] for r in rows])"/>
                                     <td/>
                                     <td class="num"><span t-out="o.total_amount" t-options="money"/></td>

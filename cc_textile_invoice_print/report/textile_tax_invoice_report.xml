@@ -20,6 +20,7 @@
         <t t-set="partner" t-value="o.partner_id"/>
         <t t-set="shipping" t-value="o.partner_shipping_id or o.partner_id"/>
         <t t-set="rows" t-value="o._cc_textile_print_rows()"/>
+        <t t-set="set_total" t-value="sum([r['set_count'] for r in rows])"/>
         <t t-set="bank" t-value="o._cc_textile_company_bank()"/>
         <t t-set="agent" t-value="o._cc_textile_invoice_agent()"/>
         <t t-set="cur" t-value="o.currency_id"/>
@@ -118,12 +119,13 @@
                     <thead>
                         <tr>
                             <th width="4%">No</th>
-                            <th width="11%">HSN</th>
+                            <th width="10%">HSN</th>
                             <th>Description</th>
-                            <th width="8%">Qty</th>
+                            <th width="7%">Sets</th>
+                            <th width="7%">Qty</th>
                             <th width="8%">UOM</th>
-                            <th width="14%">Rate</th>
-                            <th width="15%">Amount</th>
+                            <th width="13%">Rate</th>
+                            <th width="14%">Amount</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -131,6 +133,7 @@
                             <td class="ctr" t-out="r_index + 1"/>
                             <td class="ctr" t-out="r['product'].l10n_in_hsn_code or ''"/>
                             <td class="ld" t-out="r['name']"/>
+                            <td class="num"><t t-if="r['is_bundle']" t-out="'%.0f' % r['set_count']"/></td>
                             <td class="num" t-out="'%.0f' % r['quantity']"/>
                             <td class="ctr" t-out="r['uom']"/>
                             <td class="num"><span t-out="r['disc_rate']" t-options="money"/></td>
@@ -140,6 +143,7 @@
                     <tfoot>
                         <tr class="tot">
                             <td colspan="3" class="num">TOTAL</td>
+                            <td class="num"><t t-if="set_total" t-out="'%.0f' % set_total"/></td>
                             <td class="num" t-out="'%.0f' % sum([r['quantity'] for r in rows])"/>
                             <td/>
                             <td/>
