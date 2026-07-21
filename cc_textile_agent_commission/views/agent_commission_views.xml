@@ -363,7 +363,7 @@
                             <field name="allocation_ids" readonly="state != 'draft'">
                                 <list create="false" editable="bottom">
                                     <field name="source_date"/>
-                                    <field name="commission_line_id" readonly="1" column_invisible="True"/>
+                                    <field name="commission_line_id" readonly="1" force_save="1" column_invisible="True"/>
                                     <field name="partner_id"/>
                                     <field name="sale_order_id" optional="hide"/>
                                     <field name="account_move_id"/>
