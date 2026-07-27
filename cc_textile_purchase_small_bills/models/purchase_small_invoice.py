@@ -1,6 +1,7 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
-from odoo.tools import float_compare, float_is_zero
+from odoo.tools import float_compare, float_is_zero, format_date
+from odoo.tools.misc import formatLang
 
 
 class CcTextilePurchaseSmallInvoice(models.Model):
@@ -191,11 +192,20 @@ class CcTextilePurchaseSmallInvoice(models.Model):
         self.env["res.config.settings"]._cc_textile_ensure_purchase_small_bills_enabled()
         if not self.env.context.get("cc_textile_create_purchase_small_invoice"):
             raise UserError(_("Purchase small bills are created from vendor bills."))
+        invoices = super().create(vals_list)
+        # Numbered after the insert: company_id is computed from the vendor bill or
+        # the purchase order, so it is only known once the record exists.  Drawing the
+        # number in that company is what gives each branch its own series.
         sequence = self.env["ir.sequence"].sudo()
-        for vals in vals_list:
-            if vals.get("name", "New") == "New":
-                vals["name"] = sequence.next_by_code("cc.textile.purchase.small.invoice") or "New"
-        return super().create(vals_list)
+        for invoice in invoices:
+            if invoice.name in (False, "New", "/"):
+                invoice.name = (
+                    sequence.with_company(invoice.company_id).next_by_code(
+                        "cc.textile.purchase.small.invoice"
+                    )
+                    or "New"
+                )
+        return invoices
 
     def write(self, vals):
         protected_fields = {
@@ -373,6 +383,14 @@ class CcTextilePurchaseSmallInvoicePayment(models.Model):
     _description = "Purchase Small Bill Invoice Payment"
     _order = "date desc, id desc"
 
+    name = fields.Char(
+        string="Payment No.",
+        copy=False,
+        readonly=True,
+        index="trigram",
+        help="Payment number, drawn from the company's own series. Payments recorded "
+        "before numbering was introduced have none.",
+    )
     small_invoice_id = fields.Many2one("cc.textile.purchase.small.invoice", required=True, ondelete="cascade")
     account_move_id = fields.Many2one(related="small_invoice_id.account_move_id", store=True, readonly=True)
     purchase_order_id = fields.Many2one(related="small_invoice_id.purchase_order_id", store=True, readonly=True)
@@ -424,10 +442,33 @@ class CcTextilePurchaseSmallInvoicePayment(models.Model):
             payment.deduction_total = deduction
             payment.settled_amount = payment.amount + deduction
 
+    @api.depends("name", "date", "amount")
+    def _compute_display_name(self):
+        # Adding `name` makes it the record's display value. Payments recorded
+        # before numbering existed have none, so fall back to date + amount rather
+        # than showing a blank in the cancel wizard and other links.
+        for payment in self:
+            if payment.name:
+                payment.display_name = payment.name
+            else:
+                payment.display_name = "%s - %s" % (
+                    format_date(payment.env, payment.date),
+                    formatLang(payment.env, payment.amount, currency_obj=payment.currency_id),
+                )
+
     @api.model_create_multi
     def create(self, vals_list):
         self.env["res.config.settings"]._cc_textile_ensure_purchase_small_bills_enabled()
         payments = super().create(vals_list)
+        sequence = self.env["ir.sequence"].sudo()
+        for payment in payments:
+            if not payment.name:
+                payment.name = (
+                    sequence.with_company(payment.small_invoice_id.company_id).next_by_code(
+                        "cc.textile.purchase.small.invoice.payment"
+                    )
+                    or False
+                )
         payments.small_invoice_id._sync_state_from_payments()
         return payments
 

@@ -106,6 +106,7 @@
                                         invisible="state == 'cancelled' or parent.state == 'cancelled'"
                                     />
                                     <field name="currency_id" column_invisible="True"/>
+                                    <field name="name" readonly="1"/>
                                     <field name="state" widget="badge"/>
                                     <field name="date" readonly="parent.state != 'confirmed' or state == 'cancelled'"/>
                                     <field name="method" readonly="parent.state != 'confirmed' or state == 'cancelled'"/>

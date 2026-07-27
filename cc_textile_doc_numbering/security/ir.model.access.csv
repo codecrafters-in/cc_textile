@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_cc_doc_sequence_user,cc.doc.sequence user,model_cc_doc_sequence,base.group_user,1,0,0,0
+access_cc_doc_sequence_system,cc.doc.sequence system,model_cc_doc_sequence,base.group_system,1,1,1,1
+access_cc_doc_numbering_setup,cc.doc.numbering.setup,model_cc_doc_numbering_setup,base.group_system,1,1,1,1
+access_cc_doc_numbering_setup_line,cc.doc.numbering.setup.line,model_cc_doc_numbering_setup_line,base.group_system,1,1,1,1

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="cc_doc_sequence_view_list" model="ir.ui.view">
+        <field name="name">cc.doc.sequence.list</field>
+        <field name="model">cc.doc.sequence</field>
+        <field name="arch" type="xml">
+            <list string="Document Numbering" editable="bottom" multi_edit="1">
+                <field name="company_id" groups="base.group_multi_company" readonly="id"/>
+                <field name="doc_type" readonly="id"/>
+                <field name="category" optional="hide"/>
+                <field name="prefix"/>
+                <field name="padding"/>
+                <field name="preview" readonly="1" decoration-bf="1"/>
+                <field name="engine" optional="hide"/>
+                <field name="sequence_id" optional="hide" readonly="1"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="cc_doc_sequence_view_form" model="ir.ui.view">
+        <field name="name">cc.doc.sequence.form</field>
+        <field name="model">cc.doc.sequence</field>
+        <field name="arch" type="xml">
+            <form string="Document Numbering">
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger"
+                            invisible="active"/>
+                    <group>
+                        <group>
+                            <field name="company_id" options="{'no_create': True}"
+                                   readonly="id"/>
+                            <field name="doc_type" readonly="id"/>
+                            <field name="category" readonly="1"/>
+                            <field name="engine" readonly="1"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="prefix" placeholder="e.g. ACR/INV/"/>
+                            <field name="padding"/>
+                            <field name="preview" readonly="1"/>
+                            <field name="sequence_id" readonly="1"
+                                   invisible="engine == 'account_move'"/>
+                        </group>
+                    </group>
+                    <div class="text-muted">
+                        Optional tokens for the prefix:
+                        <code>%%(year)s</code> <code>%%(y)s</code> <code>%%(month)s</code>
+                        <code>%%(range_year)s</code> <code>%%(range_year_end)s</code>.
+                        For operation types, <code>{wh}</code> becomes the warehouse short code.
+                        Leave the prefix without a year to keep one continuous series.
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="cc_doc_sequence_view_search" model="ir.ui.view">
+        <field name="name">cc.doc.sequence.search</field>
+        <field name="model">cc.doc.sequence</field>
+        <field name="arch" type="xml">
+            <search string="Document Numbering">
+                <field name="prefix"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="doc_type"/>
+                <filter name="inactive" string="Archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="group_company" string="Company"
+                            context="{'group_by': 'company_id'}"/>
+                    <filter name="group_category" string="Document Group"
+                            context="{'group_by': 'category'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="cc_doc_sequence_action" model="ir.actions.act_window">
+        <field name="name">Document Numbering</field>
+        <field name="res_model">cc.doc.sequence</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_group_company': 1, 'search_default_group_category': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Give each company its own numbering</p>
+            <p>
+                Use <b>Set Up Numbering</b> to give every company a short code and generate
+                all of its document series in one go.
+            </p>
+        </field>
+    </record>
+
+    <menuitem id="menu_cc_doc_sequence"
+              name="Document Numbering"
+              parent="base.menu_users"
+              action="cc_doc_sequence_action"
+              groups="base.group_system"
+              sequence="60"/>
+
+</odoo>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="cc_doc_numbering_setup_view_form" model="ir.ui.view">
+        <field name="name">cc.doc.numbering.setup.form</field>
+        <field name="model">cc.doc.numbering.setup</field>
+        <field name="arch" type="xml">
+            <form string="Set Up Document Numbering">
+                <div class="alert alert-info" role="alert">
+                    Give each company a short code. Every document series is then created
+                    for it &#8212; orders, invoices, bills, CH documents and stock transfers.
+                    Numbers already issued are never changed.
+                </div>
+                <field name="line_ids" nolabel="1">
+                    <list editable="bottom" create="false" delete="false">
+                        <field name="company_id" readonly="1" force_save="1"/>
+                        <field name="cc_doc_code" placeholder="e.g. ACR"/>
+                        <field name="preview" readonly="1"/>
+                    </list>
+                </field>
+                <group>
+                    <field name="overwrite"/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="Apply"
+                            class="btn-primary" data-hotkey="q"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"
+                            data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="cc_doc_numbering_setup_action" model="ir.actions.act_window">
+        <field name="name">Set Up Numbering</field>
+        <field name="res_model">cc.doc.numbering.setup</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem id="menu_cc_doc_numbering_setup"
+              name="Set Up Numbering"
+              parent="base.menu_users"
+              action="cc_doc_numbering_setup_action"
+              groups="base.group_system"
+              sequence="61"/>
+
+</odoo>

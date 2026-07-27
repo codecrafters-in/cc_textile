@@ -87,11 +87,42 @@ class ResPartner(models.Model):
             self._cc_textile_apply_customer_type_pricelist()
         return res
 
-    def _cc_textile_apply_customer_type_pricelist(self):
+    def _cc_textile_customer_type_pricelist_companies(self, pricelist):
+        """Companies the customer-type pricelist must be stored for.
+
+        A shared pricelist (no company) prices sales from every company, so it is
+        stored for all of them. A company-owned pricelist is only valid in its own
+        company — storing it elsewhere would break the check_company domain on
+        ``sale.order.pricelist_id``.
+        """
+        if pricelist.company_id:
+            return pricelist.company_id
+        return self.env["res.company"].sudo().search([])
+
+    def _cc_textile_apply_customer_type_pricelist(self, companies=None):
+        """Store the customer type's pricelist for every company it is valid in.
+
+        ``companies`` restricts the write to a subset (used when a new company is
+        created and only that one needs filling in).
+
+        ``property_product_pricelist`` is not a plain field: it writes through to
+        ``specific_property_product_pricelist``, which is ``company_dependent=True``.
+        Assigning it while working in one company therefore leaves every *other*
+        company falling back to the country/global default pricelist, so an order
+        raised from a branch would price off the wrong list even though the customer
+        type — and the pricelist itself — are company-agnostic.
+        """
         for partner in self:
             pricelist = partner.cc_textile_customer_type_id.pricelist_id
-            if pricelist and partner.property_product_pricelist != pricelist:
-                partner.property_product_pricelist = pricelist
+            if not pricelist:
+                continue
+            targets = partner._cc_textile_customer_type_pricelist_companies(pricelist)
+            if companies is not None:
+                targets &= companies
+            for company in targets:
+                scoped = partner.with_company(company)
+                if scoped.property_product_pricelist != pricelist:
+                    scoped.property_product_pricelist = pricelist
 
     def _cc_textile_customer_type_from_business_type(self):
         """Match the self-declared business type to a Customer Type by code."""

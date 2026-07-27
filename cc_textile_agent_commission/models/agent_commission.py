@@ -1154,11 +1154,18 @@ class CcTextileAgentCommissionPayout(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        sequence = self.env["ir.sequence"].sudo()
-        for vals in vals_list:
-            if vals.get("name", "New") == "New":
-                vals["name"] = sequence.next_by_code("cc.textile.agent.commission.payout") or "New"
         payouts = super().create(vals_list)
+        # Numbered after the insert so the number is drawn from the payout's own
+        # company rather than whichever company the user happens to be working in.
+        sequence = self.env["ir.sequence"].sudo()
+        for payout in payouts:
+            if payout.name in (False, "New", "/"):
+                payout.name = (
+                    sequence.with_company(payout.company_id).next_by_code(
+                        "cc.textile.agent.commission.payout"
+                    )
+                    or "New"
+                )
         for payout, vals in zip(payouts, vals_list):
             if payout.agent_id and "allocation_ids" not in vals:
                 payout.action_load_available_lines()

@@ -169,13 +169,22 @@ class TextileManualInward(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        sequence = self.env["ir.sequence"].sudo()
         for vals in vals_list:
-            if vals.get("name", _("New")) == _("New"):
-                vals["name"] = sequence.next_by_code("cc.textile.manual.inward") or _("New")
             if vals.get("warehouse_id") and not vals.get("company_id"):
                 vals["company_id"] = self.env["stock.warehouse"].browse(vals["warehouse_id"]).company_id.id
-        return super().create(vals_list)
+        records = super().create(vals_list)
+        # Numbered after the insert so the reference comes from the record's own
+        # company rather than whichever company the tablet user is logged into.
+        sequence = self.env["ir.sequence"].sudo()
+        for record in records:
+            if record.name in (False, _("New"), "New", "/"):
+                record.name = (
+                    sequence.with_company(record.company_id).next_by_code(
+                        "cc.textile.manual.inward"
+                    )
+                    or _("New")
+                )
+        return records
 
     def write(self, vals):
         if (

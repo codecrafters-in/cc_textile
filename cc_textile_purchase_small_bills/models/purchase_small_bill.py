@@ -51,11 +51,20 @@ class CcTextilePurchaseSmallBill(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         self.env["res.config.settings"]._cc_textile_ensure_purchase_small_bills_enabled()
+        bills = super().create(vals_list)
+        # Numbered after the insert: company_id is related to the purchase order, so
+        # it is only resolved once the record exists.  Drawing the number in the
+        # bill's own company is what gives each branch its own series.
         sequence = self.env["ir.sequence"].sudo()
-        for vals in vals_list:
-            if vals.get("name", "New") == "New":
-                vals["name"] = sequence.next_by_code("cc.textile.purchase.small.bill") or "New"
-        return super().create(vals_list)
+        for bill in bills:
+            if bill.name in (False, "New", "/"):
+                bill.name = (
+                    sequence.with_company(bill.company_id).next_by_code(
+                        "cc.textile.purchase.small.bill"
+                    )
+                    or "New"
+                )
+        return bills
 
     def write(self, vals):
         protected_fields = {
