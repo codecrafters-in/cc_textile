@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="purchase_small_bill_view_list" model="ir.ui.view">
+        <field name="name">cc.textile.purchase.small.bill.list</field>
+        <field name="model">cc.textile.purchase.small.bill</field>
+        <field name="arch" type="xml">
+            <list string="Purchase Small Bills Register" decoration-muted="state == 'cancelled'" decoration-success="state == 'confirmed'">
+                <field name="name"/>
+                <field name="date"/>
+                <field name="purchase_order_id"/>
+                <field name="partner_id"/>
+                <field name="user_id"/>
+                <field name="total_amount" widget="monetary"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="purchase_small_bill_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.purchase.small.bill.form</field>
+        <field name="model">cc.textile.purchase.small.bill</field>
+        <field name="arch" type="xml">
+            <form string="Purchase Small Bill Register">
+                <header>
+                    <button name="action_confirm" string="Confirm" type="object" class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_cancel" string="Cancel" type="object" groups="purchase.group_purchase_manager" invisible="state == 'cancelled'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,confirmed"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button
+                            name="action_view_purchase_order"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-shopping-cart"
+                            data-hotkey="q"
+                        >
+                            <div class="o_stat_info">
+                                <span class="o_stat_text">Purchase Order</span>
+                            </div>
+                        </button>
+                        <button
+                            name="action_view_invoices"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-pencil-square-o"
+                            invisible="invoice_count == 0"
+                        >
+                            <field name="invoice_count" widget="statinfo" string="Vendor Bills"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="purchase_order_id" readonly="state != 'draft'"/>
+                            <field name="partner_id"/>
+                            <field name="user_id"/>
+                            <field name="date" readonly="state == 'cancelled'"/>
+                        </group>
+                        <group>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="total_amount" widget="monetary"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Lines" name="lines">
+                            <field name="line_ids" readonly="state != 'draft'">
+                                <list editable="bottom">
+                                    <field name="purchase_order_line_id" column_invisible="True" domain="[('order_id', '=', parent.purchase_order_id)]"/>
+                                    <field name="product_id"/>
+                                    <field name="product_qty"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="original_amount" widget="monetary"/>
+                                    <field name="billed_amount" widget="monetary"/>
+                                    <field name="small_bill_amount" widget="monetary"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="note" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="purchase_small_bill_view_search" model="ir.ui.view">
+        <field name="name">cc.textile.purchase.small.bill.search</field>
+        <field name="model">cc.textile.purchase.small.bill</field>
+        <field name="arch" type="xml">
+            <search string="Purchase Small Bills Register">
+                <field name="name"/>
+                <field name="purchase_order_id"/>
+                <field name="partner_id"/>
+                <field name="user_id"/>
+                <filter name="active" string="Active" domain="[('state', '!=', 'cancelled')]"/>
+                <separator/>
+                <filter name="group_date" string="Date" context="{'group_by': 'date'}"/>
+                <filter name="group_partner" string="Vendor" context="{'group_by': 'partner_id'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_purchase_small_bills" model="ir.actions.act_window">
+        <field name="name">Purchase Small Bills Register</field>
+        <field name="res_model">cc.textile.purchase.small.bill</field>
+        <field name="view_mode">list,form,pivot,graph</field>
+        <field name="search_view_id" ref="purchase_small_bill_view_search"/>
+        <field name="context">{'search_default_active': 1}</field>
+    </record>
+</odoo>

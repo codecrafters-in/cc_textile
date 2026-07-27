@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="purchase_order_view_form_small_bills" model="ir.ui.view">
+        <field name="name">purchase.order.form.cc.textile.purchase.small.bills</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/field[@name='state']" position="before">
+                <field name="cc_textile_has_active_invoice" invisible="1"/>
+                <field name="cc_textile_cash_invoice_count" invisible="1"/>
+                <button
+                    name="action_cc_textile_create_cash_bill"
+                    string="Create Cash Bill"
+                    type="object"
+                    class="btn-primary"
+                    invisible="not cc_textile_full_cash or state != 'purchase' or cc_textile_cash_invoice_count &gt; 0"
+                    groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+                />
+            </xpath>
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button
+                    name="action_cc_textile_view_small_bills"
+                    type="object"
+                    class="oe_stat_button"
+                    icon="fa-money"
+                    invisible="cc_textile_small_bill_count == 0"
+                    groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+                >
+                    <field name="cc_textile_small_bill_count" widget="statinfo" string="CH Register"/>
+                </button>
+                <button
+                    name="action_cc_textile_view_cash_invoices"
+                    type="object"
+                    class="oe_stat_button"
+                    icon="fa-file-text-o"
+                    invisible="cc_textile_cash_invoice_count == 0"
+                    groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+                >
+                    <field name="cc_textile_cash_invoice_count" widget="statinfo" string="Cash Bill"/>
+                </button>
+            </xpath>
+            <xpath expr="//group/field[@name='partner_ref']" position="after">
+                <field
+                    name="cc_textile_full_cash"
+                    groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+                    readonly="state not in ('draft', 'sent') or cc_textile_has_active_invoice or cc_textile_has_small_bill or cc_textile_cash_invoice_count &gt; 0"
+                />
+                <field
+                    name="cc_textile_small_bill_discount"
+                    groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+                    readonly="cc_textile_has_active_invoice or cc_textile_full_cash"
+                />
+                <field name="cc_textile_has_small_bill" invisible="1"/>
+                <field
+                    name="cc_textile_small_bill_ref"
+                    groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+                    invisible="not cc_textile_small_bill_ref"
+                />
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='price_subtotal']" position="after">
+                <field
+                    name="cc_textile_small_bill_amount"
+                    optional="show"
+                    widget="monetary"
+                    groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+                    column_invisible="not parent.cc_textile_small_bill_discount and not parent.cc_textile_has_small_bill"
+                />
+            </xpath>
+        </field>
+    </record>
+
+    <record id="purchase_order_view_search_small_bills" model="ir.ui.view">
+        <field name="name">purchase.order.search.cc.textile.purchase.small.bills</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.view_purchase_order_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field
+                    name="cc_textile_small_bill_ref"
+                    groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+                />
+            </xpath>
+        </field>
+    </record>
+
+    <record id="purchase_order_view_tree_small_bills" model="ir.ui.view">
+        <field name="name">purchase.order.list.cc.textile.purchase.small.bills</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_view_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='invoice_status']" position="after">
+                <field
+                    name="cc_textile_small_bill_ref"
+                    optional="hide"
+                    groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+                />
+            </xpath>
+        </field>
+    </record>
+</odoo>

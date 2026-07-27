@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Full cash (CH) purchase orders live in their own menu, visible only to the
+         purchase small-bills group; the standard RFQ / Purchase Orders menus
+         exclude them so the official P-series lists stay clean. -->
+    <record id="action_cc_textile_cash_purchase_orders" model="ir.actions.act_window">
+        <field name="name">CH Purchase Orders</field>
+        <field name="res_model">purchase.order</field>
+        <field name="view_mode">list,form,calendar,activity</field>
+        <field name="domain">[('cc_textile_full_cash', '=', True)]</field>
+        <field name="context">{'default_cc_textile_full_cash': 1}</field>
+        <field name="search_view_id" ref="purchase.view_purchase_order_filter"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a CH (full cash) purchase order</p>
+            <p>Full cash purchase orders follow the normal purchase and receipt flow
+            but are settled entirely through the purchase small-bill register — no
+            vendor bill is created.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_cc_textile_cash_purchase_orders"
+              name="CH Purchase Orders"
+              parent="purchase.menu_procurement_management"
+              action="action_cc_textile_cash_purchase_orders"
+              groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+              sequence="8"/>
+
+    <menuitem id="menu_cc_textile_purchase_small_bills"
+              name="CH Register"
+              parent="purchase.menu_procurement_management"
+              action="action_purchase_small_bills"
+              groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+              sequence="9"/>
+
+    <menuitem id="menu_cc_textile_purchase_small_invoices"
+              name="CH Bills"
+              parent="purchase.menu_procurement_management"
+              action="action_purchase_small_invoices"
+              groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+              sequence="10"/>
+
+    <!-- Keep full cash purchase orders out of the standard purchase menus. -->
+    <record id="purchase.purchase_rfq" model="ir.actions.act_window">
+        <field name="domain">[('cc_textile_full_cash', '=', False)]</field>
+    </record>
+    <record id="purchase.purchase_form_action" model="ir.actions.act_window">
+        <field name="domain">[('state', '=', 'purchase'), ('cc_textile_full_cash', '=', False)]</field>
+    </record>
+</odoo>

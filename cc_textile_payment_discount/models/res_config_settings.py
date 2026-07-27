@@ -9,3 +9,8 @@ class ResConfigSettings(models.TransientModel):
         readonly=False,
         string="Customer Discount / Kasar Account",
     )
+    cc_vendor_discount_account_id = fields.Many2one(
+        related="company_id.cc_vendor_discount_account_id",
+        readonly=False,
+        string="Vendor Discount / Kasar Account",
+    )

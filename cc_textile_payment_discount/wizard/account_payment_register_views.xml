@@ -7,6 +7,7 @@
         <field name="arch" type="xml">
             <xpath expr="//group[@name='group2']/field[@name='communication']" position="after">
                 <field name="cc_discount_available" invisible="1"/>
+                <field name="cc_discount_is_vendor" invisible="1"/>
                 <field
                     name="cc_discount_amount"
                     string="Discount / Kasar"

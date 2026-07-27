@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="account_payment_register_view_form_purchase_small_bill" model="ir.ui.view">
+        <field name="name">account.payment.register.form.cc.textile.purchase.small.bill</field>
+        <field name="model">account.payment.register</field>
+        <field name="inherit_id" ref="cc_textile_small_bills.account_payment_register_view_form_small_bill"/>
+        <field name="arch" type="xml">
+            <!-- The sales module already hides these in its own CH mode; re-state its
+                 condition alongside ours so both branches keep working. -->
+            <xpath expr="//group[@name='group1']" position="attributes">
+                <attribute name="invisible">cc_textile_is_small_bill_payment or cc_textile_is_purchase_small_bill_payment</attribute>
+            </xpath>
+            <xpath expr="//div[@name='amount_div']/field[@name='currency_id']" position="attributes">
+                <attribute name="invisible">cc_textile_is_small_bill_payment or cc_textile_is_purchase_small_bill_payment or not can_edit_wizard or can_group_payments and not group_payment</attribute>
+            </xpath>
+            <xpath expr="//field[@name='installments_switch_html']" position="attributes">
+                <attribute name="invisible">cc_textile_is_small_bill_payment or cc_textile_is_purchase_small_bill_payment or not installments_switch_html</attribute>
+            </xpath>
+            <xpath expr="//field[@name='payment_date']" position="attributes">
+                <attribute name="invisible">cc_textile_is_small_bill_payment or cc_textile_is_purchase_small_bill_payment</attribute>
+            </xpath>
+            <xpath expr="//field[@name='communication']" position="attributes">
+                <attribute name="invisible">cc_textile_is_small_bill_payment or cc_textile_is_purchase_small_bill_payment or not can_edit_wizard or (can_group_payments and not group_payment)</attribute>
+            </xpath>
+            <!-- NB: the kasar section is hidden through _compute_cc_discount_available
+                 (see wizard/account_payment_register.py), not here — the payment-discount
+                 view is a sibling inherit of the core form, so its nodes are not yet in
+                 the arch at the point this view is applied. -->
+            <xpath expr="//group[@name='group2']/field[@name='communication']" position="after">
+                <field name="cc_textile_show_purchase_small_bill_payment" invisible="1"/>
+                <field name="cc_textile_purchase_standard_payment_amount" invisible="1"/>
+                <field name="cc_textile_purchase_small_invoice_ids" invisible="1"/>
+                <field
+                    name="cc_textile_is_purchase_small_bill_payment"
+                    groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+                    invisible="not cc_textile_show_purchase_small_bill_payment or cc_textile_purchase_small_invoice_remaining_amount == 0"
+                />
+                <field
+                    name="cc_textile_purchase_small_invoice_remaining_amount"
+                    string="CH Bill Amount"
+                    widget="monetary"
+                    readonly="1"
+                    groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+                    invisible="not cc_textile_is_purchase_small_bill_payment"
+                />
+            </xpath>
+        </field>
+    </record>
+</odoo>

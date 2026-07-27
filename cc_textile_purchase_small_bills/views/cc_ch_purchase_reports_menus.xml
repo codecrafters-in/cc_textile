@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Parent section grouping the CH (purchase small bill) reports under Purchase -->
+    <menuitem id="menu_cc_textile_ch_purchase_reports"
+              name="CH Reports"
+              parent="purchase.menu_purchase_root"
+              groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+              sequence="45"/>
+</odoo>

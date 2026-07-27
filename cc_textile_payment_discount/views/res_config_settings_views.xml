@@ -11,6 +11,11 @@
                          help="Default account used to book customer discounts / kasar given while registering an invoice payment.">
                     <field name="cc_discount_account_id"/>
                 </setting>
+                <setting id="cc_vendor_discount_account_setting"
+                         string="Vendor Discount / Kasar"
+                         help="Default account used to book vendor discounts / kasar taken while registering a vendor bill payment. A discount from a vendor is income, so this is normally an income account.">
+                    <field name="cc_vendor_discount_account_id"/>
+                </setting>
             </xpath>
         </field>
     </record>

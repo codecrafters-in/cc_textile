@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Vendor statement buttons. Inherited from the sales statement view so the
+         purchase buttons land inside the header it already added (one header, not two).
+         Deliberately NOT gated on the CH group: a vendor with only normal bills must
+         still be able to get a statement — the CH section is opted into inside the
+         wizard, where the checkbox is group-gated. -->
+    <record id="view_partner_form_vendor_statement" model="ir.ui.view">
+        <field name="name">res.partner.form.cc.textile.vendor.statement</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="cc_textile_small_bills.view_partner_form_small_bill_statement"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_cc_textile_download_statement']" position="after">
+                <field name="cc_textile_has_vendor_statement_due" invisible="1"/>
+                <button name="action_cc_textile_send_vendor_statement"
+                        type="object"
+                        string="Send Vendor Statement"
+                        groups="purchase.group_purchase_user,account.group_account_invoice"
+                        invisible="not cc_textile_has_vendor_statement_due"/>
+                <button name="action_cc_textile_download_vendor_statement"
+                        type="object"
+                        string="Download Vendor Statement"
+                        groups="purchase.group_purchase_user,account.group_account_invoice"
+                        invisible="not cc_textile_has_vendor_statement_due"/>
+            </xpath>
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button type="object"
+                        name="action_cc_textile_send_vendor_statement"
+                        class="oe_stat_button"
+                        icon="fa-paper-plane"
+                        groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+                        invisible="cc_textile_purchase_small_bill_due_count == 0">
+                    <field name="cc_textile_purchase_small_bill_due_count" widget="statinfo" string="CH Payable"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- List of vendors with outstanding purchase small bills -->
+    <record id="view_partner_purchase_small_bill_statement_list" model="ir.ui.view">
+        <field name="name">res.partner.purchase.small.bill.statement.list</field>
+        <field name="model">res.partner</field>
+        <field name="arch" type="xml">
+            <list string="CH Vendor Statements" create="0">
+                <field name="display_name" string="Vendor"/>
+                <field name="email" optional="show"/>
+                <field name="phone" optional="show"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="cc_textile_purchase_small_bill_due_count" string="Bills"/>
+                <field name="cc_textile_purchase_small_bill_due_total" widget="monetary" string="Outstanding"/>
+                <button name="action_cc_textile_print_purchase_small_bill_statement"
+                        type="object"
+                        string="Download"
+                        icon="fa-download"/>
+                <button name="action_cc_textile_send_vendor_statement"
+                        type="object"
+                        string="Send Statement"
+                        icon="fa-paper-plane"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_cc_textile_vendor_statements" model="ir.actions.act_window">
+        <field name="name">CH Vendor Statements</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('cc_textile_purchase_small_bill_due_count', '>', 0)]</field>
+        <field name="view_id" ref="view_partner_purchase_small_bill_statement_list"/>
+        <field name="context">{}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No vendors with outstanding purchase small bills</p>
+            <p>Vendors with confirmed, unpaid purchase small bills appear here so you can send them a statement.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_cc_textile_vendor_statements"
+              name="CH Vendor Statements"
+              parent="cc_textile_purchase_small_bills.menu_cc_textile_ch_purchase_reports"
+              action="action_cc_textile_vendor_statements"
+              groups="cc_textile_purchase_small_bills.group_purchase_small_bills_enabled"
+              sequence="20"/>
+</odoo>

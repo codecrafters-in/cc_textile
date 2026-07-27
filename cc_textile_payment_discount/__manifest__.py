@@ -1,6 +1,6 @@
 {
     "name": "CodeCrafters Textile Payment Discount",
-    "summary": "Give a customer-visible discount / kasar while registering an invoice payment, in one step.",
+    "summary": "Give (or take) a partner-visible discount / kasar while registering an invoice or vendor bill payment, in one step.",
     "description": """
 Register Payment + Discount / Kasar
 ===================================
@@ -20,8 +20,12 @@ you actually received plus the discount you are giving.  On confirm the module:
 One click, and the customer statement shows: Invoice, Discount, Payment, Balance 0.
 Unlike a payment *write-off* (which posts to an income/expense account that never
 shows on customer reports), the discount is visible to the customer.
+
+The same field works on **vendor bills**: enter the kasar you are deducting and the
+module books Dr Creditors / Cr Discount Received, so the vendor ledger shows
+Bill, Discount, Payment, Balance 0.
 """,
-    "version": "19.0.1.0.0",
+    "version": "19.0.2.0.0",
     "category": "Accounting/Accounting",
     "author": "CodeCrafters",
     "license": "LGPL-3",
