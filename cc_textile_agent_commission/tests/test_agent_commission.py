@@ -140,6 +140,181 @@ class TestAgentCommission(TransactionCase):
         # Commission stays on the untaxed base.
         self.assertEqual(line.commission_amount, 12.0)
 
+    # ------------------------------------------------------------------
+    # Deductions: only money actually received earns commission
+    # ------------------------------------------------------------------
+    def _book_kasar(self, invoice, amount, label="Discount / Kasar"):
+        """Reproduce what cc_textile_payment_discount books: a misc entry
+        Dr discount / Cr receivable, reconciled against the invoice."""
+        receivable_lines = invoice.line_ids.filtered(
+            lambda move_line: move_line.account_id.account_type == "asset_receivable"
+            and not move_line.reconciled
+        )
+        receivable_account = receivable_lines[0].account_id
+        company = invoice.company_id
+        discount_account = self.env["account.account"].search([
+            ("company_ids", "in", company.id),
+            ("account_type", "=", "expense"),
+        ], limit=1)
+        journal = self.env["account.journal"].search([
+            ("type", "=", "general"),
+            ("company_id", "=", (company.root_id or company).id),
+        ], limit=1)
+        entry = self.env["account.move"].create({
+            "move_type": "entry",
+            "journal_id": journal.id,
+            "date": invoice.invoice_date or fields.Date.context_today(self.env.user),
+            "ref": "%s - %s" % (label, invoice.name),
+            "company_id": company.id,
+            "line_ids": [
+                Command.create({
+                    "name": label,
+                    "account_id": discount_account.id,
+                    "partner_id": invoice.commercial_partner_id.id,
+                    "debit": amount,
+                    "credit": 0.0,
+                }),
+                Command.create({
+                    "name": label,
+                    "account_id": receivable_account.id,
+                    "partner_id": invoice.commercial_partner_id.id,
+                    "debit": 0.0,
+                    "credit": amount,
+                }),
+            ],
+        })
+        entry.action_post()
+        (
+            receivable_lines
+            + entry.line_ids.filtered(lambda row: row.account_id == receivable_account)
+        ).reconcile()
+        return entry
+
+    def test_kasar_is_excluded_from_commission_base(self):
+        # 600 billed, 100 waived as kasar, 500 collected -> commission on 500 only.
+        order = self._create_order()
+        invoice = order._create_invoices()
+        invoice.action_post()
+        line = self._commission_lines(invoice)
+
+        self._book_kasar(invoice, 100.0)
+        self.assertEqual(invoice.amount_residual, 500.0)
+        # The kasar alone brings no money in, so nothing is payable yet.
+        self.assertEqual(line.invoice_paid_ratio, 0.0)
+        self.assertEqual(line.commission_payable, 0.0)
+
+        self._pay_invoice(invoice)
+
+        self.assertEqual(invoice.payment_state, "paid")
+        self.assertAlmostEqual(line.invoice_paid_ratio, 500.0 / 600.0)
+        self.assertEqual(line.base_amount_received, 500.0)
+        self.assertEqual(line.commission_payable, 10.0)  # 2% of 500, not of 600
+        self.assertTrue(line.payment_completed)
+
+    def test_kasar_on_taxed_invoice_never_eats_into_the_tax(self):
+        # 1000 goods + 50 tax = 1050 billed, 100 kasar, 950 collected.
+        # Commission base = 1000 - 100 = 900; the 50 tax never earns commission.
+        tax = self.env["account.tax"].create({
+            "name": "Commission GST 5% Kasar",
+            "amount": 5.0,
+            "type_tax_use": "sale",
+        })
+        order = self.env["sale.order"].create({
+            "partner_id": self.customer.id,
+            "order_line": [Command.create({
+                "product_id": self.product.id,
+                "product_uom_qty": 2.0,
+                "price_unit": 500.0,
+                "tax_ids": [Command.set(tax.ids)],
+            })],
+        })
+        order.action_confirm()
+        invoice = order._create_invoices()
+        invoice.action_post()
+        self.assertEqual(invoice.amount_untaxed, 1000.0)
+        self.assertEqual(invoice.amount_total, 1050.0)
+
+        self._book_kasar(invoice, 100.0)
+        self._pay_invoice(invoice)
+
+        line = self._commission_lines(invoice)
+        self.assertEqual(invoice.payment_state, "paid")
+        self.assertEqual(line.base_amount, 1000.0)
+        self.assertEqual(line.base_amount_taxed, 1050.0)
+        self.assertAlmostEqual(line.invoice_paid_ratio, 0.9)
+        self.assertEqual(line.base_amount_received, 900.0)
+        self.assertEqual(line.commission_payable, 18.0)  # 2% of 900
+
+    def test_kasar_with_partial_cash_is_prorated(self):
+        # 600 billed, 100 kasar, only 250 of the remaining 500 collected.
+        order = self._create_order()
+        invoice = order._create_invoices()
+        invoice.action_post()
+        line = self._commission_lines(invoice)
+
+        self._book_kasar(invoice, 100.0)
+        self._pay_invoice(invoice, amount=250.0)
+
+        self.assertAlmostEqual(line.invoice_paid_ratio, 500.0 / 600.0 * 0.5)
+        self.assertEqual(line.base_amount_received, 250.0)
+        self.assertEqual(line.commission_payable, 5.0)
+        self.assertFalse(line.payment_completed)
+
+    def test_payment_write_off_is_excluded_from_commission_base(self):
+        # "Mark as fully paid": 480 cash, 120 written off inside the payment entry.
+        order = self._create_order()
+        invoice = order._create_invoices()
+        invoice.action_post()
+        line = self._commission_lines(invoice)
+
+        write_off_account = self.env["account.account"].search([
+            ("company_ids", "in", invoice.company_id.id),
+            ("account_type", "=", "expense"),
+        ], limit=1)
+        self.env["account.payment.register"].with_context(
+            active_model="account.move",
+            active_ids=invoice.ids,
+        ).create({
+            "amount": 480.0,
+            "payment_difference_handling": "reconcile",
+            "writeoff_account_id": write_off_account.id,
+            "writeoff_label": "Write-off",
+        }).action_create_payments()
+
+        self.assertEqual(invoice.payment_state, "paid")
+        self.assertAlmostEqual(line.invoice_paid_ratio, 0.8)
+        self.assertEqual(line.base_amount_received, 480.0)
+        self.assertEqual(line.commission_payable, 9.6)  # 2% of 480, not of 600
+        snapshot = self._snapshots(invoice)
+        self.assertEqual(snapshot.amount_matched, 480.0)
+        self.assertEqual(snapshot.amount_deduction, 120.0)
+
+    def test_small_bill_deduction_lowers_the_invoice_line_commission(self):
+        # WT invoice 360 + CH cash bill 240; the cash bill is settled with 200
+        # cash and 40 deducted, so only 200 of the 240 earns commission.
+        order = self._create_order()
+        invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        invoice.action_post()
+        small_invoice = invoice.cc_textile_small_invoice_ids
+        line = self._commission_lines(invoice)
+
+        self._pay_invoice(invoice)
+        deduction_type = self.env["cc.textile.small.bill.deduction.type"].search([], limit=1)
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": small_invoice.id,
+            "amount": 200.0,
+            "method": "cash",
+            "deduction_ids": [
+                Command.create({"type_id": deduction_type.id, "amount": 40.0}),
+            ],
+        })
+
+        self.assertEqual(small_invoice.payment_state, "paid")
+        self.assertEqual(line.invoice_paid_ratio, 1.0)
+        self.assertAlmostEqual(line.small_paid_ratio, 200.0 / 240.0)
+        self.assertEqual(line.base_amount_received, 560.0)  # 360 + 200
+        self.assertEqual(line.commission_payable, 11.2)  # 2% of 560
+
     def test_partial_payment_grows_payable_and_snapshots(self):
         order = self._create_order()
         invoice = order._create_invoices()
@@ -616,8 +791,8 @@ class TestAgentCommission(TransactionCase):
         self.assertFalse(line.payment_completed)
         self.assertEqual(len(line.payment_snapshot_ids), 1)
 
-        # Settle the rest with cash + a deduction: bill flips to paid, so the
-        # full commission becomes payable.
+        # Settle the rest with cash + a deduction: the bill flips to paid, but the
+        # 50 deducted was never received, so only 550 of the 600 earns commission.
         deduction_type = self.env["cc.textile.small.bill.deduction.type"].search([], limit=1)
         self.env["cc.textile.small.invoice.payment"].create({
             "small_invoice_id": cash_invoice.id,
@@ -628,11 +803,41 @@ class TestAgentCommission(TransactionCase):
             ],
         })
         self.assertEqual(cash_invoice.payment_state, "paid")
-        self.assertEqual(line.small_paid_ratio, 1.0)
-        self.assertEqual(line.commission_payable, 12.0)
+        self.assertAlmostEqual(line.small_paid_ratio, 550.0 / 600.0)
+        self.assertEqual(line.base_amount_received, 550.0)
+        self.assertEqual(line.commission_payable, 11.0)
         self.assertTrue(line.payment_completed)
         self.assertTrue(line.last_payment_date)
         self.assertEqual(len(line.payment_snapshot_ids), 2)
+        deduction_snapshot = line.payment_snapshot_ids.filtered(
+            lambda row: row.amount_deduction
+        )
+        self.assertEqual(deduction_snapshot.amount_deduction, 50.0)
+        self.assertEqual(deduction_snapshot.amount_matched, 250.0)
+        self.assertFalse(deduction_snapshot.is_deduction)
+
+    def test_full_cash_deduction_only_payment_earns_no_commission(self):
+        order = self._create_full_cash_order()
+        cash_invoice = self._create_cash_bill(order)
+        line = self._standalone_commission_lines(cash_invoice)
+        deduction_type = self.env["cc.textile.small.bill.deduction.type"].search([], limit=1)
+
+        # The whole bill is waived: settled, but nothing was ever collected.
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": cash_invoice.id,
+            "amount": 0.0,
+            "method": "cash",
+            "deduction_ids": [
+                Command.create({"type_id": deduction_type.id, "amount": 600.0}),
+            ],
+        })
+
+        self.assertEqual(cash_invoice.payment_state, "paid")
+        self.assertEqual(line.small_paid_ratio, 0.0)
+        self.assertEqual(line.base_amount_received, 0.0)
+        self.assertEqual(line.commission_payable, 0.0)
+        self.assertTrue(line.payment_snapshot_ids.is_deduction)
+        self.assertFalse(line.last_payment_date)
 
     def test_full_cash_cancelled_bill_drops_commission(self):
         order = self._create_full_cash_order()

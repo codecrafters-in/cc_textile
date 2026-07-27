@@ -1,7 +1,7 @@
 from odoo import Command
 from odoo.exceptions import UserError
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
-from odoo.tests import new_test_user, tagged
+from odoo.tests import Form, new_test_user, tagged
 
 
 @tagged("post_install", "-at_install", "cc_textile_central_stock")
@@ -401,6 +401,30 @@ class TestCentralStock(AccountTestInvoicingCommon):
         self.assertEqual(line.cc_textile_line_on_hand, 10.0)
         # Free Qty is net of this order's own central reservation (3 of 10).
         self.assertEqual(line.cc_textile_line_free_qty, 7.0)
+
+    def test_line_qty_shows_before_the_order_is_saved(self):
+        """Picking a product must fill the columns straight away: users set the
+        quantity from them, so waiting for the save (which is what assigns the
+        central warehouse) showed an empty/branch stock figure."""
+        product = self._product()
+        self._seed_stock(product, 10.0)
+
+        form = Form(self.env["sale.order"].with_company(self.branch_company))
+        form.partner_id = self.customer
+        with form.order_line.new() as line:
+            line.product_id = product
+            line.product_uom_qty = 3.0
+            self.assertEqual(line.cc_textile_line_on_hand, 10.0)
+            self.assertEqual(line.cc_textile_line_free_qty, 10.0)
+
+        order = form.save()
+        self.assertEqual(order.company_id, self.branch_company)
+        # A line added to an already-saved order resolves the same way.
+        form = Form(order)
+        with form.order_line.new() as line:
+            line.product_id = product
+            line.product_uom_qty = 1.0
+            self.assertEqual(line.cc_textile_line_on_hand, 10.0)
 
     def test_line_qty_reads_own_warehouse_for_main_order(self):
         product = self._product()

@@ -123,7 +123,8 @@
                 <field name="product_id"/>
                 <field name="currency_id" column_invisible="True"/>
                 <field name="base_amount" widget="monetary" sum="Base"/>
-                <field name="base_amount_taxed" widget="monetary" sum="Base With Tax" optional="show"/>
+                <field name="base_amount_received" widget="monetary" sum="Received Base" optional="show"/>
+                <field name="base_amount_taxed" widget="monetary" sum="Base With Tax" optional="hide"/>
                 <field name="commission_percent"/>
                 <field name="commission_amount" widget="monetary" sum="Commission"/>
                 <field name="commission_payable" widget="monetary" sum="Payable"/>
@@ -154,6 +155,8 @@
                 <field name="amount_paid" type="measure"/>
                 <field name="amount_pending" type="measure"/>
                 <field name="amount_in_payout" type="measure"/>
+                <field name="base_amount" type="measure"/>
+                <field name="base_amount_received" type="measure"/>
                 <field name="base_amount_taxed" type="measure"/>
             </pivot>
         </field>
@@ -192,6 +195,7 @@
                         <group string="Commission">
                             <field name="currency_id" invisible="1"/>
                             <field name="base_amount" widget="monetary" readonly="payout_status != 'none'"/>
+                            <field name="base_amount_received" widget="monetary" readonly="1"/>
                             <field name="base_amount_taxed" widget="monetary" readonly="1"/>
                             <field name="commission_percent" readonly="payout_status != 'none'"/>
                             <field name="commission_amount" widget="monetary"/>
@@ -215,13 +219,15 @@
                     <notebook>
                         <page string="Customer Payments" name="customer_payments">
                             <field name="payment_snapshot_ids" readonly="1">
-                                <list decoration-danger="is_refund">
+                                <list decoration-danger="is_refund" decoration-muted="is_deduction">
                                     <field name="date"/>
                                     <field name="payment_source" widget="badge"/>
                                     <field name="reference"/>
                                     <field name="currency_id" column_invisible="True"/>
-                                    <field name="amount_matched" widget="monetary" sum="Paid"/>
+                                    <field name="amount_matched" widget="monetary" sum="Received"/>
+                                    <field name="amount_deduction" widget="monetary" sum="Deducted"/>
                                     <field name="days_late"/>
+                                    <field name="is_deduction" optional="hide"/>
                                     <field name="is_refund" optional="hide"/>
                                 </list>
                             </field>

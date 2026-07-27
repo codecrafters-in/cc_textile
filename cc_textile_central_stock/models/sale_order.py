@@ -42,6 +42,22 @@ class SaleOrder(models.Model):
             return False
         return self.company_id != central.company_id
 
+    def _cc_textile_ship_from_warehouse(self):
+        """Warehouse this order ships from, resolved live.
+
+        ``cc_textile_order_now_stock_warehouse_id`` is only written by the
+        reservation sync, which runs on create/write. Reading it alone makes a
+        quotation that is still being typed (or a line added before saving)
+        fall back to the branch warehouse -- normally empty -- so re-resolve
+        the central warehouse here instead of waiting for the save.
+        """
+        self.ensure_one()
+        if self.cc_textile_order_now_stock_warehouse_id:
+            return self.cc_textile_order_now_stock_warehouse_id
+        if self._cc_textile_is_central_branch_order():
+            return self._cc_textile_central_stock_warehouse()
+        return self.warehouse_id
+
     # ------------------------------------------------------------------
     # Reserve-at-creation + live sync
     # ------------------------------------------------------------------
@@ -356,23 +372,31 @@ class SaleOrderLine(models.Model):
         "product_id",
         "order_id.cc_textile_order_now_stock_warehouse_id",
         "order_id.warehouse_id",
+        "order_id.company_id",
+        "order_id.partner_shipping_id",
     )
     def _compute_cc_textile_line_stock(self):
         # Batch by ship-from warehouse so product quantities are read once per
         # warehouse instead of once per line.
         by_warehouse = {}
+        warehouse_per_order = {}
         for line in self:
             line.cc_textile_line_on_hand = 0.0
             line.cc_textile_line_free_qty = 0.0
-            warehouse = (
-                line.order_id.cc_textile_order_now_stock_warehouse_id
-                or line.order_id.warehouse_id
-            )
-            if line.product_id and line.product_id.is_storable and warehouse:
+            order = line.order_id
+            if not order or not line.product_id or not line.product_id.is_storable:
+                continue
+            if order.id not in warehouse_per_order:
+                warehouse_per_order[order.id] = order._cc_textile_ship_from_warehouse()
+            warehouse = warehouse_per_order[order.id]
+            if warehouse:
                 by_warehouse.setdefault(warehouse.id, self.browse())
                 by_warehouse[warehouse.id] |= line
         for warehouse_id, lines in by_warehouse.items():
-            products = lines.product_id.with_context(warehouse_id=warehouse_id)
+            # sudo: a branch user rarely has the central company enabled in the
+            # company switcher, and the multi-company rule on stock.quant would
+            # then report zero for the very warehouse this order ships from.
+            products = lines.product_id.sudo().with_context(warehouse_id=warehouse_id)
             quantities = {
                 product.id: (product.qty_available, product.free_qty)
                 for product in products
