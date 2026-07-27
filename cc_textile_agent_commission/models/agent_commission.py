@@ -377,6 +377,13 @@ class CcTextileAgentCommissionLine(models.Model):
                 line.payment_snapshot_ids = snapshot_model.search(
                     [("account_move_id", "=", line.account_move_id.id)]
                 )
+            elif line.small_invoice_id:
+                # Standalone cash bill (full cash order) — snapshots are keyed
+                # on the small invoice, there is no account_move.
+                line.payment_snapshot_ids = snapshot_model.search([
+                    ("small_invoice_id", "=", line.small_invoice_id.id),
+                    ("account_move_id", "=", False),
+                ])
             else:
                 line.payment_snapshot_ids = snapshot_model
 
@@ -637,6 +644,13 @@ class CcTextileAgentCommissionLine(models.Model):
         return partner.cc_textile_agent_id, partner
 
     @api.model
+    def _cc_textile_commission_agent_and_partner_for_order(self, order, partner):
+        """Same contract as ``_cc_textile_commission_agent_and_partner`` but
+        resolved from a sale order — used for standalone cash bills (full cash
+        orders), which have no invoice line to start from."""
+        return partner.cc_textile_agent_id, partner
+
+    @api.model
     def _prepare_account_move_line_values(self, invoice_line, invoice_paid_ratio):
         move = invoice_line.move_id
         partner = move.commercial_partner_id or move.partner_id
@@ -677,7 +691,151 @@ class CcTextileAgentCommissionLine(models.Model):
 
     @api.model
     def _sync_from_small_invoices(self, invoices):
-        self._sync_from_account_moves(invoices.account_move_id)
+        move_backed = invoices.filtered("account_move_id")
+        if move_backed:
+            self._sync_from_account_moves(move_backed.account_move_id)
+        self._sync_from_standalone_small_invoices(invoices - move_backed)
+
+    # ------------------------------------------------------------------
+    # Standalone cash bills (full cash orders — no account.move behind them)
+    # ------------------------------------------------------------------
+    @api.model
+    def _cc_textile_standalone_small_invoice_ready(self, small_invoice):
+        return not small_invoice.account_move_id and small_invoice.state in ("confirmed", "done")
+
+    @api.model
+    def _cc_textile_standalone_paid_ratio(self, small_invoice):
+        """Cash-received ratio of a standalone cash bill — the same measure the
+        WT flow uses for the small part (deductions only count once the bill is
+        fully settled and flips to paid)."""
+        if small_invoice.payment_state == "paid" or not small_invoice.total_amount:
+            return 1.0
+        return min(max(small_invoice.paid_amount / small_invoice.total_amount, 0.0), 1.0)
+
+    @api.model
+    def _prepare_small_invoice_line_values(self, small_line, small_paid_ratio):
+        small_invoice = small_line.small_invoice_id
+        partner = small_invoice.partner_id.commercial_partner_id or small_invoice.partner_id
+        order = small_invoice.sale_order_id
+        agent, commission_partner = self._cc_textile_commission_agent_and_partner_for_order(order, partner)
+        if not agent:
+            return False
+        rate, rule = agent._cc_textile_rule_rate(commission_partner, small_line.product_id)
+        if float_is_zero(rate, precision_digits=2):
+            return False
+        base_amount_small = small_line.small_bill_amount
+        rounding = small_invoice.currency_id.rounding or 0.01
+        if float_is_zero(base_amount_small, precision_rounding=rounding):
+            return False
+        sale_line = small_line.sale_order_line_id
+        return {
+            "agent_id": agent.id,
+            "partner_id": commission_partner.id,
+            "customer_type_id": commission_partner.cc_textile_customer_type_id.id,
+            "sale_order_id": order.id,
+            "sale_order_line_id": sale_line.id,
+            "product_id": small_line.product_id.id,
+            "company_id": small_invoice.company_id.id,
+            "currency_id": small_invoice.currency_id.id,
+            "source_type": "small_invoice",
+            "account_move_id": False,
+            "account_move_line_id": False,
+            "small_invoice_id": small_invoice.id,
+            "small_invoice_line_id": small_line.id,
+            "source_date": small_invoice.invoice_date,
+            "base_amount": base_amount_small,
+            "base_amount_invoice": 0.0,
+            "base_amount_small": base_amount_small,
+            "base_amount_taxed": base_amount_small,
+            "invoice_paid_ratio": 0.0,
+            "small_paid_ratio": small_paid_ratio,
+            "commission_percent": rate,
+            "commission_rule_id": rule.id or False,
+        }
+
+    @api.model
+    def _sync_from_standalone_small_invoices(self, invoices):
+        snapshot_model = self.env["cc.textile.agent.commission.line.payment"].sudo()
+        for small_invoice in invoices.filtered(lambda invoice: not invoice.account_move_id):
+            existing = self.sudo().search([
+                ("small_invoice_id", "=", small_invoice.id),
+                ("account_move_id", "=", False),
+            ])
+            if not self._cc_textile_standalone_small_invoice_ready(small_invoice):
+                deletable = existing.filtered(lambda line: not line._cc_textile_has_active_allocations())
+                deletable.unlink()
+                survivors = existing - deletable
+                if survivors:
+                    survivors.write({
+                        "invoice_paid_ratio": 0.0,
+                        "small_paid_ratio": 0.0,
+                        "last_payment_date": False,
+                        "payment_completed": False,
+                    })
+                snapshot_model.search([
+                    ("small_invoice_id", "=", small_invoice.id),
+                    ("account_move_id", "=", False),
+                ]).unlink()
+                continue
+
+            small_paid_ratio = self._cc_textile_standalone_paid_ratio(small_invoice)
+            valid_source_ids = set()
+            for small_line in small_invoice.line_ids.filtered("product_id"):
+                values = self._prepare_small_invoice_line_values(small_line, small_paid_ratio)
+                if not values:
+                    continue
+                valid_source_ids.add(small_line.id)
+                line = existing.filtered(lambda row: row.small_invoice_line_id == small_line)[:1]
+                if line and line._cc_textile_has_active_allocations():
+                    line.with_context(cc_textile_commission_sync=True).write(
+                        self._cc_textile_payment_driven_values(line, values)
+                    )
+                elif line:
+                    line.write(values)
+                else:
+                    self.sudo().create(values)
+
+            stale_lines = existing.filtered(
+                lambda line: line.small_invoice_line_id.id not in valid_source_ids
+            )
+            stale_deletable = stale_lines.filtered(lambda line: not line._cc_textile_has_active_allocations())
+            stale_deletable.unlink()
+            stale_survivors = stale_lines - stale_deletable
+            if stale_survivors:
+                stale_survivors.write({"invoice_paid_ratio": 0.0, "small_paid_ratio": 0.0})
+
+            snapshots = self._cc_textile_rebuild_standalone_payment_snapshot(small_invoice)
+            payment_dates = [row.date for row in snapshots if row.date]
+            invoice_lines = self.sudo().search([
+                ("small_invoice_id", "=", small_invoice.id),
+                ("account_move_id", "=", False),
+            ])
+            if invoice_lines:
+                invoice_lines.write({
+                    "last_payment_date": max(payment_dates) if payment_dates else False,
+                    "payment_completed": small_invoice.payment_state == "paid",
+                })
+
+    @api.model
+    def _cc_textile_rebuild_standalone_payment_snapshot(self, small_invoice):
+        snapshot_model = self.env["cc.textile.agent.commission.line.payment"].sudo()
+        snapshot_model.search([
+            ("small_invoice_id", "=", small_invoice.id),
+            ("account_move_id", "=", False),
+        ]).unlink()
+        rows = []
+        for payment in small_invoice.payment_ids.filtered(lambda payment: payment.state == "active"):
+            rows.append({
+                "payment_source": "small_invoice",
+                "small_invoice_id": small_invoice.id,
+                "small_invoice_payment_id": payment.id,
+                "date": payment.date,
+                "amount_matched": payment.amount,
+                "is_refund": False,
+                "days_late": 0,
+                "reference": payment.reference or small_invoice.name,
+            })
+        return snapshot_model.create(rows) if rows else snapshot_model
 
 
 class CcTextileAgentCommissionLinePayment(models.Model):
@@ -685,9 +843,21 @@ class CcTextileAgentCommissionLinePayment(models.Model):
     _description = "Textile Agent Commission Customer Payment"
     _order = "date, id"
 
-    account_move_id = fields.Many2one("account.move", string="Invoice", required=True, ondelete="cascade", index=True)
-    company_id = fields.Many2one(related="account_move_id.company_id", store=True, readonly=True)
-    currency_id = fields.Many2one(related="account_move_id.currency_id", readonly=True)
+    account_move_id = fields.Many2one("account.move", string="Invoice", ondelete="cascade", index=True)
+    # Distinct compute methods on purpose: company_id is stored, currency_id is
+    # not, and Odoo warns when fields with different store/sudo semantics share
+    # one compute method.
+    company_id = fields.Many2one(
+        "res.company",
+        compute="_compute_company_id",
+        store=True,
+        readonly=True,
+    )
+    currency_id = fields.Many2one(
+        "res.currency",
+        compute="_compute_currency_id",
+        readonly=True,
+    )
     payment_source = fields.Selection(
         [
             ("invoice", "Invoice"),
@@ -710,6 +880,20 @@ class CcTextileAgentCommissionLinePayment(models.Model):
     is_refund = fields.Boolean(string="Refund")
     days_late = fields.Integer(string="Days Late")
     reference = fields.Char()
+
+    @api.depends("account_move_id.company_id", "small_invoice_id.company_id")
+    def _compute_company_id(self):
+        # Standalone cash-bill snapshots carry no account_move — fall back to
+        # the small invoice for company and currency.
+        for snapshot in self:
+            source = snapshot.account_move_id or snapshot.small_invoice_id
+            snapshot.company_id = source.company_id
+
+    @api.depends("account_move_id.currency_id", "small_invoice_id.currency_id")
+    def _compute_currency_id(self):
+        for snapshot in self:
+            source = snapshot.account_move_id or snapshot.small_invoice_id
+            snapshot.currency_id = source.currency_id
 
 
 class CcTextileAgentCommissionPayoutLine(models.Model):

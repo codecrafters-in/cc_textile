@@ -7,7 +7,7 @@
     "(pending approval, approved, rejected) and adds a 'Send on WhatsApp' button "
     "on the customer invoice that merges the invoice with the LR/dispatch "
     "documents into a single PDF.",
-    "version": "19.0.1.0.1",
+    "version": "19.0.1.1.0",
     "category": "Sales/Sales",
     "license": "LGPL-3",
     "author": "CodeCrafters",
@@ -21,6 +21,7 @@
     "data": [
         "data/cc_wp_reports_data.xml",
         "views/account_move_views.xml",
+        "views/small_invoice_views.xml",
     ],
     "installable": True,
     "application": False,

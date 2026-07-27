@@ -961,3 +961,194 @@ class TestSmallBills(TransactionCase):
         })
         rows = handler._get_small_bill_receivable_rows(report, options, "move_id")
         self.assertFalse([row for row in rows if row["grouping_key"] == invoice.id])
+
+    # ------------------------------------------------------------------
+    # Full cash (CH) orders
+    # ------------------------------------------------------------------
+    def _create_full_cash_order(self, qty=2.0, price=300.0, confirm=True):
+        order = self.env["sale.order"].create({
+            "partner_id": self.partner.id,
+            "partner_invoice_id": self.partner.id,
+            "partner_shipping_id": self.partner.id,
+            "user_id": self.sales_user.id,
+            "cc_textile_full_cash": True,
+            "order_line": [Command.create({
+                "product_id": self.product.id,
+                "product_uom_qty": qty,
+                "price_unit": price,
+                "tax_ids": [Command.clear()],
+            })],
+        })
+        if confirm:
+            order.action_confirm()
+        return order
+
+    def _create_cash_bill(self, order, lr_no="LR-CASH-1"):
+        action = order.action_cc_textile_create_cash_bill()
+        wizard = self.env[action["res_model"]].with_context(action.get("context", {})).create({
+            "lr_no": lr_no,
+        })
+        wizard.action_confirm()
+        return order._cc_textile_standalone_small_invoices()
+
+    def test_full_cash_order_uses_ch_sequence_and_full_discount(self):
+        order = self._create_full_cash_order(confirm=False)
+        self.assertTrue(order.name.startswith("CHO/"))
+        self.assertEqual(order.cc_textile_small_bill_discount, 100.0)
+        self.assertEqual(order.order_line.discount, 100.0)
+        self.assertEqual(order.amount_total, 0.0)
+
+    def test_full_cash_flag_swaps_and_restores_sequence(self):
+        order = self.env["sale.order"].create({
+            "partner_id": self.partner.id,
+            "user_id": self.sales_user.id,
+            "order_line": [Command.create({
+                "product_id": self.product.id,
+                "product_uom_qty": 1.0,
+                "price_unit": 300.0,
+                "tax_ids": [Command.clear()],
+            })],
+        })
+        regular_name = order.name
+        self.assertFalse(regular_name.startswith("CHO/"))
+        order.with_user(self.sales_user).write({"cc_textile_full_cash": True})
+        self.assertTrue(order.name.startswith("CHO/"))
+        self.assertEqual(order.cc_textile_regular_name, regular_name)
+        self.assertEqual(order.cc_textile_small_bill_discount, 100.0)
+        order.with_user(self.sales_user).write({"cc_textile_full_cash": False})
+        self.assertEqual(order.name, regular_name)
+        self.assertEqual(order.cc_textile_small_bill_discount, 0.0)
+        self.assertFalse(order.cc_textile_regular_name)
+
+    def test_full_cash_flag_locked_after_confirmation(self):
+        order = self._create_full_cash_order()
+        with self.assertRaises(UserError):
+            order.write({"cc_textile_full_cash": False})
+
+    def test_full_cash_order_blocks_invoice_creation(self):
+        order = self._create_full_cash_order()
+        self.assertEqual(order.invoice_status, "no")
+        with self.assertRaises(UserError):
+            order._create_invoices()
+        self.assertFalse(order.invoice_ids)
+
+    def test_full_cash_bill_creates_register_cash_invoice_and_delivers(self):
+        order = self._create_full_cash_order()
+        delivery = order.picking_ids
+        self.assertEqual(len(delivery), 1)
+        self.assertNotEqual(delivery.state, "done")
+        quant_before = self.product.qty_available
+
+        cash_invoice = self._create_cash_bill(order)
+
+        # No accounting document anywhere.
+        self.assertFalse(order.invoice_ids)
+        # Small bill register entry carries the full order value.
+        bill = order.cc_textile_small_bill_ids.filtered(lambda bill: bill.state == "confirmed")
+        self.assertEqual(len(bill), 1)
+        self.assertEqual(bill.total_amount, 600.0)
+        # Standalone cash invoice snapshot.
+        self.assertEqual(len(cash_invoice), 1)
+        self.assertTrue(cash_invoice.cc_textile_is_standalone)
+        self.assertFalse(cash_invoice.account_move_id)
+        self.assertEqual(cash_invoice.total_amount, 600.0)
+        self.assertEqual(cash_invoice.partner_id, self.partner)
+        self.assertEqual(cash_invoice.small_bill_id, bill)
+        self.assertEqual(cash_invoice.cc_textile_lr_no, "LR-CASH-1")
+        self.assertTrue(cash_invoice.invoice_date)
+        # Confirming the cash bill confirmed the delivery and moved stock.
+        self.assertEqual(delivery.state, "done")
+        self.product.invalidate_recordset(["qty_available"])
+        self.assertEqual(self.product.qty_available, quant_before - 2.0)
+        # Only one cash bill per order.
+        with self.assertRaises(UserError):
+            self._create_cash_bill(order)
+
+    def test_full_cash_bill_requires_lr_no_with_pending_delivery(self):
+        order = self._create_full_cash_order()
+        action = order.action_cc_textile_create_cash_bill()
+        wizard = self.env[action["res_model"]].with_context(action.get("context", {})).create({})
+        with self.assertRaises(UserError):
+            wizard.action_confirm()
+
+    def test_full_cash_invoice_payment_settles_like_ch(self):
+        order = self._create_full_cash_order()
+        cash_invoice = self._create_cash_bill(order)
+        self.assertEqual(cash_invoice.payment_state, "not_paid")
+        self.assertIn(cash_invoice, self.partner._cc_textile_outstanding_small_invoices())
+
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": cash_invoice.id,
+            "amount": 400.0,
+            "method": "cash",
+        })
+        self.assertEqual(cash_invoice.payment_state, "partial")
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": cash_invoice.id,
+            "amount": 150.0,
+            "method": "upi",
+            "deduction_ids": [
+                Command.create({"type_id": self._deduction_type("deduction_type_aadat").id, "amount": 50.0}),
+            ],
+        })
+        self.assertEqual(cash_invoice.payment_state, "paid")
+        self.assertEqual(cash_invoice.state, "done")
+        self.assertNotIn(cash_invoice, self.partner._cc_textile_outstanding_small_invoices())
+
+    def test_full_cash_cancel_bill_cancels_cash_invoice(self):
+        order = self._create_full_cash_order()
+        cash_invoice = self._create_cash_bill(order)
+        bill = order.cc_textile_small_bill_ids.filtered(lambda bill: bill.state == "confirmed")
+        self._cancel_small_bill(bill)
+        self.assertEqual(bill.state, "cancelled")
+        self.assertEqual(cash_invoice.state, "cancelled")
+        # The order stays a full-cash order at 100% so it can be re-billed.
+        self.assertTrue(order.cc_textile_full_cash)
+        self.assertEqual(order.cc_textile_small_bill_discount, 100.0)
+        recreated = self._create_cash_bill(order)
+        self.assertEqual(recreated.total_amount, 600.0)
+
+    def test_full_cash_cancel_bill_blocked_when_cash_invoice_paid(self):
+        order = self._create_full_cash_order()
+        cash_invoice = self._create_cash_bill(order)
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": cash_invoice.id,
+            "amount": 100.0,
+            "method": "cash",
+        })
+        bill = order.cc_textile_small_bill_ids.filtered(lambda bill: bill.state == "confirmed")
+        with self.assertRaises(UserError):
+            self._cancel_small_bill(bill)
+
+    def test_full_cash_receivable_report_includes_cash_bill(self):
+        order = self._create_full_cash_order()
+        cash_invoice = self._create_cash_bill(order)
+        report = self.env.ref("cc_textile_small_bills.small_bill_receivable_report")
+        options = report.get_options({
+            "date": {
+                "date_from": False,
+                "date_to": fields.Date.to_string(fields.Date.context_today(self.env.user)),
+                "filter": "custom",
+                "mode": "single",
+            },
+        })
+        handler = self.env[report.custom_handler_model_name]
+        rows = handler._get_small_bill_receivable_rows(report, options, "partner_id")
+        partner_rows = [row for row in rows if row["grouping_key"] == self.partner.id]
+        self.assertEqual(len(partner_rows), 1)
+        self.assertEqual(partner_rows[0]["small_bill_due"], 600.0)
+
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": cash_invoice.id,
+            "amount": 600.0,
+            "method": "cash",
+        })
+        rows = handler._get_small_bill_receivable_rows(report, options, "partner_id")
+        self.assertFalse([row for row in rows if row["grouping_key"] == self.partner.id])
+
+    def test_full_cash_orders_excluded_from_standard_sale_actions(self):
+        for action_xmlid in ("sale.action_orders", "sale.action_quotations_with_onboarding"):
+            action = self.env.ref(action_xmlid)
+            self.assertIn("cc_textile_full_cash", action.domain or "")
+        ch_action = self.env.ref("cc_textile_small_bills.action_cc_textile_cash_orders")
+        self.assertIn("cc_textile_full_cash", ch_action.domain)

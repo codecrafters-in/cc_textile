@@ -4,6 +4,15 @@ from odoo import fields, models
 class CcTextileSmallInvoice(models.Model):
     _inherit = "cc.textile.small.invoice"
 
+    def action_cc_textile_print_ch_order_form(self):
+        """Print the CH Order Form straight from the small invoice — the entry
+        point for standalone cash bills, which have no customer invoice to
+        print from."""
+        self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
+        return self.env.ref(
+            "cc_textile_invoice_print.action_report_ch_order_form"
+        ).report_action(self)
+
     def _cc_textile_previous_outstanding(self):
         """Customer's open small-bill balance from OTHER small invoices
         (excluding this one) — the older small-bill dues carried forward."""

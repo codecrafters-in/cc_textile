@@ -20,8 +20,10 @@ class ResPartner(models.Model):
         compute="_compute_cc_presence",
         compute_sudo=True,
     )
+    # Not "Latest Login": that is core res.users.login_date's label, and the
+    # delegated partner field would clash with it on res.users (registry warning).
     cc_last_login = fields.Datetime(
-        string="Latest Login",
+        string="Last Portal Login",
         compute="_compute_cc_last_login",
         compute_sudo=True,
         help="When this contact's portal user last logged in (recorded by Odoo "

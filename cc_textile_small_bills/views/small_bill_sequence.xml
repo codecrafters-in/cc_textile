@@ -14,4 +14,11 @@
         <field name="padding">5</field>
         <field name="company_id" eval="False"/>
     </record>
+    <record id="seq_cash_order" model="ir.sequence">
+        <field name="name">Cash (CH) Orders</field>
+        <field name="code">cc.textile.cash.order</field>
+        <field name="prefix">CHO/%(year)s/</field>
+        <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
 </odoo>

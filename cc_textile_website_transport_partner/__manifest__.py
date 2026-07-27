@@ -2,7 +2,7 @@
     "name": "CC Textile Website Transport Partner",
     "summary": "Collect the customer's transport partner name during website checkout "
     "and flow it partner -> sale order -> invoice, with write-back on edits.",
-    "version": "19.0.2.0.0",
+    "version": "19.0.2.0.1",
     "category": "Website/Website",
     "license": "LGPL-3",
     "author": "CodeCrafters",

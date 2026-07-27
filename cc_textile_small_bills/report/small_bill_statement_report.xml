@@ -87,7 +87,7 @@
                                     <tr t-foreach="ch_invoices" t-as="inv">
                                         <td><span t-field="inv.invoice_date"/></td>
                                         <td><span t-out="inv.name"/></td>
-                                        <td><span t-out="inv.account_move_id.name"/></td>
+                                        <td><span t-out="inv.account_move_id.name or inv.sale_order_id.name"/></td>
                                         <td class="text-end"><span t-field="inv.total_amount"/></td>
                                         <td class="text-end"><span t-field="inv.paid_amount"/></td>
                                         <td class="text-end"><span t-field="inv.remaining_amount"/></td>

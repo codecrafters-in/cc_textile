@@ -116,8 +116,22 @@ class CcTextileSmallBill(models.Model):
             raise UserError(_("Only Sales Managers can cancel small bills."))
         if any(bill.sale_order_id._cc_textile_has_invoice() for bill in self):
             raise UserError(_("You cannot cancel a small bill after an invoice exists."))
+        cash_invoices = self.env["cc.textile.small.invoice"].search([
+            ("small_bill_id", "in", self.ids),
+            ("account_move_id", "=", False),
+            ("state", "!=", "cancelled"),
+        ])
+        paid_cash_invoices = cash_invoices.filtered(
+            lambda invoice: any(payment.state == "active" for payment in invoice.payment_ids)
+        )
+        if paid_cash_invoices:
+            raise UserError(_(
+                "Cancel the payments on cash bill(s) %(bills)s before cancelling the small bill.",
+                bills=", ".join(paid_cash_invoices.mapped("name")),
+            ))
         affected_lines = self.line_ids.sale_order_line_id
         self.payment_ids.filtered(lambda payment: payment.state == "active")._action_cancel_confirmed()
+        cash_invoices.with_context(cc_textile_sync_small_invoice_state=True).write({"state": "cancelled"})
         self.write({"state": "cancelled"})
         self._sync_sale_order_line_amounts(affected_lines)
         return True
@@ -181,12 +195,18 @@ class CcTextileSmallBill(models.Model):
                 original_amount = max(active_lines.mapped("original_amount"))
                 small_bill_amount = sum(active_lines.mapped("small_bill_amount"))
                 booked_amount = original_amount - small_bill_amount
+            elif sale_line.order_id.cc_textile_full_cash:
+                # Full-cash orders keep the 100% split even while no bill is
+                # active (e.g. after a cancellation, before re-billing).
+                continue
             else:
                 own_lines = self.line_ids.filtered(lambda line: line.sale_order_line_id == sale_line)
                 original_amount = max(own_lines.mapped("original_amount")) if own_lines else sale_line.price_subtotal
                 booked_amount = original_amount
             sale_line._cc_textile_set_booked_subtotal(booked_amount)
         for order in (sale_lines.order_id | self.sale_order_id):
+            if order.cc_textile_full_cash:
+                continue
             active_lines = order.cc_textile_small_bill_ids.filtered(
                 lambda bill: bill.state == "confirmed"
             ).line_ids.filtered(lambda line: not float_is_zero(line.original_amount, precision_rounding=line.currency_id.rounding))

@@ -1,3 +1,4 @@
+from odoo import http
 from odoo.http import request
 
 from odoo.addons.cc_textile_website_order_now.controllers.main import WebsiteSaleOrderNow
@@ -5,6 +6,7 @@ from odoo.addons.cc_textile_website_order_now.controllers.main import WebsiteSal
 
 class WebsiteSaleTransportPartner(WebsiteSaleOrderNow):
 
+    @http.route()  # bare re-decoration inherits the parent route unchanged
     def cc_textile_order_now_confirm(self, **post):
         # Persist before super so the typed name survives the PAN-error
         # redirect back to /shop/payment and is re-prefilled there.

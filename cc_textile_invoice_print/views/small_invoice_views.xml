@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="small_invoice_view_form_ch_print" model="ir.ui.view">
+        <field name="name">cc.textile.small.invoice.form.ch.print</field>
+        <field name="model">cc.textile.small.invoice</field>
+        <field name="inherit_id" ref="cc_textile_small_bills.small_invoice_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@name='action_register_payment']" position="after">
+                <button
+                    name="action_cc_textile_print_ch_order_form"
+                    string="Print Order Form"
+                    type="object"
+                    invisible="state == 'cancelled'"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
+                />
+            </xpath>
+        </field>
+    </record>
+</odoo>

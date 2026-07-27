@@ -548,3 +548,125 @@ class TestAgentCommission(TransactionCase):
         self.assertEqual(
             self.customer.commercial_partner_id.cc_textile_agent_id, other_agent
         )
+
+    # ------------------------------------------------------------------
+    # Full cash (CH) orders — commission from standalone cash bills
+    # ------------------------------------------------------------------
+    def _create_full_cash_order(self, qty=2.0, price=300.0):
+        order = self.env["sale.order"].create({
+            "partner_id": self.customer.id,
+            "partner_invoice_id": self.customer.id,
+            "partner_shipping_id": self.customer.id,
+            "cc_textile_full_cash": True,
+            "order_line": [Command.create({
+                "product_id": self.product.id,
+                "product_uom_qty": qty,
+                "price_unit": price,
+                "tax_ids": [Command.clear()],
+            })],
+        })
+        order.action_confirm()
+        return order
+
+    def _create_cash_bill(self, order):
+        action = order.action_cc_textile_create_cash_bill()
+        wizard = self.env[action["res_model"]].with_context(action.get("context", {})).create({})
+        wizard.action_confirm()
+        return order.cc_textile_small_invoice_ids.filtered(
+            lambda invoice: not invoice.account_move_id and invoice.state != "cancelled"
+        )
+
+    def _standalone_commission_lines(self, cash_invoice):
+        return self.env["cc.textile.agent.commission.line"].search([
+            ("small_invoice_id", "=", cash_invoice.id),
+            ("account_move_id", "=", False),
+        ])
+
+    def test_full_cash_bill_creates_commission_line(self):
+        order = self._create_full_cash_order()
+        cash_invoice = self._create_cash_bill(order)
+
+        lines = self._standalone_commission_lines(cash_invoice)
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines.source_type, "small_invoice")
+        self.assertFalse(lines.account_move_id)
+        self.assertEqual(lines.agent_id, self.agent)
+        self.assertEqual(lines.partner_id, self.customer)
+        self.assertEqual(lines.sale_order_id, order)
+        self.assertEqual(lines.base_amount, 600.0)
+        self.assertEqual(lines.base_amount_small, 600.0)
+        self.assertEqual(lines.base_amount_invoice, 0.0)
+        self.assertEqual(lines.commission_amount, 12.0)  # 2% of 600
+        # Nothing received yet -> nothing payable.
+        self.assertEqual(lines.commission_payable, 0.0)
+        self.assertFalse(lines.payment_completed)
+
+    def test_full_cash_commission_payable_follows_cash_payments(self):
+        order = self._create_full_cash_order()
+        cash_invoice = self._create_cash_bill(order)
+        line = self._standalone_commission_lines(cash_invoice)
+
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": cash_invoice.id,
+            "amount": 300.0,
+            "method": "cash",
+        })
+        self.assertEqual(line.small_paid_ratio, 0.5)
+        self.assertEqual(line.commission_payable, 6.0)
+        self.assertFalse(line.payment_completed)
+        self.assertEqual(len(line.payment_snapshot_ids), 1)
+
+        # Settle the rest with cash + a deduction: bill flips to paid, so the
+        # full commission becomes payable.
+        deduction_type = self.env["cc.textile.small.bill.deduction.type"].search([], limit=1)
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": cash_invoice.id,
+            "amount": 250.0,
+            "method": "upi",
+            "deduction_ids": [
+                Command.create({"type_id": deduction_type.id, "amount": 50.0}),
+            ],
+        })
+        self.assertEqual(cash_invoice.payment_state, "paid")
+        self.assertEqual(line.small_paid_ratio, 1.0)
+        self.assertEqual(line.commission_payable, 12.0)
+        self.assertTrue(line.payment_completed)
+        self.assertTrue(line.last_payment_date)
+        self.assertEqual(len(line.payment_snapshot_ids), 2)
+
+    def test_full_cash_cancelled_bill_drops_commission(self):
+        order = self._create_full_cash_order()
+        cash_invoice = self._create_cash_bill(order)
+        self.assertTrue(self._standalone_commission_lines(cash_invoice))
+
+        bill = order.cc_textile_small_bill_ids.filtered(lambda bill: bill.state == "confirmed")
+        bill._action_cancel_confirmed()
+        self.assertEqual(cash_invoice.state, "cancelled")
+        self.assertFalse(self._standalone_commission_lines(cash_invoice))
+
+    def test_full_cash_commission_without_agent_is_skipped(self):
+        customer = self.env["res.partner"].create({"name": "Cash Customer No Agent"})
+        order = self.env["sale.order"].create({
+            "partner_id": customer.id,
+            "cc_textile_full_cash": True,
+            "order_line": [Command.create({
+                "product_id": self.product.id,
+                "product_uom_qty": 1.0,
+                "price_unit": 300.0,
+                "tax_ids": [Command.clear()],
+            })],
+        })
+        order.action_confirm()
+        cash_invoice = self._create_cash_bill(order)
+        self.assertTrue(cash_invoice)
+        self.assertFalse(self._standalone_commission_lines(cash_invoice))
+
+    def test_full_cash_refresh_rebuilds_commission_lines(self):
+        order = self._create_full_cash_order()
+        cash_invoice = self._create_cash_bill(order)
+        lines = self._standalone_commission_lines(cash_invoice)
+        lines.unlink()
+        self.env["cc.textile.agent.commission.line"].action_refresh_commission_lines()
+        rebuilt = self._standalone_commission_lines(cash_invoice)
+        self.assertEqual(len(rebuilt), 1)
+        self.assertEqual(rebuilt.base_amount, 600.0)

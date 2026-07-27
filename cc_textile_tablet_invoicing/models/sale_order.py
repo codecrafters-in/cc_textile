@@ -49,6 +49,10 @@ class SaleOrder(models.Model):
         "invoice_ids.move_type",
         "cc_textile_order_now_requires_approval",
         "cc_textile_order_now_approval_state",
+        "cc_textile_full_cash",
+        "cc_textile_small_invoice_ids.state",
+        "cc_textile_small_invoice_ids.payment_state",
+        "cc_textile_small_invoice_ids.account_move_id",
     )
     def _compute_cc_textile_tablet_pay_stage(self):
         for order in self:
@@ -154,6 +158,18 @@ class SaleOrder(models.Model):
             if self.cc_textile_order_now_requires_approval and self.cc_textile_order_now_approval_state == "pending":
                 return "approval"
             return "quotation"
+        if self.cc_textile_full_cash:
+            # Full cash orders never get an invoice: the cash bill drives the
+            # stage so the tablet chips (to invoice/unpaid/partial/paid) keep
+            # their meaning.
+            cash_invoice = self._cc_textile_standalone_small_invoices()[:1]
+            if not cash_invoice:
+                return "to_invoice"
+            if cash_invoice.payment_state == "paid":
+                return "paid"
+            if cash_invoice.payment_state == "partial":
+                return "partial"
+            return "unpaid"
         if invoice is None:
             invoice = self._cc_textile_tablet_primary_invoice()
         if not invoice:
@@ -176,6 +192,7 @@ class SaleOrder(models.Model):
             "invoice_status": order.invoice_status,
             "payment_state": (invoice.payment_state if invoice else False) or False,
             "has_invoice": bool(invoice),
+            "full_cash": order.cc_textile_full_cash,
         })
         return summary
 
@@ -269,6 +286,21 @@ class SaleOrder(models.Model):
             raise UserError(_("The sales order was not found."))
         if order.state not in ("sale", "done"):
             raise UserError(_("Confirm the order before creating an invoice."))
+        if order.cc_textile_full_cash:
+            # Full cash orders never get an account invoice: the same tablet
+            # action issues the cash bill instead (small bill + standalone
+            # small invoice + delivery validation).
+            transport_name = False
+            if hasattr(order, "_cc_textile_effective_transport_name"):
+                transport_name = order._cc_textile_effective_transport_name()
+            cash_invoice = order._cc_textile_create_cash_bill(
+                lr_no=lr_no,
+                transport_partner_name=transport_name,
+                package_count=package_count,
+                total_set=total_set,
+            )
+            self._cc_textile_tablet_attach_cash_whatsapp_docs(cash_invoice, attachments)
+            return order._cc_textile_tablet_payload()
         if order.invoice_status != "to invoice":
             raise UserError(_("This order has nothing left to invoice."))
         moves = order._create_invoices(final=True)
@@ -308,12 +340,38 @@ class SaleOrder(models.Model):
         if att_ids:
             invoice.cc_textile_whatsapp_attachment_ids = [(4, aid) for aid in att_ids]
 
+    def _cc_textile_tablet_attach_cash_whatsapp_docs(self, cash_invoice, attachments):
+        """Store the given PDF docs in the cash bill's WhatsApp Documents field."""
+        if not cash_invoice or not attachments:
+            return
+        att_ids = []
+        for doc in attachments:
+            if not doc or not doc.get("data"):
+                continue
+            att = self.env["ir.attachment"].create({
+                "name": doc.get("name") or "document.pdf",
+                "type": "binary",
+                "datas": doc["data"],
+                "mimetype": "application/pdf",
+                "res_model": "cc.textile.small.invoice",
+                "res_id": cash_invoice.id,
+            })
+            att_ids.append(att.id)
+        if att_ids:
+            cash_invoice.cc_textile_whatsapp_attachment_ids = [(4, aid) for aid in att_ids]
+
     @api.model
     def cc_textile_tablet_add_invoice_documents(self, order_id, attachments):
-        """Append more dispatch PDFs to the order's invoice after creation."""
+        """Append more dispatch PDFs to the order's invoice (or cash bill) after creation."""
         order = self.browse(order_id).exists()
         if not order:
             raise UserError(_("The sales order was not found."))
+        if order.cc_textile_full_cash:
+            cash_invoice = order._cc_textile_standalone_small_invoices()[:1]
+            if not cash_invoice:
+                raise UserError(_("Create the cash bill before adding documents."))
+            self._cc_textile_tablet_attach_cash_whatsapp_docs(cash_invoice, attachments)
+            return order._cc_textile_tablet_payload()
         invoice = order._cc_textile_tablet_primary_invoice()
         if not invoice:
             raise UserError(_("Create an invoice before adding documents."))
@@ -373,7 +431,13 @@ class SaleOrder(models.Model):
         order = self.browse(order_id).exists()
         if not order:
             raise UserError(_("The sales order was not found."))
-        if kind == "invoice":
+        if kind == "invoice" and order.cc_textile_full_cash:
+            cash_invoice = order._cc_textile_standalone_small_invoices()[:1]
+            if not cash_invoice:
+                raise UserError(_("There is no cash bill to share yet."))
+            pdf = cash_invoice._cc_textile_cash_merged_pdf()
+            base = cash_invoice.name or "cash-bill"
+        elif kind == "invoice":
             invoice = order._cc_textile_tablet_primary_invoice()
             if not invoice:
                 raise UserError(_("There is no invoice to share yet."))
@@ -397,6 +461,16 @@ class SaleOrder(models.Model):
         order = self.browse(order_id).exists()
         if not order:
             raise UserError(_("The sales order was not found."))
+        if order.cc_textile_full_cash:
+            cash_invoice = order._cc_textile_standalone_small_invoices()[:1]
+            return {
+                "order_url": order._cc_textile_tablet_portal_url(order),
+                "invoice_url": False,  # cash bills have no portal page
+                "documents": [
+                    {"name": a.name, "url": order._cc_textile_tablet_attachment_url(a)}
+                    for a in (cash_invoice.cc_textile_whatsapp_attachment_ids if cash_invoice else [])
+                ],
+            }
         invoice = order._cc_textile_tablet_primary_invoice()
         return {
             "order_url": order._cc_textile_tablet_portal_url(order),
@@ -421,10 +495,19 @@ class SaleOrder(models.Model):
 
     @api.model
     def cc_textile_tablet_cancel_invoice(self, order_id):
-        """Cancel the order's invoice so amounts can be edited and re-invoiced."""
+        """Cancel the order's invoice so amounts can be edited and re-invoiced.
+
+        For full cash orders this cancels the small bill (which also cancels
+        its cash invoice) — same manager/payment guards as the desktop flow."""
         order = self.browse(order_id).exists()
         if not order:
             raise UserError(_("The sales order was not found."))
+        if order.cc_textile_full_cash:
+            bill = order.cc_textile_small_bill_ids.filtered(lambda bill: bill.state == "confirmed")
+            if not bill:
+                raise UserError(_("There is no cash bill to cancel."))
+            bill._action_cancel_confirmed()
+            return order._cc_textile_tablet_payload()
         invoice = order._cc_textile_tablet_primary_invoice()
         if not invoice:
             raise UserError(_("There is no invoice to cancel."))
@@ -440,6 +523,18 @@ class SaleOrder(models.Model):
         order = self.browse(order_id).exists()
         if not order:
             raise UserError(_("The sales order was not found."))
+        if order.cc_textile_full_cash:
+            # Cash bill money is registered on the small invoice, never in
+            # accounting — reuse the tablet's small-invoice payment flow.
+            cash_invoice = order._cc_textile_standalone_small_invoices()[:1]
+            if not cash_invoice:
+                raise UserError(_("Create the cash bill before registering a payment."))
+            return self.cc_textile_tablet_pay_small_invoice(
+                cash_invoice.id,
+                amount=amount or cash_invoice.remaining_amount,
+                date=date,
+                reference=reference,
+            )
         invoice = order._cc_textile_tablet_primary_invoice()
         if not invoice:
             raise UserError(_("Create an invoice before registering a payment."))
@@ -528,12 +623,14 @@ class SaleOrder(models.Model):
             sb_pay_state = "not_paid"
         can_set = (
             self.state in ("draft", "sent", "sale", "done")
+            and not self.cc_textile_full_cash
             and not self._cc_textile_has_invoice()
             and not self._cc_textile_get_active_small_bills()
         )
         return {
             **base,
             "small_bills_enabled": True,
+            "full_cash": self.cc_textile_full_cash,
             "small_bills": [self._cc_textile_tablet_small_bill_row(bill) for bill in bills],
             "small_invoices": [self._cc_textile_tablet_small_invoice_row(si) for si in small_invoices],
             "small_bill_total": si_total,
@@ -611,6 +708,8 @@ class SaleOrder(models.Model):
         if not order:
             raise UserError(_("The sales order was not found."))
         self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
+        if order.cc_textile_full_cash:
+            raise UserError(_("This is a full cash order: its small-bill split is fixed at 100%."))
         try:
             percent = float(percent or 0.0)
         except (TypeError, ValueError):
@@ -632,6 +731,8 @@ class SaleOrder(models.Model):
         if not order:
             raise UserError(_("The sales order was not found."))
         self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
+        if order.cc_textile_full_cash:
+            raise UserError(_("This is a full cash order: use Create Invoice to issue its cash bill."))
         if order._cc_textile_has_invoice():
             raise UserError(_("You cannot create a small bill after an invoice exists."))
         if order._cc_textile_get_active_small_bills():

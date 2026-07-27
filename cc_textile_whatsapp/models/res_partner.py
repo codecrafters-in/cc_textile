@@ -5,7 +5,10 @@ from odoo.exceptions import ValidationError
 class ResPartner(models.Model):
     _inherit = "res.partner"
 
-    @api.constrains("phone", "mobile", "country_id")
+    # No "mobile" trigger: Odoo 19 removed res.partner.mobile (merged into
+    # phone); phone_sanitized — what the check actually keys on — is derived
+    # from phone + country.
+    @api.constrains("phone", "country_id")
     def _check_unique_whatsapp_number(self):
         """Two customers must not share a WhatsApp number, or login is ambiguous.
 

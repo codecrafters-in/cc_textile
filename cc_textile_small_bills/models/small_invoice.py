@@ -13,10 +13,11 @@ class CcTextileSmallInvoice(models.Model):
     account_move_id = fields.Many2one(
         "account.move",
         string="Invoice",
-        required=True,
         ondelete="restrict",
         index=True,
         tracking=True,
+        help="Customer invoice this small bill was split from. Empty for standalone "
+        "cash bills issued from a full cash order.",
     )
     sale_order_id = fields.Many2one(
         "sale.order",
@@ -27,11 +28,42 @@ class CcTextileSmallInvoice(models.Model):
         tracking=True,
     )
     small_bill_id = fields.Many2one("cc.textile.small.bill", string="Small Bill", ondelete="restrict")
-    partner_id = fields.Many2one(related="account_move_id.partner_id", store=True, readonly=True)
+    cc_textile_is_standalone = fields.Boolean(
+        compute="_compute_cc_textile_is_standalone",
+        string="Cash Bill",
+        store=True,
+        help="Standalone cash bill of a full cash order (no customer invoice behind it).",
+    )
+    partner_id = fields.Many2one(
+        "res.partner",
+        compute="_compute_partner_id",
+        store=True,
+        readonly=True,
+        string="Customer",
+    )
     user_id = fields.Many2one(related="sale_order_id.user_id", string="Salesperson", store=True, readonly=True)
-    company_id = fields.Many2one(related="account_move_id.company_id", store=True, readonly=True)
-    currency_id = fields.Many2one(related="account_move_id.currency_id", store=True, readonly=True)
-    invoice_date = fields.Date(related="account_move_id.invoice_date", store=True, readonly=True)
+    company_id = fields.Many2one(
+        "res.company",
+        compute="_compute_company_currency",
+        store=True,
+        readonly=True,
+    )
+    currency_id = fields.Many2one(
+        "res.currency",
+        compute="_compute_company_currency",
+        store=True,
+        readonly=True,
+    )
+    invoice_date = fields.Date(
+        compute="_compute_invoice_date",
+        store=True,
+        readonly=False,
+        copy=False,
+    )
+    cc_textile_lr_no = fields.Char(string="LR No", copy=False)
+    cc_textile_transport_partner_name = fields.Char(string="Transport Partner Name", copy=False)
+    cc_textile_package_count = fields.Integer(string="No of Packages", copy=False)
+    cc_textile_total_set = fields.Integer(string="Total Set", copy=False)
     state = fields.Selection(
         [
             ("confirmed", "Confirmed"),
@@ -100,6 +132,51 @@ class CcTextileSmallInvoice(models.Model):
         "A small bill invoice already exists for this invoice and sale order.",
     )
 
+    @api.depends("account_move_id")
+    def _compute_cc_textile_is_standalone(self):
+        for invoice in self:
+            invoice.cc_textile_is_standalone = not invoice.account_move_id
+
+    @api.depends("account_move_id.partner_id", "sale_order_id.partner_id")
+    def _compute_partner_id(self):
+        for invoice in self:
+            invoice.partner_id = invoice.account_move_id.partner_id or invoice.sale_order_id.partner_id
+
+    @api.depends(
+        "account_move_id.company_id",
+        "account_move_id.currency_id",
+        "sale_order_id.company_id",
+        "sale_order_id.currency_id",
+    )
+    def _compute_company_currency(self):
+        for invoice in self:
+            source = invoice.account_move_id or invoice.sale_order_id
+            invoice.company_id = source.company_id
+            invoice.currency_id = source.currency_id
+
+    @api.depends("account_move_id.invoice_date")
+    def _compute_invoice_date(self):
+        for invoice in self:
+            if invoice.account_move_id:
+                invoice.invoice_date = invoice.account_move_id.invoice_date
+            elif not invoice.invoice_date:
+                invoice.invoice_date = fields.Date.context_today(invoice)
+
+    @api.constrains("account_move_id", "sale_order_id", "state")
+    def _check_standalone_unique(self):
+        # The SQL unique constraint keys on account_move_id, which is NULL for
+        # standalone cash bills — enforce their one-per-order rule here.
+        for invoice in self:
+            if invoice.account_move_id or invoice.state == "cancelled":
+                continue
+            if self.search_count([
+                ("id", "!=", invoice.id),
+                ("account_move_id", "=", False),
+                ("sale_order_id", "=", invoice.sale_order_id.id),
+                ("state", "!=", "cancelled"),
+            ]):
+                raise ValidationError(_("A cash bill already exists for this sale order."))
+
     @api.model_create_multi
     def create(self, vals_list):
         self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
@@ -118,7 +195,16 @@ class CcTextileSmallInvoice(models.Model):
             "small_bill_id",
             "line_ids",
         }
-        if protected_fields.intersection(vals) or {"state", "note"}.intersection(vals):
+        gated_fields = {
+            "state",
+            "note",
+            "invoice_date",
+            "cc_textile_lr_no",
+            "cc_textile_transport_partner_name",
+            "cc_textile_package_count",
+            "cc_textile_total_set",
+        }
+        if protected_fields.intersection(vals) or gated_fields.intersection(vals):
             self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
         if protected_fields.intersection(vals) and not self.env.context.get("cc_textile_create_small_invoice"):
             raise UserError(_("Small bill invoices are generated snapshots and cannot be edited."))
@@ -128,7 +214,26 @@ class CcTextileSmallInvoice(models.Model):
             and not self.env.user.has_group("sales_team.group_sale_manager")
         ):
             raise UserError(_("Only Sales Managers can change small invoice state."))
-        return super().write(vals)
+        result = super().write(vals)
+        if "cc_textile_transport_partner_name" in vals:
+            self._cc_textile_sync_cash_transport_partner_name()
+        return result
+
+    def _cc_textile_sync_cash_transport_partner_name(self):
+        """Mirror the WT invoice behaviour for standalone cash bills: a
+        transport name typed on the cash bill realigns its sale order, which in
+        turn refreshes the customer's saved default (soft dependency — the sale
+        order field only exists when cc_textile_website_transport_partner is
+        installed)."""
+        for invoice in self:
+            if invoice.account_move_id:
+                continue
+            order = invoice.sale_order_id
+            if "cc_textile_transport_partner_name" not in order._fields:
+                continue
+            name = invoice.cc_textile_transport_partner_name or False
+            if name and (order.cc_textile_transport_partner_name or False) != name:
+                order.write({"cc_textile_transport_partner_name": name})
 
     @api.depends(
         "line_ids.small_bill_amount",
@@ -185,6 +290,8 @@ class CcTextileSmallInvoice(models.Model):
     def action_view_invoice(self):
         self.ensure_one()
         self.env["res.config.settings"]._cc_textile_ensure_small_bills_enabled()
+        if not self.account_move_id:
+            raise UserError(_("This cash bill has no customer invoice behind it."))
         return {
             "type": "ir.actions.act_window",
             "name": _("Invoice"),

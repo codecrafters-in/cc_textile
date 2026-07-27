@@ -104,6 +104,7 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
             "company_id",
             "state",
             "total_amount",
+            "invoice_date",
         ])
         self.env["cc.textile.small.invoice.payment"].flush_model(["small_invoice_id", "amount", "settled_amount", "date", "state"])
 
@@ -144,8 +145,11 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
         )
 
         small_conditions = self._get_small_invoice_conditions(report, options)
-        small_report_date = SQL("account_move.invoice_date") if options["aging_based_on"] == "base_on_invoice_date" else SQL(
-            "COALESCE(account_move.invoice_date_due, account_move.invoice_date, account_move.date)"
+        # Standalone cash bills have no account_move — fall back to their own date.
+        small_report_date = SQL(
+            "COALESCE(account_move.invoice_date, small_invoice.invoice_date)"
+        ) if options["aging_based_on"] == "base_on_invoice_date" else SQL(
+            "COALESCE(account_move.invoice_date_due, account_move.invoice_date, account_move.date, small_invoice.invoice_date)"
         )
         select_small_periods = SQL(",").join(
             SQL(
@@ -233,12 +237,12 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
                     small_invoice.account_move_id AS move_id,
                     small_invoice.partner_id,
                     small_invoice.currency_id,
-                    account_move.invoice_date,
-                    COALESCE(account_move.invoice_date_due, account_move.invoice_date, account_move.date) AS due_date,
+                    COALESCE(account_move.invoice_date, small_invoice.invoice_date) AS invoice_date,
+                    COALESCE(account_move.invoice_date_due, account_move.invoice_date, account_move.date, small_invoice.invoice_date) AS due_date,
                     %(small_report_date)s AS report_date,
                     %(small_remaining)s AS remaining_amount
                 FROM cc_textile_small_invoice small_invoice
-                JOIN account_move ON account_move.id = small_invoice.account_move_id
+                LEFT JOIN account_move ON account_move.id = small_invoice.account_move_id
                 %(small_currency_table_join)s
                 LEFT JOIN (
                     SELECT small_invoice_id, SUM(settled_amount) AS paid_amount
@@ -247,8 +251,14 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
                     GROUP BY small_invoice_id
                 ) payment ON payment.small_invoice_id = small_invoice.id
                 WHERE small_invoice.state IN ('confirmed', 'done')
-                    AND account_move.move_type IN ('out_invoice', 'out_refund')
-                    AND account_move.date <= %(date_to)s
+                    AND (
+                        (small_invoice.account_move_id IS NOT NULL
+                         AND account_move.move_type IN ('out_invoice', 'out_refund')
+                         AND account_move.date <= %(date_to)s)
+                        OR
+                        (small_invoice.account_move_id IS NULL
+                         AND COALESCE(small_invoice.invoice_date, %(date_to)s) <= %(date_to)s)
+                    )
                     %(small_conditions)s
             ),
             small_raw AS (
@@ -354,10 +364,12 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
         return self.env.cr.dictfetchall()
 
     def _get_small_invoice_currency_table_join(self, report, options):
+        # Joined on the small invoice's own company so standalone cash bills
+        # (no account_move) keep their currency-table row.
         return SQL(
             """
             JOIN %(currency_table)s
-                ON account_move.company_id = account_currency_table.company_id
+                ON small_invoice.company_id = account_currency_table.company_id
                 AND (account_currency_table.period_key = %(period_key)s OR account_currency_table.period_key IS NULL)
             """,
             currency_table=report._get_currency_table(options),
@@ -369,9 +381,9 @@ class CcTextileSmallBillReceivableReportHandler(models.AbstractModel):
             SQL("AND small_invoice.company_id IN %(company_ids)s", company_ids=tuple(report.get_report_company_ids(options))),
         ]
         if not options.get("all_entries"):
-            conditions.append(SQL("AND account_move.state = 'posted'"))
+            conditions.append(SQL("AND (small_invoice.account_move_id IS NULL OR account_move.state = 'posted')"))
         else:
-            conditions.append(SQL("AND account_move.state != 'cancel'"))
+            conditions.append(SQL("AND (small_invoice.account_move_id IS NULL OR account_move.state != 'cancel')"))
 
         partner_ids = self._get_small_invoice_partner_ids(options)
         if partner_ids is not None:

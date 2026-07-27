@@ -16,7 +16,7 @@ on the agent**, but the goods **ship to the buyer's location**, and:
 Everything is an *additive fallback*: normal orders (Customer = buyer with a
 customer type and an agent link) compute pricelist and commission exactly as before.
 """,
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Sales/Sales",
     "author": "CodeCrafters",
     "license": "LGPL-3",

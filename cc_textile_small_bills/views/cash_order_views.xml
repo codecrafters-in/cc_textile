@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Full cash (CH) orders live in their own menu, visible only to the
+         small-bills group; the standard Quotations / Orders menus exclude
+         them so the official S-series lists stay clean. -->
+    <record id="action_cc_textile_cash_orders" model="ir.actions.act_window">
+        <field name="name">CH Orders</field>
+        <field name="res_model">sale.order</field>
+        <field name="view_mode">list,form,calendar,activity</field>
+        <field name="domain">[('cc_textile_full_cash', '=', True)]</field>
+        <field name="context">{'default_cc_textile_full_cash': 1}</field>
+        <field name="search_view_id" ref="sale.sale_order_view_search_inherit_sale"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a CH (full cash) order</p>
+            <p>Full cash orders follow the normal sale and delivery flow but are
+            settled entirely through the small-bill register — no customer
+            invoice is created.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_cc_textile_cash_orders"
+              name="CH Orders"
+              parent="sale.sale_menu_root"
+              action="action_cc_textile_cash_orders"
+              groups="cc_textile_small_bills.group_small_bills_enabled"
+              sequence="44"/>
+
+    <!-- Keep full cash orders out of the standard sales menus and the
+         sales-team dashboard drill-downs. -->
+    <record id="sale.action_quotations_with_onboarding" model="ir.actions.act_window">
+        <field name="domain">[('cc_textile_full_cash', '=', False)]</field>
+    </record>
+    <record id="sale.action_orders" model="ir.actions.act_window">
+        <field name="domain">[('cc_textile_full_cash', '=', False)]</field>
+    </record>
+    <record id="sale.action_quotations" model="ir.actions.act_window">
+        <field name="domain">[('cc_textile_full_cash', '=', False)]</field>
+    </record>
+    <record id="sale.action_quotations_salesteams" model="ir.actions.act_window">
+        <field name="domain">[('cc_textile_full_cash', '=', False)]</field>
+    </record>
+</odoo>

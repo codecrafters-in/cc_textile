@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cash_bill_wizard_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.cash.bill.wizard.form</field>
+        <field name="model">cc.textile.cash.bill.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Create Cash Bill">
+                <sheet>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="has_pending_delivery" invisible="1"/>
+                    <group>
+                        <group>
+                            <field name="sale_order_id"/>
+                            <field name="partner_id"/>
+                            <field name="invoice_date"/>
+                            <field name="total_amount" widget="monetary"/>
+                        </group>
+                        <group string="Delivery Details">
+                            <field name="lr_no" required="has_pending_delivery"/>
+                            <field name="transport_partner_name"/>
+                            <field name="package_count"/>
+                            <field name="total_set"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-info" role="alert" invisible="not has_pending_delivery">
+                        Confirming this cash bill will validate the pending delivery of the order.
+                    </div>
+                </sheet>
+                <footer>
+                    <button name="action_confirm" string="Create Cash Bill" type="object" class="btn-primary" data-hotkey="q"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

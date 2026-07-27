@@ -7,7 +7,8 @@
             <list string="Small Bill Invoices" decoration-muted="state == 'cancelled'" decoration-success="state == 'done'">
                 <field name="name"/>
                 <field name="invoice_date"/>
-                <field name="account_move_id"/>
+                <field name="cc_textile_is_standalone" optional="hide"/>
+                <field name="account_move_id" optional="show"/>
                 <field name="sale_order_id"/>
                 <field name="partner_id"/>
                 <field name="user_id"/>
@@ -33,6 +34,7 @@
                     <widget name="web_ribbon" title="Paid" bg_color="text-bg-success" invisible="payment_state != 'paid'"/>
                     <widget name="web_ribbon" title="Partially Paid" bg_color="text-bg-warning" invisible="payment_state != 'partial'"/>
                     <widget name="web_ribbon" title="Not Paid" bg_color="text-bg-danger" invisible="payment_state != 'not_paid'"/>
+                    <field name="cc_textile_is_standalone" invisible="1"/>
                     <div class="oe_button_box" name="button_box">
                         <button
                             name="action_view_invoice"
@@ -40,6 +42,7 @@
                             class="oe_stat_button"
                             icon="fa-pencil-square-o"
                             data-hotkey="q"
+                            invisible="cc_textile_is_standalone"
                         >
                             <div class="o_stat_info">
                                 <span class="o_stat_text">Invoice</span>
@@ -51,12 +54,12 @@
                     </div>
                     <group>
                         <group>
-                            <field name="account_move_id" readonly="1"/>
+                            <field name="account_move_id" readonly="1" invisible="cc_textile_is_standalone"/>
                             <field name="sale_order_id" readonly="1"/>
                             <field name="small_bill_id" readonly="1"/>
                             <field name="partner_id"/>
                             <field name="user_id"/>
-                            <field name="invoice_date"/>
+                            <field name="invoice_date" readonly="not cc_textile_is_standalone"/>
                         </group>
                         <group>
                             <field name="currency_id" invisible="1"/>
@@ -66,6 +69,12 @@
                             <field name="settled_amount" widget="monetary"/>
                             <field name="remaining_amount" widget="monetary"/>
                             <field name="payment_state" widget="badge"/>
+                        </group>
+                        <group name="cc_textile_delivery_details" string="Delivery Details" invisible="not cc_textile_is_standalone">
+                            <field name="cc_textile_lr_no"/>
+                            <field name="cc_textile_transport_partner_name"/>
+                            <field name="cc_textile_package_count"/>
+                            <field name="cc_textile_total_set"/>
                         </group>
                     </group>
                     <notebook>
@@ -182,6 +191,9 @@
                 <filter name="not_paid" string="Not Paid" domain="[('payment_state', '=', 'not_paid')]"/>
                 <filter name="partial" string="Partially Paid" domain="[('payment_state', '=', 'partial')]"/>
                 <filter name="paid" string="Paid" domain="[('payment_state', '=', 'paid')]"/>
+                <separator/>
+                <filter name="standalone" string="Cash Bills" domain="[('cc_textile_is_standalone', '=', True)]"/>
+                <filter name="from_invoice" string="From Invoice" domain="[('cc_textile_is_standalone', '=', False)]"/>
                 <separator/>
                 <filter name="group_invoice_date" string="Invoice Date" context="{'group_by': 'invoice_date'}"/>
                 <filter name="group_salesperson" string="Salesperson" context="{'group_by': 'user_id'}"/>

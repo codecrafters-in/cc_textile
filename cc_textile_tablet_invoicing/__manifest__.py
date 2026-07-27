@@ -1,7 +1,7 @@
 {
     "name": "CC Textile Tablet Invoicing",
     "summary": "Mobile invoice, delivery, payment and small-bill flow on top of the tablet sales RPC",
-    "version": "19.0.1.0.1",
+    "version": "19.0.1.1.0",
     "category": "Sales/Sales",
     "license": "LGPL-3",
     "author": "CodeCrafters",

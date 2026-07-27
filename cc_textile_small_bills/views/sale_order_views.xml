@@ -7,6 +7,21 @@
         <field name="arch" type="xml">
             <xpath expr="//header/field[@name='state']" position="before">
                 <field name="cc_textile_has_active_invoice" invisible="1"/>
+                <field name="cc_textile_cash_invoice_count" invisible="1"/>
+                <button
+                    name="action_cc_textile_create_cash_bill"
+                    string="Create Cash Bill"
+                    type="object"
+                    class="btn-primary"
+                    invisible="not cc_textile_full_cash or state != 'sale' or cc_textile_cash_invoice_count > 0"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
+                />
+            </xpath>
+            <xpath expr="//button[@id='create_invoice']" position="attributes">
+                <attribute name="invisible">invoice_status != 'to invoice' or cc_textile_full_cash</attribute>
+            </xpath>
+            <xpath expr="//button[@id='create_invoice_percentage']" position="attributes">
+                <attribute name="invisible">invoice_status != 'no' or state != 'sale' or cc_textile_full_cash</attribute>
             </xpath>
             <xpath expr="//div[@name='button_box']" position="inside">
                 <button
@@ -20,12 +35,27 @@
                 >
                     <field name="cc_textile_small_bill_count" widget="statinfo" string="Small Bills"/>
                 </button>
+                <button
+                    name="action_cc_textile_view_cash_invoices"
+                    type="object"
+                    class="oe_stat_button"
+                    icon="fa-file-text-o"
+                    invisible="cc_textile_cash_invoice_count == 0"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
+                >
+                    <field name="cc_textile_cash_invoice_count" widget="statinfo" string="Cash Bill"/>
+                </button>
             </xpath>
             <xpath expr="//group[@name='order_details']/field[@name='payment_term_id']" position="after">
                 <field
+                    name="cc_textile_full_cash"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
+                    readonly="state not in ('draft', 'sent') or cc_textile_has_active_invoice or cc_textile_has_small_bill or cc_textile_cash_invoice_count > 0"
+                />
+                <field
                     name="cc_textile_small_bill_discount"
                     groups="cc_textile_small_bills.group_small_bills_enabled"
-                    readonly="cc_textile_has_active_invoice"
+                    readonly="cc_textile_has_active_invoice or cc_textile_full_cash"
                 />
                 <field name="cc_textile_has_small_bill" invisible="1"/>
                 <field

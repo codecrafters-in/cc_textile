@@ -22,6 +22,16 @@ class CcTextileAgentCommissionLine(models.Model):
         return super()._cc_textile_commission_agent_and_partner(invoice_line, partner)
 
     @api.model
+    def _cc_textile_commission_agent_and_partner_for_order(self, order, partner):
+        """Order-based twin of the hook above, used by standalone cash bills
+        (full cash orders): same bill-to-agent / ship-to-buyer resolution."""
+        if order and order.cc_textile_agent_id:
+            pricing_partner = order._cc_textile_pricing_partner()
+            if pricing_partner and pricing_partner.commercial_partner_id != partner:
+                return order.cc_textile_agent_id, pricing_partner
+        return super()._cc_textile_commission_agent_and_partner_for_order(order, partner)
+
+    @api.model
     def action_refresh_commission_lines(self):
         result = super().action_refresh_commission_lines()
         # The base refresh only looks at invoices whose billing partner has an agent
