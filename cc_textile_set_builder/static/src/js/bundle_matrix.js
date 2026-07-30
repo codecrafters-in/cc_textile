@@ -37,9 +37,34 @@ function initSummary(summary) {
     updateSummary(summary);
 }
 
+const UNIT_PRICE_SELECTOR = '.cc_textile_bundle_unit_price';
+
+/**
+ * Keep the headline per-set price in step with the bundle total.
+ *
+ * website_sale rewrites `.oe_price` whenever the combination changes (a
+ * quantity break on the customer's pricelist, for instance), so the per-set
+ * figure printed server-side has to follow. Same source (`combination.price`)
+ * and same formatter as the total, so the two can never disagree.
+ */
+function updateUnitPrice(parent, combination, precision) {
+    const unitPrice = parent.querySelector(UNIT_PRICE_SELECTOR);
+    const value = unitPrice?.querySelector('.oe_currency_value');
+    const setCount = Number(unitPrice?.dataset.ccSetCount) || 0;
+    if (!value || setCount <= 0 || typeof combination.price !== 'number') {
+        return;
+    }
+    value.textContent = this._priceToStr(combination.price / setCount, precision);
+}
+
 patch(WebsiteSale.prototype, {
     start() {
         super.start(...arguments);
         this.el.querySelectorAll(SUMMARY_SELECTOR).forEach(initSummary);
+    },
+
+    _onChangeCombination(ev, parent, combination) {
+        super._onChangeCombination(...arguments);
+        updateUnitPrice.call(this, parent, combination, combination.currency_precision);
     },
 });

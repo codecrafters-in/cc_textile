@@ -1,20 +1,143 @@
+// "What's inside" matrix on the website product page: a bundle is a colour in
+// several sizes, so it reads as a grid of size chips with a quantity badge per
+// cell rather than a list of near-identical component names.
 .cc_textile_bundle_summary {
+    .cc_textile_bundle_total_badge {
+        flex: 0 0 auto;
+        padding: 0.15rem 0.6rem;
+        border: 1px solid rgba(0, 0, 0, 0.12);
+        border-radius: 2rem;
+        background-color: rgba(0, 0, 0, 0.03);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .cc_textile_bundle_matrix_card {
+        border: 1px solid rgba(0, 0, 0, 0.12);
+        border-radius: 0.5rem;
+        overflow: hidden;
+    }
+
     .cc_textile_bundle_matrix {
         th,
         td {
             vertical-align: middle;
+            border-color: rgba(0, 0, 0, 0.08);
+            padding: 0.5rem 0.6rem;
         }
 
         thead th {
-            background-color: rgba(0, 0, 0, 0.04);
+            background-color: rgba(0, 0, 0, 0.035);
+            border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+            font-weight: 500;
         }
 
-        .cc_textile_bundle_matrix_qty {
-            transition: color 0.15s ease-in-out;
+        tbody tr:last-child th,
+        tbody tr:last-child td {
+            border-bottom: 0;
         }
     }
 
-    &.cc_textile_bundle_multiplied .cc_textile_bundle_matrix_qty {
+    // Column heading, e.g. a size (M / L / XL) or a colour.
+    .cc_textile_bundle_chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.15rem 0.65rem;
+        border: 1px solid rgba(0, 0, 0, 0.15);
+        border-radius: 2rem;
+        background-color: var(--bs-body-bg, #fff);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        line-height: 1.5;
+        white-space: nowrap;
+    }
+
+    // Row-axis label ("Colour") and the row heading itself ("RUST").
+    .cc_textile_bundle_matrix_axis {
+        font-size: 0.6875rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--bs-secondary-color, rgba(0, 0, 0, 0.55));
+    }
+
+    .cc_textile_bundle_matrix_row {
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .cc_textile_bundle_swatch {
+        display: inline-block;
+        width: 0.75rem;
+        height: 0.75rem;
+        margin-right: 0.35rem;
+        border: 1px solid rgba(0, 0, 0, 0.25);
+        border-radius: 50%;
+        vertical-align: -0.05rem;
+    }
+
+    .cc_textile_bundle_qty_badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 1.85rem;
+        height: 1.85rem;
+        padding: 0 0.4rem;
+        border-radius: 2rem;
+        background-color: rgba(0, 0, 0, 0.06);
+        font-weight: 700;
+        line-height: 1;
+        transition: background-color 0.15s ease-in-out, color 0.15s ease-in-out;
+    }
+
+    .cc_textile_bundle_qty_empty {
+        color: var(--bs-secondary-color, rgba(0, 0, 0, 0.4));
+    }
+
+    .cc_textile_bundle_component_list li + li {
+        border-top: 1px solid rgba(0, 0, 0, 0.06);
+    }
+
+    // Ordering more than one bundle multiplies every quantity (bundle_matrix.js),
+    // so highlight the badges to show they are no longer the per-bundle figures.
+    &.cc_textile_bundle_multiplied .cc_textile_bundle_qty_badge,
+    &.cc_textile_bundle_multiplied .cc_textile_bundle_total_badge {
+        background-color: rgba(var(--bs-primary-rgb, 113, 75, 103), 0.14);
         color: var(--bs-primary, inherit);
+    }
+}
+
+// Per-set headline price, with the bundle total demoted to a small line under it.
+.cc_textile_bundle_unit_price {
+    line-height: 1.2;
+
+    .cc_textile_bundle_unit_price_value {
+        font-size: 1.75rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .cc_textile_bundle_unit_price_label {
+        font-size: 0.8125rem;
+        color: var(--bs-secondary-color, rgba(0, 0, 0, 0.55));
+    }
+
+    // The standard price block that follows becomes the "x 4 sets = total"
+    // line. It carries Bootstrap's `.h5`, which in a themed shop also pulls in
+    // the display font -- reset both so it reads as body copy.
+    + [name="product_price_container"] {
+        margin-top: 0.15rem;
+        font-family: var(--bs-body-font-family, inherit);
+        font-size: 0.875rem !important;
+        font-weight: 400;
+        color: var(--bs-secondary-color, rgba(0, 0, 0, 0.55));
+        justify-content: flex-start !important;
+
+        .oe_price {
+            font-weight: 600;
+            color: var(--bs-body-color, inherit);
+        }
     }
 }

@@ -1,9 +1,44 @@
 import json
+import re
 
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.fields import Command
 from odoo.tools import format_amount
+
+COLOUR_ATTRIBUTE_RE = re.compile(r'colou?r', re.IGNORECASE)
+
+# Swatch colours for the website bundle matrix. Attribute values normally carry
+# their own ``html_color``; textile colour names are rarely set up that way, so
+# the common ones fall back to this map before the swatch is dropped entirely.
+COLOUR_SWATCHES = {
+    'beige': '#f5f5dc',
+    'black': '#000000',
+    'blue': '#1f4e9c',
+    'brown': '#8b5a2b',
+    'clay': '#b66a50',
+    'cream': '#fffdd0',
+    'firozi': '#00a3a3',
+    'gold': '#d4af37',
+    'green': '#2e7d32',
+    'grey': '#808080',
+    'gray': '#808080',
+    'maroon': '#800000',
+    'mustard': '#d4a017',
+    'navy': '#000080',
+    'olive': '#808000',
+    'orange': '#ed7014',
+    'peach': '#ffcba4',
+    'pink': '#ff8da1',
+    'purple': '#6a0dad',
+    'red': '#d32f2f',
+    'rust': '#b7410e',
+    'sky blue': '#87ceeb',
+    'teal': '#008080',
+    'white': '#ffffff',
+    'wine': '#722f37',
+    'yellow': '#f5c518',
+}
 
 
 class CcTextileBundle(models.Model):
@@ -350,13 +385,38 @@ class CcTextileBundle(models.Model):
             for row in self._cc_textile_component_rows()
         ]
 
+    def _cc_textile_kit_attribute_values(self):
+        """Map attribute -> attribute value for this kit as a whole.
+
+        A member set is a single-variant kit product, so it carries no
+        attributes of its own -- its colour and size live on the garments
+        inside it. An attribute describes the kit only when every component
+        that carries it agrees on one value: the set "M RUST" is Size=M (kurti
+        + bottom) and Colour=RUST (all three garments), while a mixed-size kit
+        legitimately drops Size.
+        """
+        self.ensure_one()
+        values_per_attribute = {}
+        for line in self.line_ids:
+            for ptav in line.product_id.product_template_attribute_value_ids:
+                values_per_attribute.setdefault(ptav.attribute_id, set()).add(
+                    ptav.product_attribute_value_id
+                )
+        return {
+            attribute: next(iter(values))
+            for attribute, values in values_per_attribute.items()
+            if len(values) == 1
+        }
+
     @api.model
     def _cc_textile_line_attribute_values(self, line):
         """Map attribute -> attribute value for a bundle line component.
 
         Regular variants expose their attributes directly; set option kit
         products are single-variant templates, so their color/size comes from
-        the generating set option's ``option_key``.
+        the generating set option's ``option_key``. Sets built by the bundle
+        composer are kits in their own right and carry neither, so their
+        colour/size is read off the garments they contain.
         """
         values_by_attribute = {
             ptav.attribute_id: ptav.product_attribute_value_id
@@ -365,28 +425,43 @@ class CcTextileBundle(models.Model):
         if values_by_attribute:
             return values_by_attribute
 
-        option = line.product_id.product_tmpl_id.cc_textile_set_option_id
-        if not option:
-            return {}
-        try:
-            option_key = json.loads(option.option_key or '{}')
-        except ValueError:
-            return {}
-        value_ids = [int(value_id) for value_id in option_key.values() if value_id]
-        values = self.env['product.attribute.value'].browse(value_ids).exists()
-        return {value.attribute_id: value for value in values}
+        template = line.product_id.product_tmpl_id
+        option = template.cc_textile_set_option_id
+        if option:
+            try:
+                option_key = json.loads(option.option_key or '{}')
+            except ValueError:
+                return {}
+            value_ids = [int(value_id) for value_id in option_key.values() if value_id]
+            values = self.env['product.attribute.value'].browse(value_ids).exists()
+            return {value.attribute_id: value for value in values}
+
+        if template.cc_textile_bundle_id:
+            return template.cc_textile_bundle_id._cc_textile_kit_attribute_values()
+        return {}
+
+    @api.model
+    def _cc_textile_attribute_value_swatch(self, value):
+        """CSS colour for a colour attribute value's website swatch, or ``''``."""
+        if not value:
+            return ''
+        if value.html_color:
+            return value.html_color
+        return COLOUR_SWATCHES.get((value.name or '').strip().lower(), '')
 
     def _cc_textile_get_website_matrix_data(self):
-        """Return a "size by colour" matrix for the website bundle summary.
+        """Return a "colour by size" matrix for the website bundle summary.
 
-        The colour attribute (``display_type == 'color'``) is the column axis and
-        the attribute that actually differentiates the components -- the
-        non-colour attribute with the most distinct values, e.g. Size -- is the
-        row axis. Attributes that are constant across the whole bundle (e.g. a
-        single Brand) carry no matrix information and never become an axis, so
-        they can't hide the size breakdown. Lines without both axis values are
-        listed separately in ``extras``. Returns an empty dict when the bundle
-        components carry no variant attributes at all.
+        Sizes run across the columns and colours down the rows, because a bundle
+        is usually one colour in several sizes -- which reads as a single row of
+        size columns. So the colour attribute is the row axis and the non-colour
+        attribute that actually differentiates the components (e.g. Size) is the
+        column axis. A colour that is constant across the bundle still earns its
+        row, since it labels the whole matrix; every other constant attribute
+        (e.g. a single Brand) carries no matrix information and never becomes an
+        axis, so it can't hide the size breakdown. Lines without both axis values
+        are listed separately in ``extras``. Returns an empty dict when the
+        bundle components carry no variant attributes at all.
         """
         self.ensure_one()
         lines = self.line_ids.sorted('sequence')
@@ -426,24 +501,38 @@ class CcTextileBundle(models.Model):
                 ),
             )[0] if attributes else None
 
-        colour_attribute = most_informative([
-            attribute for attribute in lines_per_attribute
-            if attribute.display_type == 'color'
-        ])
+        def is_colour(attribute):
+            # ``display_type`` is the reliable marker, but textile databases
+            # routinely leave colour attributes as plain radio buttons, so fall
+            # back to the attribute name.
+            return (
+                attribute.display_type == 'color'
+                or bool(COLOUR_ATTRIBUTE_RE.search(attribute.name or ''))
+            )
+
+        varying = [a for a in lines_per_attribute if distinct_count(a) > 1]
+        if not varying:
+            # Every component shares the same colour and size (a set is one
+            # colour in one size by definition). There is nothing to tabulate,
+            # so the caller falls back to the plain component list.
+            return {}
+
+        colour_attribute = most_informative([a for a in lines_per_attribute if is_colour(a)])
         if colour_attribute is not None:
-            # Size by colours: colour on the columns, the most-varying non-colour
-            # attribute (e.g. Size) on the rows. Constant attributes are skipped.
-            col_attribute = colour_attribute
-            row_attribute = most_informative([
-                attribute for attribute in lines_per_attribute
-                if attribute != colour_attribute and distinct_count(attribute) > 1
-            ])
+            # Colour down the rows, the most-varying non-colour attribute
+            # (e.g. Size) across the columns. Other constant attributes are
+            # skipped so they can't take the column axis from Size.
+            row_attribute = colour_attribute
+            col_attribute = most_informative([a for a in varying if a != colour_attribute])
+            if col_attribute is None:
+                # Only the colour tells the components apart: it takes the
+                # columns and there is nothing left to label the rows with.
+                col_attribute, row_attribute = colour_attribute, None
         else:
             # No colour attribute: fall back to the two attributes that best
             # differentiate the components, the most varied one as the columns.
-            varying = [a for a in lines_per_attribute if distinct_count(a) > 1]
             ranked = sorted(
-                varying or list(lines_per_attribute),
+                varying,
                 key=lambda a: (-distinct_count(a), -lines_per_attribute[a], a.sequence, a.id),
             )
             col_attribute = ranked[0]
@@ -478,14 +567,24 @@ class CcTextileBundle(models.Model):
                 'label': self._cc_textile_format_matrix_qty(qty) if qty else '',
             }
 
+        cols_are_colours = is_colour(col_attribute)
+        rows_are_colours = bool(row_attribute) and is_colour(row_attribute)
+
+        def swatch(value, is_colour_axis):
+            return self._cc_textile_attribute_value_swatch(value) if is_colour_axis else ''
+
         total_qty = sum(line.quantity for line in lines)
         return {
             'col_attribute': col_attribute.name,
             'row_attribute': row_attribute.name if row_attribute else '',
-            'columns': [value.name for value in columns],
+            'columns': [
+                {'name': value.name, 'swatch': swatch(value, cols_are_colours)}
+                for value in columns
+            ],
             'rows': [
                 {
                     'name': row_value.name if row_value else '',
+                    'swatch': swatch(row_value, rows_are_colours),
                     'cells': [cell(row_value, col_value) for col_value in columns],
                 }
                 for row_value in rows
