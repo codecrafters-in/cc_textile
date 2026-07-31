@@ -56,9 +56,13 @@ class CcWpReportsVariable(models.Model):
         """Resolve a single variable to its rendered string value."""
         self.ensure_one()
         extra = extra or {}
-        # Runtime values injected by the caller (e.g. an OTP code) win over everything.
-        if self.name in extra and extra[self.name] is not None:
-            return str(extra[self.name])
+        # Runtime values injected by the caller (e.g. an OTP code) win over
+        # everything -- but only when they actually carry something. A blank one
+        # used to win too, which masked the default and reached Interakt as an
+        # empty body value; WhatsApp drops those and rejects the whole message.
+        runtime = extra.get(self.name)
+        if self.name in extra and runtime is not None and str(runtime).strip():
+            return str(runtime)
         field_type = self.field_type
         if field_type == "free_text":
             return self.demo_value or ""

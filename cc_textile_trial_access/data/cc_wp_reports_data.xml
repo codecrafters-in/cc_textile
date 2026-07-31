@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Register the matching Interakt templates under these names before using
+        them; without an approved template the engine logs and skips the send, it
+        never blocks the grant.
+
+        Variable order is what maps to Interakt's numbered placeholders: body
+        variables are sorted by sequence and sent as bodyValues, so sequence 10
+        becomes {{1}}, 20 becomes {{2}} and so on. Keep the sequences and the
+        Interakt template body in step.
+    -->
+
+    <!-- ======================  TRIAL STARTED  ======================
+         {{1}} name, {{2}} end time, {{3}} shop link, {{4}} contact number. -->
+    <record id="report_trial_started" model="cc.wp.reports">
+        <field name="name">Trial Access Started</field>
+        <field name="code">trial_started</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">trial_started</field>
+        <field name="lang_code">en</field>
+        <field name="body">Hi {{name}}, your catalogue preview is open until {{ends_at}}. Browse here: {{website_link}} — ordering is not enabled on preview access, so please call us on {{contact_phone}} to activate your account.</field>
+    </record>
+    <record id="report_trial_started_var_name" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_trial_started"/>
+        <field name="name">name</field>
+        <field name="line_type">body</field>
+        <field name="field_type">field</field>
+        <field name="field_name">name</field>
+        <field name="sequence">10</field>
+        <field name="demo_value">Ramesh Textiles</field>
+    </record>
+    <!-- Supplied at send time, already formatted in the customer's timezone. -->
+    <record id="report_trial_started_var_ends_at" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_trial_started"/>
+        <field name="name">ends_at</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="demo_value">30/07/2026, 6:15 pm</field>
+        <field name="sequence">20</field>
+    </record>
+    <record id="report_trial_started_var_link" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_trial_started"/>
+        <field name="name">website_link</field>
+        <field name="line_type">body</field>
+        <field name="field_type">portal_url</field>
+        <field name="sequence">30</field>
+    </record>
+    <!-- Supplied at send time from the Trial Contact Number setting, falling
+         back to the company phone. Deliberately no demo value: a leftover
+         sample number would be sent to a real customer as a real number. -->
+    <record id="report_trial_started_var_phone" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_trial_started"/>
+        <field name="name">contact_phone</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="demo_value"></field>
+        <field name="sequence">40</field>
+    </record>
+
+    <!-- ======================  TRIAL ENDED  ======================
+         {{1}} name, {{2}} contact number. -->
+    <record id="report_trial_ended" model="cc.wp.reports">
+        <field name="name">Trial Access Ended</field>
+        <field name="code">trial_ended</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">trial_ended</field>
+        <field name="lang_code">en</field>
+        <field name="body">Hi {{name}}, your catalogue preview has ended. To get full access and start placing orders, please call us on {{contact_phone}} and we will activate your account.</field>
+    </record>
+    <record id="report_trial_ended_var_name" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_trial_ended"/>
+        <field name="name">name</field>
+        <field name="line_type">body</field>
+        <field name="field_type">field</field>
+        <field name="field_name">name</field>
+        <field name="sequence">10</field>
+        <field name="demo_value">Ramesh Textiles</field>
+    </record>
+    <!-- See the note on the trial_started phone variable: no demo value. -->
+    <record id="report_trial_ended_var_phone" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_trial_ended"/>
+        <field name="name">contact_phone</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="demo_value"></field>
+        <field name="sequence">20</field>
+    </record>
+</odoo>

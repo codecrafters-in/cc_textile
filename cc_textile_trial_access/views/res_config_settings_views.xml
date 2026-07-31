@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_trial_access" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.cc.textile.trial.access</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="cc_textile_customer_approval.res_config_settings_view_form_customer_approval"/>
+        <field name="arch" type="xml">
+            <setting id="cc_textile_customer_approval_setting" position="after">
+                <setting
+                    id="cc_textile_trial_access_setting"
+                    string="Trial Shop Access"
+                    help="Staff can give an unapproved customer a time-boxed, browse-only look at the shop."
+                >
+                    <div class="content-group">
+                        <div class="row mt16">
+                            <label for="cc_textile_trial_duration_minutes" class="col-lg-5 o_light_label"/>
+                            <field name="cc_textile_trial_duration_minutes"/>
+                        </div>
+                        <div class="row">
+                            <label for="cc_textile_trial_default_customer_type_id" class="col-lg-5 o_light_label"/>
+                            <field name="cc_textile_trial_default_customer_type_id" options="{'no_create': True}"/>
+                        </div>
+                        <div class="row">
+                            <label for="cc_textile_trial_max_trials" class="col-lg-5 o_light_label"/>
+                            <field name="cc_textile_trial_max_trials"/>
+                        </div>
+                        <div class="row">
+                            <label for="cc_textile_trial_cooldown_days" class="col-lg-5 o_light_label"/>
+                            <field name="cc_textile_trial_cooldown_days"/>
+                        </div>
+                        <div class="row">
+                            <label for="cc_textile_trial_contact_phone" class="col-lg-5 o_light_label"/>
+                            <field name="cc_textile_trial_contact_phone" placeholder="e.g. +91 98765 43210"/>
+                        </div>
+                    </div>
+                </setting>
+            </setting>
+        </field>
+    </record>
+</odoo>

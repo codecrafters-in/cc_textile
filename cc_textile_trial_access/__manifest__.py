@@ -1,0 +1,26 @@
+{
+    "name": "CC Textile Trial Access",
+    "summary": "Time-boxed browse-only shop access for new customer inquiries",
+    "version": "19.0.1.0.0",
+    "category": "Website/Website",
+    "license": "LGPL-3",
+    "author": "CodeCrafters",
+    "website": "https://www.codecrafters.in",
+    "depends": [
+        "cc_textile_customer_approval",
+        "cc_textile_b2b_product_visibility",
+        "cc_textile_website_order_now",
+        "cc_textile_whatsapp",
+    ],
+    "data": [
+        "security/ir.model.access.csv",
+        "data/cc_wp_reports_data.xml",
+        "data/ir_cron_data.xml",
+        "wizard/cc_textile_trial_grant_wizard_views.xml",
+        "views/res_partner_views.xml",
+        "views/res_config_settings_views.xml",
+        "views/website_templates.xml",
+    ],
+    "installable": True,
+    "application": False,
+}

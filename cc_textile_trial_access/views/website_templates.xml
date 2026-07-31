@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Product page: swap the Add to Cart block for the "call us" notice. This is
+        presentation only. The request is refused server-side in
+        controllers/main.py, which is what actually stops a trial visitor ordering.
+    -->
+    <template id="cta_wrapper_trial_access" inherit_id="website_sale.cta_wrapper" name="Trial Access: Browse Only CTA">
+        <xpath expr="//div[@id='o_wsale_cta_wrapper']" position="before">
+            <t t-set="cc_textile_trial_notice" t-value="website.cc_textile_trial_notice() if website.cc_textile_is_trial_visitor() else False"/>
+            <div t-if="cc_textile_trial_notice" class="alert alert-info cc_textile_trial_cta mb-4" role="status">
+                <div class="fw-bold mb-1">
+                    <i class="fa fa-hourglass-half me-2"/>Trial access
+                </div>
+                <div t-out="cc_textile_trial_notice"/>
+                <div t-if="website.cc_textile_trial_expires_at()" class="small mt-1">
+                    Your preview ends at
+                    <span t-out="website.cc_textile_trial_expires_at()" t-options="{'widget': 'datetime'}"/>.
+                </div>
+            </div>
+        </xpath>
+        <xpath expr="//div[@id='o_wsale_cta_wrapper']" position="attributes">
+            <attribute name="t-if">not cc_textile_trial_notice</attribute>
+        </xpath>
+    </template>
+
+    <!-- Shop listing: a slim reminder so the limit is clear before they open a product. -->
+    <template id="products_trial_access" inherit_id="website_sale.products" name="Trial Access: Shop Banner">
+        <xpath expr="//div[@id='wrap']" position="before">
+            <div t-if="website.cc_textile_is_trial_visitor()"
+                 class="alert alert-info cc_textile_trial_banner mb-0 rounded-0 text-center" role="status">
+                <i class="fa fa-hourglass-half me-2"/>
+                <span t-out="website.cc_textile_trial_notice()"/>
+                <t t-if="website.cc_textile_trial_expires_at()">
+                    <span class="d-block d-md-inline ms-md-1">
+                        Preview ends at
+                        <span t-out="website.cc_textile_trial_expires_at()" t-options="{'widget': 'datetime'}"/>.
+                    </span>
+                </t>
+            </div>
+        </xpath>
+    </template>
+</odoo>

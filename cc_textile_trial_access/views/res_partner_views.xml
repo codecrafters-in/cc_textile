@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_partner_view_form_trial_access" model="ir.ui.view">
+        <field name="name">res.partner.form.cc.textile.trial.access</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="cc_textile_customer_approval.res_partner_view_form_customer_approval"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_cc_textile_open_trial_wizard" type="object"
+                        string="Grant Trial Access" class="oe_stat_button" icon="fa-hourglass-start"
+                        invisible="cc_textile_trial_active or cc_textile_approval_state == 'approved'"/>
+                <button name="action_cc_textile_revoke_trial" type="object"
+                        string="Revoke Trial" class="oe_stat_button" icon="fa-hourglass-end"
+                        invisible="not cc_textile_trial_active"/>
+            </xpath>
+            <xpath expr="//field[@name='cc_textile_approval_state']" position="before">
+                <field name="cc_textile_trial_active" invisible="1"/>
+            </xpath>
+            <xpath expr="//field[@name='cc_textile_gst_available']" position="after">
+                <field name="cc_textile_trial_expires_at" readonly="1"
+                       invisible="not cc_textile_trial_active"/>
+                <field name="cc_textile_trial_started_at" readonly="1"
+                       invisible="not cc_textile_trial_active"/>
+                <field name="cc_textile_trial_count" readonly="1"
+                       invisible="cc_textile_trial_count == 0"/>
+                <field name="cc_textile_trial_ended_at" readonly="1"
+                       invisible="cc_textile_trial_active or not cc_textile_trial_ended_at"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="res_partner_view_search_trial_access" model="ir.ui.view">
+        <field name="name">res.partner.search.cc.textile.trial.access</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="cc_textile_customer_approval.res_partner_view_search_customer_approval"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='cc_textile_blocked']" position="after">
+                <filter string="Trial Active" name="cc_textile_trial_active"
+                        domain="[('cc_textile_trial_active','=',True)]"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

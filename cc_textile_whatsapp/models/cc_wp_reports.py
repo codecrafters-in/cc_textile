@@ -12,6 +12,12 @@ _logger = logging.getLogger(__name__)
 
 PLACEHOLDER_RE = re.compile(r"{{\s*([\w.]+)\s*}}")
 
+# Stand-in for a template value that resolved to nothing. WhatsApp refuses
+# blank parameters outright, and Interakt drops them before counting, so one
+# unconfigured value comes back as "Missing variable values for template's
+# body, expected number of values are N" and the whole send fails.
+BLANK_TEMPLATE_VALUE = "-"
+
 
 class CcWpReports(models.Model):
     """WhatsApp template registry, modelled on ``ir.actions.report``.
@@ -163,17 +169,40 @@ class CcWpReports(models.Model):
             return ""
         return PLACEHOLDER_RE.sub(lambda m: str(var_values.get(m.group(1), m.group(0))), body)
 
+    @api.model
+    def _clean_template_value(self, value, fallback=False):
+        """A single template value WhatsApp will accept.
+
+        Meta rejects parameters that are empty or carry newlines and tabs, so a
+        value that resolved to nothing falls back to the variable's default and
+        finally to ``BLANK_TEMPLATE_VALUE`` -- a dash in the message beats a
+        400 that loses it entirely.
+        """
+        for candidate in (value, fallback):
+            if candidate is None or candidate is False:
+                continue
+            text = " ".join(str(candidate).split())
+            if text:
+                return text
+        return BLANK_TEMPLATE_VALUE
+
     def _ordered_values(self, line_type, var_values):
         variables = self.variable_ids.filtered(lambda v: v.line_type == line_type).sorted(
             key=lambda v: v._sort_key()
         )
-        return [var_values.get(v.name, v.demo_value or "") for v in variables]
+        return [
+            self._clean_template_value(var_values.get(v.name), v.demo_value)
+            for v in variables
+        ]
 
     def _button_values(self, var_values):
         buttons = self.variable_ids.filtered(lambda v: v.line_type == "button").sorted(
             key=lambda v: v._sort_key()
         )
-        return {str(i): [var_values.get(v.name, v.demo_value or "")] for i, v in enumerate(buttons)}
+        return {
+            str(i): [self._clean_template_value(var_values.get(v.name), v.demo_value)]
+            for i, v in enumerate(buttons)
+        }
 
     def _attachment_public_url(self, attachment):
         """Public URL WhatsApp/Interakt fetches the header document from.

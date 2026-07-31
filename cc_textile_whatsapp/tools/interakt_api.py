@@ -44,6 +44,11 @@ class InteraktApi:
     def __init__(self, account):
         # ``account`` is a ``cc.wp.account`` recordset (single record).
         self.account = account
+        # ``_()`` below resolves the language off ``self.env`` of the calling
+        # frame. Without it Odoo cannot detect a language -- harmless for the
+        # text, but it logs a WARNING with a full stack trace for every error
+        # raised here, which in a cron thread buries the real failure.
+        self.env = account.env
         self.api_key = account.sudo().api_key
         self.debug_logging = account.debug_logging
 

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Cleanup only. Access already stops the moment cc_textile_trial_expires_at
+        passes, because that is checked on every request. This run resets the
+        approval state, clears the trial customer type and notifies the customer,
+        so a late run delays the follow-up, never the revocation.
+    -->
+    <record id="ir_cron_cc_textile_expire_trials" model="ir.cron">
+        <field name="name">CC Textile: Expire Trial Shop Access</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="state">code</field>
+        <field name="code">model._cc_textile_cron_expire_trials()</field>
+        <field name="interval_number">15</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

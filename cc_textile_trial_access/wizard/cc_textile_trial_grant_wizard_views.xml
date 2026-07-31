@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cc_textile_trial_grant_wizard_form" model="ir.ui.view">
+        <field name="name">cc.textile.trial.grant.wizard.form</field>
+        <field name="model">cc.textile.trial.grant.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Grant Trial Access">
+                <div class="alert alert-warning" role="alert" invisible="not blocking_reason">
+                    <field name="blocking_reason" nolabel="1" readonly="1"/>
+                </div>
+                <p class="text-muted" invisible="blocking_reason">
+                    The customer will be able to browse the shop and see prices for the
+                    chosen customer type, but not place an order.
+                </p>
+                <group invisible="blocking_reason">
+                    <field name="partner_id"/>
+                    <field name="customer_type_id" options="{'no_create': True}"/>
+                    <field name="duration_minutes"/>
+                    <field name="expires_at" readonly="1"/>
+                    <field name="notify_whatsapp"/>
+                </group>
+                <footer>
+                    <button string="Grant Access" name="action_confirm" type="object"
+                            class="btn-primary" invisible="blocking_reason"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>
