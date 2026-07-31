@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        The sibling row shows full product photos, so it gets the same
+        watermark as every other product image on the site.
+
+        Done by swapping the widget inside t-options rather than replacing the
+        node with a t-if/t-else pair: the image span is the head of a t-if
+        chain whose t-else renders the colour dot, and inserting a second
+        branch would break that chain.
+    -->
+    <template id="product_design_family_rows_watermarked"
+              inherit_id="cc_textile_design_family.product_design_family_rows"
+              name="Watermarked Design Family Thumbnails">
+        <xpath expr="//span[@t-field='cc_family_holder.image_1920']" position="attributes">
+            <attribute name="t-options">{
+                'widget': 'cc_textile_watermark_image'
+                          if (website.cc_textile_watermark_enabled and not request.env.user._is_public())
+                          else 'image',
+                'preview_image': 'image_256',
+                'qweb_img_responsive': False,
+                'class': 'cc_textile_design_family_img w-100 h-100',
+                'alt-field': 'name',
+            }</attribute>
+        </xpath>
+    </template>
+</odoo>

@@ -1,0 +1,103 @@
+// Sibling-design row on the product page: one square per colourway (or size)
+// of the same design, the current product outlined. Sizing and the active
+// border mirror website_sale's carousel product indicators
+// (website_sale.scss:1551-1600) so the page reads as one design system.
+//
+// Theme colours come through CSS custom properties with fallbacks rather than
+// importing cc_textile_theme's SCSS: the module does not depend on the theme,
+// and this way changing the palette in Website > Edit > Theme recolours the
+// active outline for free.
+
+$cc-df-thumb: 4rem; // 64px, the same square core uses for image indicators
+
+.cc_textile_design_family {
+
+    .cc_textile_design_family_heading {
+        font-size: .8125rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        color: var(--bs-secondary-color, rgba(0, 0, 0, .55));
+
+        .cc_textile_design_family_current {
+            margin-left: .5rem;
+            text-transform: none;
+            letter-spacing: 0;
+            font-weight: 700;
+            color: var(--bs-body-color, inherit);
+        }
+    }
+
+    // Scrolls on a phone rather than wrapping, with snap so a square never
+    // comes to rest half cut off.
+    .cc_textile_design_family_list {
+        overflow-x: auto;
+        overflow-y: hidden;
+        scroll-snap-type: x proximity;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: .15rem;
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+    }
+
+    .cc_textile_design_family_item {
+        flex: 0 0 auto;
+        width: $cc-df-thumb;
+        scroll-snap-align: start;
+
+        .cc_textile_design_family_link {
+            width: $cc-df-thumb;
+            height: $cc-df-thumb;
+            overflow: hidden;
+            border: 1px solid var(--bs-border-color, rgba(0, 0, 0, .15));
+            border-radius: var(--border-radius, .35rem);
+            background-color: var(--bs-body-bg, #fff);
+            transition: border-color .15s ease-in-out, opacity .15s ease-in-out;
+        }
+
+        .cc_textile_design_family_img,
+        .cc_textile_design_family_media img {
+            object-fit: cover;
+        }
+
+        .cc_textile_design_family_initial {
+            font-size: .75rem;
+            font-weight: 700;
+            color: var(--bs-secondary-color, rgba(0, 0, 0, .55));
+        }
+
+        .cc_textile_design_family_label {
+            max-width: $cc-df-thumb;
+            margin-top: .2rem;
+            font-size: .6875rem;
+            line-height: 1.2;
+            text-align: center;
+            color: var(--bs-secondary-color, rgba(0, 0, 0, .55));
+        }
+
+        &:not(.active) .cc_textile_design_family_link:not(:hover) {
+            opacity: .8;
+        }
+
+        &:hover .cc_textile_design_family_link {
+            opacity: 1;
+            border-color: var(--primary, var(--bs-primary, #714b67));
+        }
+
+        // The product you are on.
+        &.active .cc_textile_design_family_link {
+            opacity: 1;
+            border-width: 2px;
+            border-color: var(--primary, var(--bs-primary, #714b67));
+            box-shadow: 0 0 0 .15rem rgba(var(--primary-rgb, var(--bs-primary-rgb, 113, 75, 103)), .18);
+        }
+
+        &.active .cc_textile_design_family_label {
+            font-weight: 700;
+            color: var(--bs-body-color, inherit);
+        }
+    }
+}

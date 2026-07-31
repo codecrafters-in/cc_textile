@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Myntra-style sibling row: "Colour  Pink" over a strip of square product
+        photos, the current one outlined, each linking to that product.
+
+        PRIORITY CONTRACT: do not drop the priority. Three views now insert
+        after this same anchor (this one, cc_textile_set_builder's set selector
+        / bundle matrix, and cc_textile_theme's mobile description), and Odoo
+        applies inheriting views ordered by priority, then id. position="after"
+        inserts immediately after the anchor node, so the view applied LAST
+        ends up CLOSEST to the anchor, i.e. highest on the page. Priority 20 is
+        what keeps these rows above the "This bundle includes" matrix; anything
+        added later at 21+ would jump above them.
+
+        No price is rendered here, which is what makes the row safe for website
+        agents by construction (there is a test asserting the payload carries
+        none). Keep it that way.
+    -->
+    <template id="product_design_family_rows" inherit_id="website_sale.product"
+              name="Textile Design Family Rows" priority="20">
+        <xpath expr="//t[@name='variant_info']/div[contains(@t-attf-class, 'o_wsale_product_details_content_section_attributes')]"
+               position="after">
+            <t t-set="cc_textile_family_rows" t-value="product._cc_textile_get_design_family_rows()"/>
+            <div t-if="cc_textile_family_rows"
+                 class="o_wsale_product_details_content_section cc_textile_design_family o_not_editable mb-4">
+                <div t-foreach="cc_textile_family_rows" t-as="cc_family_row"
+                     class="cc_textile_design_family_row mb-3"
+                     t-att-data-cc-family-kind="cc_family_row['kind']">
+                    <h6 class="cc_textile_design_family_heading mb-2">
+                        <span t-out="cc_family_row['heading']"/>
+                        <span t-if="cc_family_row['current_label']"
+                              class="cc_textile_design_family_current"
+                              t-out="cc_family_row['current_label']"/>
+                    </h6>
+                    <ul class="cc_textile_design_family_list list-unstyled d-flex flex-nowrap gap-2 mb-0">
+                        <li t-foreach="cc_family_row['members']" t-as="cc_family_member"
+                            t-attf-class="cc_textile_design_family_item #{'active' if cc_family_member['is_current'] else ''}">
+                            <a t-att-href="cc_family_member['url']"
+                               t-att-title="cc_family_member['label'] or cc_family_member['name']"
+                               t-att-aria-current="'page' if cc_family_member['is_current'] else None"
+                               class="cc_textile_design_family_link d-block">
+                                <t t-set="cc_family_holder" t-value="cc_family_member['image_holder']"/>
+                                <span t-if="cc_family_holder"
+                                      t-field="cc_family_holder.image_1920"
+                                      t-options="{
+                                          'widget': 'image',
+                                          'preview_image': 'image_256',
+                                          'qweb_img_responsive': False,
+                                          'class': 'cc_textile_design_family_img w-100 h-100',
+                                          'alt-field': 'name',
+                                      }"
+                                      class="cc_textile_design_family_media d-block w-100 h-100"/>
+                                <!-- No photo: fall back to the colour dot, then to initials. -->
+                                <span t-else=""
+                                      class="cc_textile_design_family_dot d-flex align-items-center justify-content-center w-100 h-100"
+                                      t-attf-style="background-color: #{cc_family_member['swatch'] or 'transparent'};">
+                                    <span t-if="not cc_family_member['swatch']"
+                                          class="cc_textile_design_family_initial"
+                                          t-out="(cc_family_member['label'] or cc_family_member['name'])[:2].upper()"/>
+                                </span>
+                            </a>
+                            <span t-if="cc_family_member['label']"
+                                  class="cc_textile_design_family_label d-block text-truncate"
+                                  t-out="cc_family_member['label']"/>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </xpath>
+    </template>
+</odoo>

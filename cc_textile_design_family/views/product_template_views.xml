@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="product_template_form_view_cc_textile_design_family" model="ir.ui.view">
+        <field name="name">product.template.form.cc.textile.design.family</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <!--
+                After the Sales group rather than inside it, so the list gets
+                the full width. The list is the group's own lines, so adding a
+                product here adds it for every product in the group: open any
+                of them and this is the same list.
+            -->
+            <xpath expr="//page[@name='sales']/group[@name='sale']" position="after">
+                <group name="cc_textile_design_family" string="Same Design in Another Colour / Size">
+                    <field name="cc_textile_design_family_id" invisible="1"/>
+                    <div colspan="2" invisible="cc_textile_design_family_id">
+                        <button name="action_cc_textile_link_design"
+                                type="object"
+                                icon="fa-link"
+                                class="btn-link ps-0"
+                                string="Link this design to its other colours"/>
+                    </div>
+                    <field name="cc_textile_design_ids" colspan="2" nolabel="1"
+                           invisible="not cc_textile_design_family_id">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="image_128" widget="image" width="48px" options="{'zoom': true}"/>
+                            <field name="product_tmpl_id" options="{'no_create': True}"/>
+                            <field name="kind"/>
+                            <field name="value_label" placeholder="Pink"/>
+                            <field name="value_swatch" widget="color"/>
+                        </list>
+                    </field>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>
