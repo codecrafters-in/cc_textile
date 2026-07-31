@@ -28,6 +28,7 @@
             <div t-attf-class="cc_dod_media{{' cc_textile_watermark_css_bg' if cc_wm else ''}}"
                  t-attf-style="background-image: url({{cc_img_url}});"
                  t-att-data-cc-wm-text="cc_wm.get('text') if cc_wm else None"
+                 t-att-data-cc-wm-short="cc_wm.get('short') if cc_wm else None"
                  t-att-data-cc-wm-opacity="cc_wm.get('opacity') if cc_wm else None">
                 <t t-if="is_view_active('website_sale.product_comment') and record.sudo().rating_avg">
                     <span class="cc_dod_rating">

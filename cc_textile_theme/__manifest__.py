@@ -17,7 +17,7 @@ The theme only restyles and arranges existing pieces; it does not fork business 
 price-hiding, image watermarking, the B2B approval gate, set/bundle selectors and the "Order Now"
 checkout keep working exactly as before.
     """,
-    "version": "19.0.1.2.0",
+    "version": "19.0.1.3.0",
     "category": "Website/Website",
     "license": "LGPL-3",
     "author": "CodeCrafters",

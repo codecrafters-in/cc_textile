@@ -30,15 +30,21 @@ class CCTextileWatermarkQWebFieldImage(models.AbstractModel):
         name = template.name if template else getattr(record, "name", "")
         return " ".join((name or "").split())
 
-    def _cc_watermark_text(self, record):
-        # CSS overlay label: product name + partner id only (no partner name).
+    def _cc_watermark_labels(self, record):
+        # CSS overlay label: partner id first, then the product name (no partner
+        # name). The id leads so the traceable part survives even when the box is
+        # too small for the whole label; `short` is that id-only fallback.
         if not request or request.env.user._is_public():
-            return ""
+            return "", ""
         partner = request.env.user.partner_id
         if not partner:
-            return ""
+            return "", ""
+        short = "#%s" % partner.id
         product_name = self._cc_product_name(record)
-        return ("%s-%s" % (product_name, partner.id)).strip("-")
+        return ("%s · %s" % (short, product_name) if product_name else short), short
+
+    def _cc_watermark_text(self, record):
+        return self._cc_watermark_labels(record)[0]
 
     def record_to_html(self, record, field_name, options):
         options = dict(options)
@@ -59,12 +65,14 @@ class CCTextileWatermarkQWebFieldImage(models.AbstractModel):
         # download_friction.js can build the overlay without another request.
         options["class"] += " cc_textile_watermark_css"
         html = super().record_to_html(record, field_name, options)
-        text = self._cc_watermark_text(record)
+        text, short = self._cc_watermark_labels(record)
         if not text:
             return html
         website = self._cc_website()
         opacity = max(10, min(100, (website and website.cc_textile_watermark_opacity) or 52))
-        attrs = Markup(' data-cc-wm-text="%s" data-cc-wm-opacity="%s"') % (text, opacity)
+        attrs = Markup(
+            ' data-cc-wm-text="%s" data-cc-wm-short="%s" data-cc-wm-opacity="%s"'
+        ) % (text, short, opacity)
         return html.replace(Markup("<img"), Markup("<img") + attrs, 1)
 
     def _get_src_urls(self, record, field_name, options):

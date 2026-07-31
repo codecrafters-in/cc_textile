@@ -48,7 +48,7 @@ class Website(models.Model):
     )
 
     def cc_textile_dod_watermark_label(self, record):
-        """Return {text, opacity} for a CSS watermark overlay on a product card
+        """Return {text, short, opacity} for a CSS watermark overlay on a product card
         whose image is rendered as a CSS background (e.g. the Design-of-the-Day
         snippet), or {} when no watermark should be shown. Safe to call from any
         template via hasattr() so the theme stays decoupled from this module.
@@ -65,8 +65,8 @@ class Website(models.Model):
         if record._name in ("product.product", "product.image"):
             template = record.product_tmpl_id
         name = " ".join((template.name or "").split())
-        text = ("%s-%s" % (name, partner.id)).strip("-")
-        if not text:
-            return {}
+        # Partner id first, product name after: see _cc_watermark_labels().
+        short = "#%s" % partner.id
+        text = "%s · %s" % (short, name) if name else short
         opacity = max(10, min(100, self.cc_textile_watermark_opacity or 52))
-        return {"text": text, "opacity": opacity}
+        return {"text": text, "short": short, "opacity": opacity}

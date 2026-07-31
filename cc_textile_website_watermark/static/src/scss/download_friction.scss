@@ -8,12 +8,22 @@
     position: relative;
 }
 
+// Geometry is set by download_friction.js from the image's *rendered* box (the
+// element box minus the object-fit letterbox), so the pattern can never bleed
+// past the picture. Starts empty on purpose: no box, nothing painted.
 .cc_textile_watermark_css_overlay {
     position: absolute;
-    inset: 0;
     z-index: 2;
     pointer-events: none;
     background-repeat: repeat;
+    background-position: 0 0;
+    max-width: 100%;
+    max-height: 100%;
+}
+
+// Hosts that *are* the image box (CSS background cards) just fill.
+.cc_textile_watermark_css_overlay_fill {
+    inset: 0;
 }
 
 body.cc_textile_watermark_viewer_open {
