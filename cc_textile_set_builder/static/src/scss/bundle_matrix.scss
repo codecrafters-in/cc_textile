@@ -141,3 +141,36 @@
         }
     }
 }
+
+// Shop grid tile, same idea at tile scale. Laid out as a flex row so the total
+// line is forced last and onto its own row whatever else is appended to the
+// price block (the theme's "% OFF" badge is inserted there too, and inherited
+// templates cannot rely on each other's insertion order).
+.product_price:has(.cc_textile_tile_bundle_factor) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.35rem;
+
+    .cc_textile_tile_bundle_unit_label {
+        font-size: 0.75rem;
+        font-weight: 400;
+        color: var(--bs-secondary-color, rgba(0, 0, 0, 0.55));
+    }
+
+    .cc_textile_tile_bundle_factor {
+        order: 99;
+        flex-basis: 100%;
+        margin-top: 0.1rem;
+        font-family: var(--bs-body-font-family, inherit);
+        font-size: 0.8125rem;
+        font-weight: 400;
+        white-space: nowrap;
+        color: var(--bs-secondary-color, rgba(0, 0, 0, 0.55));
+
+        .cc_textile_tile_bundle_total {
+            font-weight: 600;
+            color: var(--bs-body-color, inherit);
+        }
+    }
+}

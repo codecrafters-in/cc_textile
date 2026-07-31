@@ -203,6 +203,58 @@
         </xpath>
     </template>
 
+    <!--
+        The same per-set headline on the shop grid, where a bundle tile sits
+        next to the single-set tiles it is made of: leading with the bundle
+        total there reads as a wildly more expensive set. Headline price and
+        struck-through original are both divided by the set count so the theme's
+        "% OFF" badge (a ratio of the two) stays correct.
+
+        The variables are deliberately set from ``product`` alone, never from
+        ``template_price_vals``, because cc_textile_website_agent skips that
+        whole computation for agents.
+    -->
+    <template id="products_item_textile_bundle" inherit_id="website_sale.products_item" name="Textile Bundle Per-Set Tile Price">
+        <xpath expr="//div[hasclass('product_price')]" position="before">
+            <t
+                t-set="cc_textile_tile_bundle"
+                t-value="product.sudo().cc_textile_bundle_id if product else False"
+            />
+            <t
+                t-set="cc_textile_tile_sets"
+                t-value="cc_textile_tile_bundle._cc_textile_set_count() if cc_textile_tile_bundle and cc_textile_tile_bundle.kind == 'bundle' else 0"
+            />
+            <t t-set="cc_textile_tile_split" t-value="cc_textile_tile_sets &gt; 1"/>
+        </xpath>
+        <!-- Headline becomes the per-set price. -->
+        <xpath expr="//div[hasclass('product_price')]/span[hasclass('fw-bold')]" position="attributes">
+            <attribute name="t-out">(template_price_vals['price_reduce'] / cc_textile_tile_sets) if cc_textile_tile_split else template_price_vals['price_reduce']</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('product_price')]/span[hasclass('fw-bold')]" position="after">
+            <span
+                t-if="cc_textile_tile_split and (template_price_vals['price_reduce'] or not website.prevent_zero_price_sale)"
+                class="cc_textile_tile_bundle_unit_label"
+            >per set</span>
+        </xpath>
+        <xpath expr="//t[@name='product_base_price']//small" position="attributes">
+            <attribute name="t-esc">(template_price_vals['base_price'] / cc_textile_tile_sets) if cc_textile_tile_split else template_price_vals['base_price']</attribute>
+        </xpath>
+        <!-- Bundle total demoted to its own line under the per-set price. -->
+        <xpath expr="//div[hasclass('product_price')]" position="inside">
+            <span
+                t-if="cc_textile_tile_split and (template_price_vals['price_reduce'] or not website.prevent_zero_price_sale)"
+                class="cc_textile_tile_bundle_factor"
+            >
+                &#215; <t t-out="cc_textile_tile_bundle._cc_textile_format_matrix_qty(cc_textile_tile_sets)"/> sets =
+                <span
+                    class="cc_textile_tile_bundle_total"
+                    t-out="template_price_vals['price_reduce']"
+                    t-options="{'widget': 'monetary', 'display_currency': website.currency_id}"
+                />
+            </span>
+        </xpath>
+    </template>
+
     <template id="cart_textile_set_combo_item_line" inherit_id="website_sale.cart_combo_item_line" name="Textile Set Cart Combo Item Image">
         <xpath expr="//a" position="replace">
             <t t-set="cc_textile_is_set_option" t-value="combo_item_line.linked_line_id.product_template_id.cc_textile_set_id"/>
