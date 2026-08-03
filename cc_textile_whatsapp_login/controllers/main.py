@@ -9,6 +9,12 @@ from odoo.http import request
 
 _logger = logging.getLogger(__name__)
 
+# The public login page only offers WhatsApp OTP and links to nothing else, so
+# the classic email + password form lives on this unlisted URL. Staff reach it by
+# typing the address; it is not discoverable from /web/login. To move the door
+# elsewhere, change this path *and* the matching one in views/login_templates.xml.
+PASSWORD_LOGIN_PATH = "/web/login/staff"
+
 
 def _whatsapp_login_defaults():
     purpose = request.params.get("whatsapp_purpose")
@@ -30,6 +36,24 @@ class CCTextileWhatsAppLoginHome(CCTextileAuthSignupHome):
         if hasattr(response, "qcontext"):
             response.qcontext.update(_whatsapp_login_defaults())
         return response
+
+    @http.route(
+        PASSWORD_LOGIN_PATH,
+        type="http",
+        auth="public",
+        methods=["GET", "POST"],
+        website=True,
+        sitemap=False,
+        readonly=False,
+    )
+    def cc_textile_password_login(self, redirect=None, **kw):
+        """Unlisted email + password login for staff.
+
+        Serves the stock Odoo login flow, GET and POST alike, so a wrong password
+        re-renders the password form here instead of bouncing back to the OTP
+        page. The template decides which form to show from the request path.
+        """
+        return self.web_login(redirect=redirect, **kw)
 
 
 class CCTextileWhatsAppLogin(http.Controller):

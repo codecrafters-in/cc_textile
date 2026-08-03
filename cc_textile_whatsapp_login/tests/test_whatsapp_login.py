@@ -1,7 +1,9 @@
+import re
 from datetime import timedelta
 from unittest.mock import patch
 
 from odoo import fields
+from odoo.addons.cc_textile_whatsapp_login.controllers.main import PASSWORD_LOGIN_PATH
 from odoo.exceptions import AccessDenied, UserError, ValidationError
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 
@@ -177,11 +179,39 @@ class TestWhatsAppLoginHttp(HttpCase):
 
         self.assertIn("WhatsApp Number", html)
         self.assertIn("Send WhatsApp Code", html)
-        self.assertIn("Log in with Email", html)
 
-    def test_password_login_page_can_switch_back_to_whatsapp(self):
-        response = self.url_open("/web/login?password_login=1")
+    def test_login_page_never_exposes_password_form(self):
+        """The email form must not be reachable or advertised from /web/login."""
+        for url in ("/web/login", "/web/login?password_login=1"):
+            html = self.url_open(url).text
+
+            self.assertNotIn("Log in with Email", html)
+            self.assertNotIn(PASSWORD_LOGIN_PATH, html)
+            self.assertNotIn("Enter your password", html)
+
+    def test_hidden_password_login_page_can_switch_back_to_whatsapp(self):
+        response = self.url_open(PASSWORD_LOGIN_PATH)
         html = response.text
 
         self.assertIn("Enter your email", html)
         self.assertIn("Log in with WhatsApp", html)
+        self.assertNotIn("Send WhatsApp Code", html)
+
+    def test_hidden_password_login_reports_bad_credentials_in_place(self):
+        """A failed POST must stay on the hidden page, not fall back to the OTP form."""
+        page = self.url_open(PASSWORD_LOGIN_PATH)
+        csrf_token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
+
+        response = self.url_open(
+            PASSWORD_LOGIN_PATH,
+            data={
+                "login": "admin",
+                "password": "definitely-not-the-password",
+                "type": "password",
+                "csrf_token": csrf_token,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Wrong login/password", response.text)
+        self.assertIn("Enter your email", response.text)

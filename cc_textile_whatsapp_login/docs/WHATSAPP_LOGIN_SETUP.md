@@ -107,9 +107,27 @@ If a customer cannot log in:
 5. Enter the OTP received in WhatsApp.
 6. Confirm login succeeds.
 7. If the customer is not approved for shop access, Odoo redirects them to `/my/account` for B2B approval.
-8. Open `/web/login?password_login=1`.
-9. Confirm email/password login appears.
-10. Click `Log in with WhatsApp` to return to the WhatsApp login screen.
+8. Confirm `/web/login` shows **no** link to email/password login.
+9. Open `/web/login/staff`.
+10. Confirm email/password login appears.
+11. Click `Log in with WhatsApp` to return to the WhatsApp login screen.
+
+### Staff email login
+
+The classic email + password form is not linked from anywhere and is not
+reachable from `/web/login` by any query string. It lives on one unlisted URL:
+
+```
+/web/login/staff
+```
+
+Share that address only with the staff who need it. To move it, change
+`PASSWORD_LOGIN_PATH` in `controllers/main.py` and the matching
+`cc_password_login_path` in `views/login_templates.xml`, then upgrade the module.
+
+Note this hides the form, it does not lock the door: `/web/login` still accepts a
+POSTed email and password, so anyone who knows valid credentials and the standard
+Odoo login endpoint can still sign in without visiting the hidden page.
 
 ## 6. Developer Test Command
 

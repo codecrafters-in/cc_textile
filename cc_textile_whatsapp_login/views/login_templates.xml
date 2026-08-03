@@ -1,8 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <template id="login_whatsapp_otp" inherit_id="web.login" name="CC Textile WhatsApp Login">
+        <!-- The "last connected users" switcher grabs the first .oe_login_form on
+             the page and expects password inputs inside it, which does not hold
+             here: on the OTP page it would latch onto the WhatsApp form and hide it
+             outright once the browser remembers two or more users. Drop it, and
+             below take d-none off the password form that it used to un-hide. -->
+        <xpath expr="//owl-component[@name='web.user_switch']" position="replace"/>
+
         <xpath expr="//form[contains(@t-attf-class, 'oe_login_form')]" position="before">
-            <form t-if="request.params.get('password_login') != '1'" class="oe_login_form" role="form" method="post" t-att-action="'/web/whatsapp/login/verify' if whatsapp_step == 'verify' else '/web/whatsapp/login/send'">
+            <!-- Email + password is staff-only and deliberately unlisted: it shows
+                 up only on this exact URL, never from a link or query string on
+                 /web/login. Keep the path in sync with PASSWORD_LOGIN_PATH in
+                 controllers/main.py. endswith() tolerates the /<lang>/ prefix that
+                 website routing may add. -->
+            <t t-set="cc_password_login_path" t-value="'/web/login/staff'"/>
+            <t t-set="cc_password_login" t-value="request.httprequest.path.rstrip('/').endswith(cc_password_login_path)"/>
+
+            <form t-if="not cc_password_login" class="oe_login_form" role="form" method="post" t-att-action="'/web/whatsapp/login/verify' if whatsapp_step == 'verify' else '/web/whatsapp/login/send'">
                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                 <input type="hidden" name="redirect" t-att-value="redirect"/>
                 <input type="hidden" name="whatsapp_purpose" t-att-value="whatsapp_purpose"/>
@@ -42,16 +57,23 @@
                     <a t-if="whatsapp_step != 'verify' and whatsapp_purpose != 'signup'" t-att-href="'/web/login?signup=1&amp;redirect=' + (redirect or '')" class="btn btn-link btn-sm mt-2">New customer? Create an account</a>
                     <a t-if="whatsapp_step != 'verify' and whatsapp_purpose == 'signup'" t-att-href="'/web/login?redirect=' + (redirect or '')" class="btn btn-link btn-sm mt-2">Already have an account? Log in</a>
                     <a t-if="whatsapp_step == 'verify'" t-att-href="('/web/login?signup=1&amp;redirect=' if whatsapp_purpose == 'signup' else '/web/login?redirect=') + (redirect or '')" class="btn btn-link btn-sm mt-2">Use another number</a>
-                    <a t-attf-href="/web/login?password_login=1&amp;redirect={{ redirect or '' }}" class="btn btn-link btn-sm mt-2">Log in with Email</a>
                 </div>
                 <t t-call="web.login_oauth"/>
             </form>
         </xpath>
         <xpath expr="//form[contains(@t-attf-class, 'oe_login_form')]//div[hasclass('oe_login_buttons')]" position="inside">
-            <a t-if="request.params.get('password_login') == '1'" t-attf-href="/web/login?redirect={{ redirect or '' }}" class="btn btn-link btn-sm mt-2">Log in with WhatsApp</a>
+            <a t-attf-href="/web/login?redirect={{ redirect or '' }}" class="btn btn-link btn-sm mt-2">Log in with WhatsApp</a>
         </xpath>
+        <!-- t-attf-class: core ships this form as d-none and relies on the removed
+             user switcher to reveal it, which would leave a blank page.
+             action/onsubmit: post back to the unlisted URL so a wrong password
+             re-renders the password form with its error instead of falling back to
+             the OTP page. The core onsubmit hardcodes /web/login. -->
         <xpath expr="//form[contains(@t-attf-class, 'oe_login_form')]" position="attributes">
-            <attribute name="t-if">request.params.get('password_login') == '1'</attribute>
+            <attribute name="t-if">cc_password_login</attribute>
+            <attribute name="t-attf-class">oe_login_form</attribute>
+            <attribute name="t-attf-action">{{ cc_password_login_path }}</attribute>
+            <attribute name="onsubmit">this.action = window.location.pathname + location.hash</attribute>
         </xpath>
     </template>
 
