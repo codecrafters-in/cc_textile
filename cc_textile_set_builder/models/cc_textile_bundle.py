@@ -729,14 +729,16 @@ class CcTextileBundleLine(models.Model):
     def unlink(self):
         # Keep the phantom BoM in step: a removed bundle/set line must also
         # drop its kit component, or the kit would keep exploding into it.
-        for line in self:
+        # The BoM mirror is internal bookkeeping, so it runs as sudo -- the
+        # acting user may not have MRP rights.
+        for line in self.sudo():
             bom_line = line._get_matching_bom_line()
             if bom_line:
                 bom_line.unlink()
         return super().unlink()
 
     def _sync_bom_line_quantity(self):
-        for line in self:
+        for line in self.sudo():
             bom = line.bundle_id.bom_id
             if not bom or not line.product_id:
                 continue

@@ -2,7 +2,7 @@ id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_cc_textile_set_user,cc.textile.set.user,model_cc_textile_set,base.group_user,1,1,1,0
 access_cc_textile_set_option_user,cc.textile.set.option.user,model_cc_textile_set_option,base.group_user,1,1,1,0
 access_cc_textile_bundle_user,cc.textile.bundle.user,model_cc_textile_bundle,base.group_user,1,1,1,0
-access_cc_textile_bundle_line_user,cc.textile.bundle.line.user,model_cc_textile_bundle_line,base.group_user,1,1,1,0
+access_cc_textile_bundle_line_user,cc.textile.bundle.line.user,model_cc_textile_bundle_line,base.group_user,1,1,1,1
 access_cc_textile_bundle_composer_user,cc.textile.bundle.composer.user,model_cc_textile_bundle_composer,base.group_user,1,1,1,1
 access_cc_textile_bundle_template_user,cc.textile.bundle.template.user,model_cc_textile_bundle_template,base.group_user,1,1,1,1
 access_cc_textile_bundle_template_line_user,cc.textile.bundle.template.line.user,model_cc_textile_bundle_template_line,base.group_user,1,1,1,1
