@@ -4,7 +4,14 @@
     <record id="product_template_form_view_textile_kit" model="ir.ui.view">
         <field name="name">product.template.form.textile.kit</field>
         <field name="model">product.template</field>
-        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <!--
+            Anchored on product_template_only_form_view, NOT product_template_form_view.
+            The variant form (product.product_normal_form_view) is a *primary* inherit of
+            the base template form, so anything added there is re-validated against
+            product.product — where these template-only fields and actions do not exist.
+            The template-only view is a sibling of it, so this stays where it belongs.
+        -->
+        <field name="inherit_id" ref="product.product_template_only_form_view"/>
         <field name="arch" type="xml">
 
             <!-- Flags the rest of the view reacts to. -->
