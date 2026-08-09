@@ -142,41 +142,19 @@
         </field>
     </record>
 
-    <!-- Same cover/gallery control on a single variant, where colourways differ. -->
-    <record id="product_product_form_view_textile_images" model="ir.ui.view">
-        <field name="name">product.product.form.textile.images</field>
-        <field name="model">product.product</field>
-        <field name="inherit_id" ref="product.product_normal_form_view"/>
-        <field name="arch" type="xml">
-            <page name="general_information" position="after">
-                <page string="Variant Images" name="cc_textile_variant_images">
-                    <group>
-                        <group string="Cover">
-                            <field name="image_1920" widget="image" class="oe_avatar" nolabel="1"/>
-                        </group>
-                        <div class="alert alert-light" role="alert">
-                            <p class="mb-0">These photos belong to this variant only, so each colour
-                                keeps its own gallery. Drag to reorder;
-                                <i class="fa fa-star"/> promotes to cover.</p>
-                        </div>
-                    </group>
-                    <separator string="Gallery"/>
-                    <field name="product_variant_image_ids" nolabel="1">
-                        <list editable="bottom">
-                            <field name="sequence" widget="handle"/>
-                            <field name="image_1920" widget="image" width="90px" options="{'size': [0, 90]}"/>
-                            <field name="name" placeholder="Describe this photo"/>
-                            <button
-                                name="action_cc_textile_make_cover"
-                                type="object"
-                                string="Make cover"
-                                icon="fa-star"
-                                class="btn-link"
-                            />
-                        </list>
-                    </field>
-                </page>
-            </page>
-        </field>
-    </record>
+    <!--
+        NOTE: there is deliberately no product.product form view here.
+
+        product.product_normal_form_view is a *primary* inherit of the base
+        product_template_form_view, so adding any view on product.product forces
+        Odoo to re-validate that whole combined arch. Several existing modules
+        (cc_textile_customer_type_pricing, cc_textile_design_family) add
+        template-only buttons to the base form, which are invalid on
+        product.product — dormant only because nothing re-validates it today.
+
+        Adding a variant view here brings all of those down with a ParseError at
+        registry load. Per-variant photos are handled in the mobile app and via
+        the template gallery instead. Re-anchor those modules on
+        product_template_only_form_view first if this is ever wanted back.
+    -->
 </odoo>
