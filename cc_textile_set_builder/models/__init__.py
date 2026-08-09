@@ -4,8 +4,10 @@ from . import cc_textile_bundle_template
 from . import cc_textile_bundle_composer
 from . import cc_textile_bundle_composer_inventory
 from . import cc_textile_bundle_composer_edit
+from . import cc_textile_bundle_composer_images
 from . import cc_textile_bundle_composer_draft
 from . import product_template
+from . import product_template_kit
 from . import product_label_layout
 from . import sale_order
 from . import stock_picking

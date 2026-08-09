@@ -83,6 +83,7 @@ class CcTextileBundleComposerEdit(models.TransientModel):
                     'on_hand_qty': at_location['qty'],
                     'available_at_location': at_location['available'],
                     'ct_prices': self._cc_textile_composer_variant_ct_prices(variant),
+                    'images': self._cc_textile_composer_product_images(variant),
                     'label': variant.display_name,
                 })
             set_template = set_kit.product_tmpl_id
@@ -94,6 +95,7 @@ class CcTextileBundleComposerEdit(models.TransientModel):
                 'quantity': line.quantity,
                 'shared_count': shared_count,
                 'set_ct_prices': self._cc_textile_composer_set_ct_prices(set_kit),
+                'set_images': self._cc_textile_composer_product_images(set_template),
                 'components': components,
             })
 
@@ -106,6 +108,7 @@ class CcTextileBundleComposerEdit(models.TransientModel):
             'bundle_name': bundle.name,
             'bundle_price': template.list_price,
             'bundle_ct_prices': self._cc_textile_composer_template_ct_prices(template),
+            'bundle_images': self._cc_textile_composer_product_images(template),
             'category_id': template.categ_id.id,
             'public_categ_ids': template.public_categ_ids.ids,
             'publish': publish,

@@ -386,3 +386,90 @@ class TestTextileTabletSales(TransactionCase):
         self.assertEqual(order.cc_textile_order_now_approval_state, "pending")
         self.assertEqual(order.partner_id, self.partner)
         self.assertEqual(order.pricelist_id, self.pricelist)
+
+    def test_customer_create_and_update_round_trips_every_form_field(self):
+        """The app's form and its record view must show the same fields.
+
+        Everything the customer screen renders has to survive create -> read ->
+        update, or the form quietly drops what the record still displays.
+        """
+        Sale = self.env["sale.order"]
+        country = self.env.ref("base.in")
+        state = self.env["res.country.state"].search(
+            [("country_id", "=", country.id)], limit=1
+        )
+        other_state = self.env["res.country.state"].search(
+            [("country_id", "=", country.id), ("id", "!=", state.id)], limit=1
+        )
+
+        created = Sale.cc_textile_tablet_create_customer({
+            "name": "Field Parity Shop",
+            "phone": "+91 90000 12345",
+            "alt_phone": "+91 90000 54321",
+            "email": "parity@example.com",
+            "vat": False,
+            "business_type": "retailer",
+            "gst_available": False,
+            "customer_type_id": self.customer_type.id,
+            "street": "12 Main Bazaar",
+            "street2": "Near Clock Tower",
+            "city": "Surat",
+            "zip": "395002",
+            "country_id": country.id,
+            "state_id": state.id,
+            "addresses": [{
+                "type": "delivery",
+                "name": "Godown",
+                "street": "Plot 9",
+                "city": "Surat",
+                "zip": "395003",
+                "state_id": state.id,
+                "country_id": country.id,
+                "phone": "+91 90000 11111",
+            }],
+        })
+
+        self.assertEqual(created["email"], "parity@example.com")
+        self.assertEqual(created["business_type"], "retailer")
+        self.assertEqual(created["street2"], "Near Clock Tower")
+        self.assertEqual(created["state_id"], state.id)
+        self.assertEqual(created["state_name"], state.name)
+        self.assertEqual(created["country_id"], country.id)
+        self.assertEqual(created["country"], country.name)
+        self.assertEqual(len(created["addresses"]), 1)
+        self.assertEqual(created["addresses"][0]["state_id"], state.id)
+        self.assertEqual(created["addresses"][0]["country_id"], country.id)
+
+        updated = Sale.cc_textile_tablet_update_customer(created["id"], {
+            "email": "changed@example.com",
+            "business_type": "wholesaler",
+            "street2": "Opposite Bus Stand",
+            "state_id": other_state.id,
+            "country_id": country.id,
+            "addresses": [{
+                "id": created["addresses"][0]["id"],
+                "type": "delivery",
+                "name": "Godown",
+                "state_id": other_state.id,
+                "country_id": country.id,
+            }],
+        })
+
+        self.assertEqual(updated["email"], "changed@example.com")
+        self.assertEqual(updated["business_type"], "wholesaler")
+        self.assertEqual(updated["street2"], "Opposite Bus Stand")
+        self.assertEqual(updated["state_id"], other_state.id)
+        self.assertEqual(updated["addresses"][0]["state_id"], other_state.id)
+
+    def test_country_and_state_lookups(self):
+        Sale = self.env["sale.order"]
+        country = self.env.ref("base.in")
+
+        countries = Sale.cc_textile_tablet_search_countries("india")
+        self.assertIn(country.id, [row["id"] for row in countries])
+
+        states = Sale.cc_textile_tablet_search_states(country.id)
+        self.assertTrue(states)
+        self.assertTrue(all(row["name"] for row in states))
+        # States repeat across countries, so there is nothing to list without one.
+        self.assertEqual(Sale.cc_textile_tablet_search_states(False), [])

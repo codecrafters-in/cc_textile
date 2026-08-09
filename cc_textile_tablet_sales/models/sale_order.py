@@ -54,7 +54,15 @@ class SaleOrder(models.Model):
         customer_types = self.env["cc.textile.customer.type"].search([("active", "=", True)])
         categories = self._cc_textile_tablet_category_tree()
         website = self._cc_textile_tablet_default_website()
+        country = self.env.company.country_id
         return {
+            # Pre-selected on a new customer so the state picker has something to
+            # list -- states are only searchable within a country.
+            "default_country": {
+                "id": country.id,
+                "name": country.name,
+                "code": country.code or "",
+            } if country else False,
             "user": {
                 "name": self.env.user.name,
                 "company": self.env.company.display_name,
@@ -151,9 +159,18 @@ class SaleOrder(models.Model):
             vals["cc_textile_alt_phone"] = (values.get("alt_phone") or "").strip() or False
         if "vat" in values:
             vals["vat"] = (values.get("vat") or "").strip() or False
+        if "email" in values:
+            vals["email"] = (values.get("email") or "").strip() or False
         for src in ("street", "street2", "city", "zip"):
             if src in values and src in fields_:
                 vals[src] = (values.get(src) or "").strip() or False
+        # Both go into the same write so a state and its country are never stored
+        # a step apart (the app always sends the pair, and a state belonging to
+        # another country would be inconsistent in between).
+        if "country_id" in values:
+            vals["country_id"] = int(values["country_id"]) if values.get("country_id") else False
+        if "state_id" in values:
+            vals["state_id"] = int(values["state_id"]) if values.get("state_id") else False
         if "business_type" in values and "cc_textile_business_type" in fields_:
             vals["cc_textile_business_type"] = values.get("business_type") or False
         if "gst_available" in values and "cc_textile_gst_available" in fields_:
@@ -223,6 +240,12 @@ class SaleOrder(models.Model):
                 "zip": (addr.get("zip") or "").strip() or False,
                 "phone": (addr.get("phone") or "").strip() or False,
             }
+            # Only touch state/country when the app sends them, so an address
+            # edited from an older build keeps what the backend already has.
+            if "country_id" in addr:
+                addr_vals["country_id"] = int(addr["country_id"]) if addr.get("country_id") else False
+            if "state_id" in addr:
+                addr_vals["state_id"] = int(addr["state_id"]) if addr.get("state_id") else False
             if existing:
                 existing.write(addr_vals)
             else:
@@ -296,6 +319,9 @@ class SaleOrder(models.Model):
                 "street": child.street or "",
                 "city": child.city or "",
                 "state": child.state_id.name if child.state_id else "",
+                "state_id": child.state_id.id if child.state_id else False,
+                "country": child.country_id.name if child.country_id else "",
+                "country_id": child.country_id.id if child.country_id else False,
                 "zip": child.zip or "",
                 "phone": child.phone or "",
             })
@@ -305,7 +331,9 @@ class SaleOrder(models.Model):
             "street2": partner.street2 or "",
             "zip": partner.zip or "",
             "state_name": partner.state_id.name if partner.state_id else "",
+            "state_id": partner.state_id.id if partner.state_id else False,
             "country": partner.country_id.name if partner.country_id else "",
+            "country_id": partner.country_id.id if partner.country_id else False,
             "pan": pan,
             "has_pan_image": has_pan_image,
             "has_business_card": bool(partner.cc_textile_business_card) if "cc_textile_business_card" in fields_ else False,
@@ -1753,6 +1781,38 @@ class SaleOrder(models.Model):
             }
             for partner in partners
         ]
+
+    @api.model
+    def cc_textile_tablet_search_countries(self, query="", limit=20):
+        domain = Domain.TRUE
+        query = (query or "").strip()
+        if query:
+            domain &= Domain.OR([
+                Domain("name", "ilike", query),
+                Domain("code", "=ilike", query),
+            ])
+        countries = self.env["res.country"].search(domain, order="name", limit=limit)
+        return [{"id": country.id, "name": country.name, "code": country.code or ""} for country in countries]
+
+    @api.model
+    def cc_textile_tablet_search_states(self, country_id=False, query="", limit=60):
+        """States of one country, for the customer address pickers.
+
+        Without a country there is nothing sensible to list -- state names repeat
+        across countries -- so the app is expected to pick the country first and
+        gets an empty list until it does.
+        """
+        if not country_id:
+            return []
+        domain = Domain("country_id", "=", int(country_id))
+        query = (query or "").strip()
+        if query:
+            domain &= Domain.OR([
+                Domain("name", "ilike", query),
+                Domain("code", "=ilike", query),
+            ])
+        states = self.env["res.country.state"].search(domain, order="name", limit=limit)
+        return [{"id": state.id, "name": state.name, "code": state.code or ""} for state in states]
 
     @api.model
     def cc_textile_tablet_search_agents(self, query="", limit=12):
