@@ -419,18 +419,34 @@ class CcTextileBundleComposer(models.TransientModel):
         return roots
 
     @api.model
+    def _cc_textile_composer_template_names(self, ctx):
+        """Lower-cased names of every bundle template, cached on the build ctx."""
+        if 'template_names' not in ctx:
+            ctx['template_names'] = {
+                (name or '').strip().lower()
+                for name in self.env['cc.textile.bundle.template']
+                .with_context(active_test=False).search([]).mapped('name')
+            }
+        return ctx['template_names']
+
+    @api.model
     def _cc_textile_composer_apply_public_categs(self, template, derived, ctx):
         """Refresh the derived website categories on a kit, keep the manual ones.
 
-        Only children of the Bundles/Sets roots are ours to replace, so a
-        category added by hand (or from the tablet app) survives, while
-        switching a set's template does not leave the old one behind.
+        A category counts as ours to replace only if it is a child of the
+        Bundles/Sets root *and* named after a bundle template -- exactly what
+        this module creates. Anything else survives untouched, including a
+        hand-made child of Bundles such as "Bundles / 3 Pcs", which the plain
+        "child of a root" rule would have stripped.
         """
         if not template or not derived:
             return
         roots = self._cc_textile_composer_public_roots(ctx)
+        names = self._cc_textile_composer_template_names(ctx)
         stale = template.public_categ_ids.filtered(
-            lambda categ: categ.parent_id and categ.parent_id in roots
+            lambda categ: categ.parent_id
+            and categ.parent_id in roots
+            and (categ.name or '').strip().lower() in names
         )
         target = (template.public_categ_ids - stale) | derived
         if set(template.public_categ_ids.ids) != set(target.ids):

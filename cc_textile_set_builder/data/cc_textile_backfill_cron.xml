@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        One-shot backfill: gives bundles, sets and garment pieces that were
+        built before 19.0.2.6.0 the same website categories the builder now
+        assigns at creation. It walks a batch per run and switches itself off
+        once every phase is exhausted, so it costs one idle run on a fresh
+        database and nothing after that.
+
+        noupdate="1" keeps a later module upgrade from re-arming a cron that
+        has already finished. To run it again on purpose:
+        env['cc.textile.bundle']._cc_textile_backfill_restart()
+    -->
+    <data noupdate="1">
+        <record id="ir_cron_cc_textile_backfill_public_categories" model="ir.cron">
+            <field name="name">CC Textile: Backfill Bundle/Set Website Categories</field>
+            <field name="model_id" ref="model_cc_textile_bundle"/>
+            <field name="state">code</field>
+            <field name="code">model._cc_textile_cron_backfill_website_categories()</field>
+            <field name="interval_number">10</field>
+            <field name="interval_type">minutes</field>
+            <field name="active" eval="True"/>
+        </record>
+    </data>
+</odoo>

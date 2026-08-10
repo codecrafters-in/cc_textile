@@ -1,6 +1,6 @@
 {
     'name': 'CC Textile Set Builder',
-    'version': '19.0.2.5.0',
+    'version': '19.0.2.6.0',
     'category': 'Sales/Sales',
     'summary': 'Create textile set combo products from matching component templates.',
     'author': 'CodeCrafters',
@@ -17,6 +17,7 @@
         'security/ir.model.access.csv',
         'data/ir_sequence_data.xml',
         'data/product_category_data.xml',
+        'data/cc_textile_backfill_cron.xml',
         'views/cc_textile_set_views.xml',
         'views/cc_textile_bundle_views.xml',
         'views/cc_textile_bundle_composer_views.xml',
