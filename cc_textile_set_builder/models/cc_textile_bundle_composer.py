@@ -377,10 +377,77 @@ class CcTextileBundleComposer(models.TransientModel):
         return category or Category.create({'name': name})
 
     @api.model
-    def _cc_textile_get_or_create_garment(self, tmpl_id=None, name=None, role=None, price=0.0, cache=None):
+    def _cc_textile_role_public_category(self, role_name, cache=None):
+        """Top-level website category named after a garment role.
+
+        Pieces browse by what they are — Kurti, Bottom, Dupatta — so the role
+        category sits at the root, not under Bundles/Sets.
+        """
+        return self.env['cc.textile.bundle']._cc_textile_get_or_create_public_category(
+            role_name, parent=None, cache=cache,
+        )
+
+    @api.model
+    def _cc_textile_kit_public_categs(self, template, root, cache=None):
+        """Website categories for one kit: its root plus its template child."""
+        Category = self.env['product.public.category']
+        categories = root or Category
+        if template and root:
+            categories |= self.env['cc.textile.bundle']._cc_textile_get_or_create_public_category(
+                template.name, parent=root, cache=cache,
+            )
+        return categories
+
+    @api.model
+    def _cc_textile_composer_bundle_public_categs(self, ctx):
+        """Bundles root + one child per distinct template used by its sets."""
+        root = ctx['bundle_public_root']
+        categories = root or self.env['product.public.category']
+        for template in ctx['templates_used']:
+            categories |= self._cc_textile_kit_public_categs(
+                template, root, cache=ctx['public_categ_cache'],
+            )
+        return categories
+
+    @api.model
+    def _cc_textile_composer_public_roots(self, ctx):
+        """The two roots whose children this module owns and may refresh."""
+        roots = self.env['product.public.category']
+        for key in ('bundle_public_root', 'set_public_root'):
+            if ctx.get(key):
+                roots |= ctx[key]
+        return roots
+
+    @api.model
+    def _cc_textile_composer_apply_public_categs(self, template, derived, ctx):
+        """Refresh the derived website categories on a kit, keep the manual ones.
+
+        Only children of the Bundles/Sets roots are ours to replace, so a
+        category added by hand (or from the tablet app) survives, while
+        switching a set's template does not leave the old one behind.
+        """
+        if not template or not derived:
+            return
+        roots = self._cc_textile_composer_public_roots(ctx)
+        stale = template.public_categ_ids.filtered(
+            lambda categ: categ.parent_id and categ.parent_id in roots
+        )
+        target = (template.public_categ_ids - stale) | derived
+        if set(template.public_categ_ids.ids) != set(target.ids):
+            template.public_categ_ids = [Command.set(target.ids)]
+
+    @api.model
+    def _cc_textile_get_or_create_garment(self, tmpl_id=None, name=None, role=None, price=0.0,
+                                          cache=None, public_categ_cache=None):
         Template = self.env['product.template']
+        # The role category is add-only: a garment picked by hand keeps whatever
+        # website categories it already had, it just also gains its role.
+        role_public = self._cc_textile_role_public_category(role, cache=public_categ_cache)
         if tmpl_id:
-            return Template.browse(tmpl_id).exists()
+            template = Template.browse(tmpl_id).exists()
+            if template and role_public and role_public not in template.public_categ_ids:
+                template.public_categ_ids = [Command.link(role_public.id)]
+            return template
         name = (name or '').strip()
         if not name:
             return Template
@@ -404,7 +471,15 @@ class CcTextileBundleComposer(models.TransientModel):
             category = self._cc_textile_role_category(role)
             if category:
                 values['categ_id'] = category.id
+            if role_public:
+                values['public_categ_ids'] = [Command.set(role_public.ids)]
+                # Categorised, but not on the shop: see the note in
+                # ``_cc_textile_create_kit`` about product_barcodelookup.
+                if 'is_published' in Template._fields:
+                    values['is_published'] = False
             template = Template.with_context(skip_cc_textile_auto_barcode=True).create(values)
+        elif role_public and role_public not in template.public_categ_ids:
+            template.public_categ_ids = [Command.link(role_public.id)]
         if cache is not None:
             cache[key] = template
         return template
@@ -610,6 +685,22 @@ class CcTextileBundleComposer(models.TransientModel):
             'set_category': self.env.ref(
                 'cc_textile_set_builder.cc_textile_set_product_category', raise_if_not_found=False
             ),
+            # Website category roots. Every kit lands under one of these, with a
+            # child named after the bundle template it was built from.
+            'bundle_public_root': self.env.ref(
+                'cc_textile_set_builder.cc_textile_bundle_public_category',
+                raise_if_not_found=False,
+            ),
+            'set_public_root': self.env.ref(
+                'cc_textile_set_builder.cc_textile_set_public_category',
+                raise_if_not_found=False,
+            ),
+            # (name, parent_id) -> category, so a 12-set bundle searches once
+            # per distinct category instead of once per set.
+            'public_categ_cache': {},
+            # Templates seen across the set rows; the bundle gets one website
+            # child category per distinct entry.
+            'templates_used': self.env['cc.textile.bundle.template'],
             'company': self.env.company,
             'garment_cache': {},
             'qty_by_variant': {},
@@ -646,6 +737,7 @@ class CcTextileBundleComposer(models.TransientModel):
             role=component.get('role_name'),
             price=component.get('price') or 0.0,
             cache=ctx['garment_cache'],
+            public_categ_cache=ctx['public_categ_cache'],
         )
         if not template:
             raise UserError(_(
@@ -691,17 +783,35 @@ class CcTextileBundleComposer(models.TransientModel):
             comp_sequence += 10
             self._cc_textile_composer_track_component(component, variant, ctx)
 
+        set_template = self._cc_textile_composer_track_template(
+            set_data.get('template_id'), ctx
+        )
         set_bundle = self.env['cc.textile.bundle']._cc_textile_create_kit(
             name=set_name,
             price=set_data.get('set_price') or 0.0,
             lines=component_lines,
             kind='set',
             categ=ctx['set_category'],
+            public_categs=self._cc_textile_kit_public_categs(
+                set_template, ctx['set_public_root'], cache=ctx['public_categ_cache'],
+            ),
             publish=False,
             company=ctx['company'],
             assign_barcode=False,
         )
+        if set_template:
+            set_bundle.cc_textile_template_id = set_template.id
         return set_bundle, component_results
+
+    @api.model
+    def _cc_textile_composer_track_template(self, template_id, ctx):
+        """Resolve a set row's bundle template and remember it for the bundle."""
+        template = self.env['cc.textile.bundle.template'].browse(
+            template_id or 0
+        ).exists()
+        if template:
+            ctx['templates_used'] |= template
+        return template
 
     @api.model
     def _cc_textile_composer_build(self, payload):
@@ -745,6 +855,11 @@ class CcTextileBundleComposer(models.TransientModel):
                 set_bundle = Bundle.browse(set_data.get('existing_set_id')).exists()
                 if not set_bundle or set_bundle.kind != 'set' or not set_bundle.product_id:
                     raise UserError(_('Select a valid existing set for every "existing" row.'))
+                # A reused set already carries its own template: the bundle must
+                # still gain that template's website category.
+                self._cc_textile_composer_track_template(
+                    set_bundle.cc_textile_template_id.id, ctx
+                )
                 kit_product = set_bundle.product_id
             else:
                 set_bundle, component_results = self._cc_textile_composer_build_new_set(
@@ -771,11 +886,13 @@ class CcTextileBundleComposer(models.TransientModel):
             lines=set_kit_lines,
             kind='bundle',
             categ=bundle_category,
-            public_categs=public_categs,
+            public_categs=public_categs | self._cc_textile_composer_bundle_public_categs(ctx),
             publish=bool(payload.get('publish')),
             company=ctx['company'],
             assign_barcode=False,
         )
+        if len(ctx['templates_used']) == 1:
+            bundle.cc_textile_template_id = ctx['templates_used'].id
 
         products = bundle.product_id | new_sets.mapped('product_id')
         products._cc_textile_assign_missing_barcodes()

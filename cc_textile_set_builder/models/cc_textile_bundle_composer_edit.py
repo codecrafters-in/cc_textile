@@ -90,6 +90,7 @@ class CcTextileBundleComposerEdit(models.TransientModel):
             set_rows.append({
                 'mode': 'edit',
                 'set_bundle_id': set_kit.id,
+                'template_id': set_kit.cc_textile_template_id.id,
                 'set_name': set_kit.name,
                 'set_price': set_template.list_price if set_template else set_kit.list_price,
                 'quantity': line.quantity,
@@ -170,6 +171,9 @@ class CcTextileBundleComposerEdit(models.TransientModel):
                 set_bundle = Bundle.browse(set_data.get('existing_set_id') or 0).exists()
                 if not set_bundle or set_bundle.kind != 'set' or not set_bundle.product_id:
                     raise UserError(_('Select a valid existing set for every "existing" row.'))
+                self._cc_textile_composer_track_template(
+                    set_bundle.cc_textile_template_id.id, ctx
+                )
                 quantity = set_data.get('quantity') or 1.0
                 if set_bundle.id in lines_by_set:
                     kept_set_ids.add(set_bundle.id)
@@ -207,6 +211,16 @@ class CcTextileBundleComposerEdit(models.TransientModel):
                 # Drop the bundle membership only -- the set kit itself may be
                 # shared with other bundles or referenced by stock moves.
                 line.unlink()
+
+        # Only now is every set row resolved, so the bundle's website categories
+        # can reflect the templates actually in play after the edit.
+        self._cc_textile_composer_apply_public_categs(
+            bundle.product_tmpl_id,
+            self._cc_textile_composer_bundle_public_categs(ctx),
+            ctx,
+        )
+        if len(ctx['templates_used']) == 1:
+            bundle.cc_textile_template_id = ctx['templates_used'].id
 
         if new_sets:
             new_sets.product_id._cc_textile_assign_missing_barcodes()
@@ -254,8 +268,11 @@ class CcTextileBundleComposerEdit(models.TransientModel):
             publics = self.env['product.public.category'].browse(
                 payload.get('public_categ_ids') or []
             ).exists()
-            if set(template.public_categ_ids.ids) != set(publics.ids):
-                template.public_categ_ids = [Command.set(publics.ids)]
+            # Union, not replace: the derived Bundles/<template> categories are
+            # applied after the set loop and must not be dropped here.
+            target = template.public_categ_ids | publics
+            if set(template.public_categ_ids.ids) != set(target.ids):
+                template.public_categ_ids = [Command.set(target.ids)]
         if 'website_published' in template._fields:
             publish = bool(payload.get('publish'))
             if template.website_published != publish:
@@ -275,6 +292,19 @@ class CcTextileBundleComposerEdit(models.TransientModel):
         set_price = set_data.get('set_price') or 0.0
         if set_template and set_template.list_price != set_price:
             set_template.list_price = set_price
+
+        bundle_template = self._cc_textile_composer_track_template(
+            set_data.get('template_id') or set_bundle.cc_textile_template_id.id, ctx
+        )
+        if bundle_template and set_bundle.cc_textile_template_id != bundle_template:
+            set_bundle.cc_textile_template_id = bundle_template.id
+        self._cc_textile_composer_apply_public_categs(
+            set_template,
+            self._cc_textile_kit_public_categs(
+                bundle_template, ctx['set_public_root'], cache=ctx['public_categ_cache'],
+            ),
+            ctx,
+        )
 
         components = set_data.get('components') or []
         if not components:

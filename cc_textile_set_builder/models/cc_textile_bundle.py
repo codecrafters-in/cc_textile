@@ -160,6 +160,16 @@ class CcTextileBundle(models.Model):
         help="Sets contained in this bundle (resolved from the bundle's components).",
     )
     member_set_count = fields.Integer(compute='_compute_member_set_ids')
+    cc_textile_template_id = fields.Many2one(
+        'cc.textile.bundle.template',
+        string='Built From Template',
+        readonly=True,
+        copy=False,
+        ondelete='set null',
+        help="Bundle template the composer used to build this kit. Drives the "
+             "website category (Bundles/Sets > template name) and lets the "
+             "builder reopen the kit with its roles preselected.",
+    )
 
     def _compute_line_count(self):
         for bundle in self:
@@ -174,6 +184,41 @@ class CcTextileBundle(models.Model):
                 sets = self.search([('kind', '=', 'set'), ('product_id', 'in', product_ids)])
             bundle.member_set_ids = sets
             bundle.member_set_count = len(sets)
+
+    @api.model
+    def _cc_textile_get_or_create_public_category(self, name, parent=None, cache=None):
+        """Find (or create) a website category ``name`` under ``parent``.
+
+        The ``product.public.category`` counterpart of the composer's
+        ``_cc_textile_role_category``. Matching is scoped to the parent on
+        purpose: the same template name lives under both ``Bundles`` and
+        ``Sets``, and the model has no uniqueness constraint on ``name``.
+        ``website_id`` is left empty (= all websites), matching the two
+        categories shipped in ``data/product_category_data.xml``.
+        """
+        Category = self.env['product.public.category']
+        name = (name or '').strip()
+        if not name:
+            return Category
+        parent_id = parent.id if parent else False
+        key = (name.lower(), parent_id)
+        if cache is not None and key in cache:
+            return cache[key]
+        # ``=ilike`` narrows in SQL but still treats ``_``/``%`` as wildcards,
+        # so the exact (case-insensitive) match is confirmed in Python.
+        lowered = name.lower()
+        category = Category.search([
+            ('name', '=ilike', name),
+            ('parent_id', '=', parent_id),
+        ]).filtered(lambda categ: (categ.name or '').strip().lower() == lowered)[:1]
+        if not category:
+            values = {'name': name}
+            if parent_id:
+                values['parent_id'] = parent_id
+            category = Category.create(values)
+        if cache is not None:
+            cache[key] = category
+        return category
 
     @api.model
     def _cc_textile_create_kit(self, name, price, lines, code=None, kind='bundle',
@@ -225,8 +270,12 @@ class CcTextileBundle(models.Model):
             product_values['categ_id'] = categ.id
         if public_categs is not None:
             product_values['public_categ_ids'] = [Command.set(public_categs.ids)]
-        if 'website_published' in ProductTemplate._fields:
-            product_values['website_published'] = publish
+        # ``is_published``, not ``website_published``: the latter is a
+        # compute/inverse pair, and ``product_barcodelookup`` force-publishes any
+        # product created with a website category unless ``is_published`` is
+        # explicitly in the create values. Sets and pieces must stay hidden.
+        if 'is_published' in ProductTemplate._fields:
+            product_values['is_published'] = publish
         if extra_product_vals:
             product_values.update(extra_product_vals)
 

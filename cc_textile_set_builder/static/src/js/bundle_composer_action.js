@@ -1461,7 +1461,7 @@ export class CcTextileBundleComposer extends Component {
                 mode: "edit",
                 set_bundle_id: setRow.set_bundle_id,
                 shared_count: setRow.shared_count || 0,
-                template_id: false,
+                template_id: setRow.template_id || false,
                 collapsed: false,
                 dup_open: false,
                 dup_colour_name: "",
