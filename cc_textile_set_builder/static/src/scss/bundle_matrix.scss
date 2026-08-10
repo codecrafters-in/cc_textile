@@ -142,25 +142,28 @@
     }
 }
 
-// Shop grid tile, same idea at tile scale. Laid out as a flex row so the total
-// line is forced last and onto its own row whatever else is appended to the
-// price block (the theme's "% OFF" badge is inserted there too, and inherited
-// templates cannot rely on each other's insertion order).
+// Shop grid tile and the dynamic product snippets, same idea at tile scale.
+//
+// Deliberately NOT a flex row: these two contexts disagree on alignment (the
+// shop tile is left aligned, the snippet card centres its body), and flex's
+// justify-content would win over the card's text-align in whichever one it did
+// not match -- leaving the per-set line and the total line on different edges.
+// Normal flow lets both lines inherit whatever the surrounding card decided.
+//
+// The total is forced onto its own line by `display: block` alone. That is safe
+// because it is genuinely last in the combined arch: the theme's "% OFF" badge
+// is appended before it in both templates.
 .product_price:has(.cc_textile_tile_bundle_factor) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 0.35rem;
-
     .cc_textile_tile_bundle_unit_label {
+        margin-left: 0.35rem; // flex `gap` used to provide this
         font-size: 0.75rem;
         font-weight: 400;
         color: var(--bs-secondary-color, rgba(0, 0, 0, 0.55));
     }
 
     .cc_textile_tile_bundle_factor {
-        order: 99;
-        flex-basis: 100%;
+        display: block;
+        text-align: inherit;
         margin-top: 0.1rem;
         font-family: var(--bs-body-font-family, inherit);
         font-size: 0.8125rem;
