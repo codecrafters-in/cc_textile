@@ -77,10 +77,12 @@ class TestTextileBundleBackfill(TransactionCase):
         return kit
 
     def _run_to_completion(self):
-        for _index in range(20):
-            if not self.Bundle._cc_textile_cron_backfill_website_categories():
-                return
-        self.fail('backfill did not converge')
+        """A single call must finish the whole job -- that is the contract."""
+        self.Bundle._cc_textile_cron_backfill_website_categories()
+        self.assertEqual(
+            self.Bundle._cc_textile_cron_backfill_website_categories(), 0,
+            'one run must leave nothing behind',
+        )
 
     def _child(self, root, name):
         return self.PublicCategory.search([
@@ -206,6 +208,56 @@ class TestTextileBundleBackfill(TransactionCase):
         # A further run is a no-op: cursors have moved past everything.
         self.assertEqual(
             self.Bundle._cc_textile_cron_backfill_website_categories(), 0)
+
+    def test_finishing_inside_a_cron_run_does_not_raise(self):
+        """The job must not write to its own cron row while it is running.
+
+        Odoo locks the ir.cron record for the duration of the run, so
+        ``active = False`` from inside raises and rolls back the whole
+        transaction -- taking every category update with it. The progress
+        record's ``deactivate`` flag is the supported way to ask for it.
+        """
+        set_kit = self._legacy_set('BF Cron Ctx', ['Kurti', 'Bottom'])
+        progress = self.env['ir.cron.progress'].create({
+            'cron_id': self.cron.id, 'done': 0, 'remaining': 0,
+        })
+        bundle = self.Bundle.with_context(
+            ir_cron_progress_id=progress.id, cron_id=self.cron.id,
+        )
+
+        bundle._cc_textile_cron_backfill_website_categories()
+
+        self.assertTrue(
+            progress.deactivate,
+            'the job must flag deactivation instead of writing to the cron',
+        )
+        self.assertIn(self._child(self.set_root, '2 Piece Set'),
+                      set_kit.product_tmpl_id.public_categ_ids,
+                      'the work must survive, not be rolled back')
+
+    def test_one_run_covers_every_phase(self):
+        """The whole chain must land in a single click of Run Manually."""
+        set_kit = self._legacy_set('BF OneShot', ['Kurti', 'Bottom', 'Dupatta'])
+        bundle = self._legacy_bundle('BF OneShot Bundle', set_kit)
+        piece = self.env['product.template'].search(
+            [('name', '=', 'BF OneShot Kurti')], limit=1)
+
+        self.Bundle._cc_textile_cron_backfill_website_categories()
+
+        self.assertIn(self._child(self.set_root, 'Standard 3 Piece'),
+                      set_kit.product_tmpl_id.public_categ_ids)
+        self.assertIn(self._child(self.bundle_root, 'Standard 3 Piece'),
+                      bundle.product_tmpl_id.public_categ_ids)
+        self.assertTrue(piece.public_categ_ids,
+                        'pieces must be tagged in the same run, not the next one')
+
+    def test_batch_cap_stops_a_run_without_losing_progress(self):
+        self._legacy_set('BF Capped', ['Kurti', 'Bottom'])
+        # One batch only: the sets phase runs, the rest waits for the next run.
+        self.Bundle._cc_textile_cron_backfill_website_categories(max_batches=1)
+        self.assertTrue(self.cron.active, 'a capped run must not declare victory')
+        self._run_to_completion()
+        self.assertFalse(self.cron.active)
 
     def test_cursor_advances_so_work_is_not_repeated(self):
         self._legacy_set('BF Cursor', ['Kurti', 'Bottom'])

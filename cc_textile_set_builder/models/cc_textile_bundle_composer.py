@@ -412,11 +412,13 @@ class CcTextileBundleComposer(models.TransientModel):
     @api.model
     def _cc_textile_composer_public_roots(self, ctx):
         """The two roots whose children this module owns and may refresh."""
-        roots = self.env['product.public.category']
-        for key in ('bundle_public_root', 'set_public_root'):
-            if ctx.get(key):
-                roots |= ctx[key]
-        return roots
+        if 'public_roots' not in ctx:
+            roots = self.env['product.public.category']
+            for key in ('bundle_public_root', 'set_public_root'):
+                if ctx.get(key):
+                    roots |= ctx[key]
+            ctx['public_roots'] = roots
+        return ctx['public_roots']
 
     @api.model
     def _cc_textile_composer_template_names(self, ctx):
