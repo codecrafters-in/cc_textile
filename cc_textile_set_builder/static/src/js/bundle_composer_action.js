@@ -127,6 +127,7 @@ export class CcTextileBundleComposer extends Component {
             size_name: "",
             size_open: false,
             price: 0,
+            price_overridden: false,
             cost_price: 0,
             ct_prices: {},
             ct_overridden: {},
@@ -448,6 +449,7 @@ export class CcTextileBundleComposer extends Component {
                 const sourceComponent = list[Math.min(index, list.length - 1)];
                 component.cost_price = sourceComponent.cost_price;
                 component.price = sourceComponent.price;
+                component.price_overridden = sourceComponent.price_overridden;
                 component.ct_prices = { ...sourceComponent.ct_prices };
                 component.ct_overridden = { ...sourceComponent.ct_overridden };
             }
@@ -947,6 +949,42 @@ export class CcTextileBundleComposer extends Component {
         );
     }
 
+    // A base price left on auto and not derivable from pieces falls back to
+    // the highest customer-type price: the base becomes list_price, which the
+    // shop price filter and every pricelist fallback read, and the max is the
+    // one value that never undercuts a price the user actually typed.
+    componentCtFallback(component) {
+        let best = 0;
+        for (const ct of this.state.customerTypes) {
+            // Overridden cells only: the rest are about to be defaulted from
+            // the very price being derived here.
+            if (component.ct_overridden[ct.id]) {
+                best = Math.max(best, this.num(component.ct_prices[ct.id]));
+            }
+        }
+        return this.round2(best);
+    }
+    setCtFallback(setBlock) {
+        let best = 0;
+        for (const ct of this.state.customerTypes) {
+            const value = setBlock.ct_overridden[ct.id]
+                ? this.num(setBlock.ct_prices[ct.id])
+                : this.setCtBaseTotal(setBlock, ct.id);
+            best = Math.max(best, value);
+        }
+        return this.round2(best);
+    }
+    bundleCtFallback() {
+        let best = 0;
+        for (const ct of this.state.customerTypes) {
+            const value = this.state.bundle.ct_overridden[ct.id]
+                ? this.num(this.state.bundle.ct_prices[ct.id])
+                : this.bundleCtBaseTotal(ct.id);
+            best = Math.max(best, value);
+        }
+        return this.round2(best);
+    }
+
     // ── cost / profit / stock figures ──────────────────────────────────
     setCostTotal(setBlock) {
         if (setBlock.mode === "existing") {
@@ -1036,6 +1074,12 @@ export class CcTextileBundleComposer extends Component {
         for (const setBlock of this.state.sets) {
             if (setBlock.mode !== "existing") {
                 for (const component of setBlock.components) {
+                    if (!component.price_overridden) {
+                        const fallback = this.componentCtFallback(component);
+                        if (fallback > 0) {
+                            component.price = fallback;
+                        }
+                    }
                     for (const ct of cts) {
                         if (!component.ct_overridden[ct.id]) {
                             component.ct_prices[ct.id] = this.round2(component.price);
@@ -1044,7 +1088,8 @@ export class CcTextileBundleComposer extends Component {
                 }
             }
             if (!setBlock.price_overridden) {
-                setBlock.price = this.round2(this.setBaseTotal(setBlock));
+                const auto = this.round2(this.setBaseTotal(setBlock));
+                setBlock.price = auto > 0 ? auto : this.setCtFallback(setBlock);
             }
             for (const ct of cts) {
                 if (!setBlock.ct_overridden[ct.id]) {
@@ -1053,7 +1098,8 @@ export class CcTextileBundleComposer extends Component {
             }
         }
         if (!this.state.bundle.price_overridden) {
-            this.state.bundle.price = this.round2(this.bundleBaseTotal());
+            const auto = this.round2(this.bundleBaseTotal());
+            this.state.bundle.price = auto > 0 ? auto : this.bundleCtFallback();
         }
         for (const ct of cts) {
             if (!this.state.bundle.ct_overridden[ct.id]) {
@@ -1065,6 +1111,12 @@ export class CcTextileBundleComposer extends Component {
     // ── price / quantity input handlers ────────────────────────────────
     onComponentPriceInput(component, ev) {
         component.price = this.num(ev.target.value);
+        component.price_overridden = true;
+        this.recomputeTotals();
+    }
+    resetComponentPrice(component) {
+        component.price_overridden = false;
+        component.price = 0;
         this.recomputeTotals();
     }
     onComponentCostInput(component, ev) {
@@ -1412,6 +1464,11 @@ export class CcTextileBundleComposer extends Component {
         Object.assign(this.state.purchase, payload.purchase || {});
         for (const setBlock of this.state.sets) {
             for (const component of setBlock.components || []) {
+                // Drafts saved before pieces had a manual flag: a typed price
+                // is manual, so the customer-type fallback can't overwrite it.
+                if (component.price_overridden === undefined) {
+                    component.price_overridden = this.num(component.price) > 0;
+                }
                 this.resolveComponent(component);
             }
         }
@@ -1439,7 +1496,9 @@ export class CcTextileBundleComposer extends Component {
         const bundle = this.state.bundle;
         bundle.name = edit.bundle_name || "";
         bundle.price = this.round2(edit.bundle_price);
-        bundle.price_overridden = true;
+        // A real price loads as manual; a legacy 0 stays on auto so the
+        // customer-type fallback can derive it on the next save.
+        bundle.price_overridden = this.num(edit.bundle_price) > 0;
         bundle.ct_prices = {};
         bundle.ct_overridden = {};
         for (const ct of this.state.customerTypes) {
@@ -1482,7 +1541,7 @@ export class CcTextileBundleComposer extends Component {
                 existing_searching: false,
                 name: setRow.set_name || "",
                 price: this.round2(setRow.set_price),
-                price_overridden: true,
+                price_overridden: this.num(setRow.set_price) > 0,
                 ct_prices: {},
                 ct_overridden: {},
                 components: [],
@@ -1504,6 +1563,7 @@ export class CcTextileBundleComposer extends Component {
                 component.size_id = row.size_value_id;
                 component.size_name = row.size_name || "";
                 component.price = this.round2(row.price);
+                component.price_overridden = this.num(row.price) > 0;
                 component.cost_price = this.round2(row.cost_price);
                 component.on_hand_qty = row.on_hand_qty === null ? "" : row.on_hand_qty;
                 component.on_hand_touched = false;

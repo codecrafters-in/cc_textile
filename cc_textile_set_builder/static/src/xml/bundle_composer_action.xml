@@ -411,9 +411,15 @@
                                                             <td class="num"><input type="number" step="0.01" min="0"
                                                                    t-att-value="component.cost_price"
                                                                    t-on-input="(ev) => this.onComponentCostInput(component, ev)"/></td>
-                                                            <td class="num"><input type="number" step="0.01" min="0"
-                                                                   t-att-value="component.price"
-                                                                   t-on-input="(ev) => this.onComponentPriceInput(component, ev)"/></td>
+                                                            <td class="num">
+                                                                <div class="o_cc_bc_ct_cell">
+                                                                    <input type="number" step="0.01" min="0"
+                                                                           t-att-value="component.price"
+                                                                           t-on-input="(ev) => this.onComponentPriceInput(component, ev)"/>
+                                                                    <a t-if="component.price_overridden" href="#" class="o_cc_bc_reset"
+                                                                       t-on-click.prevent="() => this.resetComponentPrice(component)" title="Reset to auto">↺</a>
+                                                                </div>
+                                                            </td>
                                                             <td class="num o_cc_bc_stockcell">
                                                                 <t t-if="component.qty_at_location !== null" t-esc="component.qty_at_location"/>
                                                                 <t t-else="">—</t>

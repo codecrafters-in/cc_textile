@@ -1,7 +1,7 @@
 {
     "name": "CC Textile Set Customer Type Pricing",
     "summary": "Customer type price matrix for textile sets and bundles",
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.2.0",
     "category": "Sales/Sales",
     "license": "LGPL-3",
     "author": "CodeCrafters",

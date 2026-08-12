@@ -81,6 +81,20 @@ class CcTextileBundle(models.Model):
     # ------------------------------------------------------------------
 
     @api.model
+    def _cc_textile_backfill_phases(self):
+        """Ordered ``(name, runner)`` pairs the backfill cron walks.
+
+        Extension point: a module that needs its own one-shot pass appends a
+        phase here (each phase gets its own cursor via ``CURSOR_PARAM``) and
+        re-arms the cron with ``_cc_textile_backfill_restart([its name])``.
+        """
+        return [
+            ('set', self._cc_textile_backfill_sets),
+            ('bundle', self._cc_textile_backfill_bundles),
+            ('piece', self._cc_textile_backfill_pieces),
+        ]
+
+    @api.model
     def _cc_textile_cron_backfill_website_categories(self, max_batches=MAX_BATCHES):
         """One-shot backfill of website categories on records built earlier.
 
@@ -91,10 +105,12 @@ class CcTextileBundle(models.Model):
         batch cap bounds one run on a very large database and the stored
         cursors let the next run pick up exactly where this one stopped.
 
-        Only ``public_categ_ids`` and ``cc_textile_template_id`` are written.
-        Nothing is published, renamed, repriced or restocked: publishing is a
-        risk only on *create* (see ``_cc_textile_create_kit``), and this is all
-        writes to existing records.
+        The phases this module ships write only ``public_categ_ids`` and
+        ``cc_textile_template_id``. Nothing is published, renamed, repriced or
+        restocked: publishing is a risk only on *create* (see
+        ``_cc_textile_create_kit``), and this is all writes to existing
+        records. Other modules may append phases with their own writes -- see
+        ``_cc_textile_backfill_phases``.
         """
         ctx = self._cc_textile_backfill_ctx()
         if not ctx['bundle_public_root'] or not ctx['set_public_root']:
@@ -106,13 +122,13 @@ class CcTextileBundle(models.Model):
             self._cc_textile_backfill_finish()
             return 0
 
-        totals = {'set': 0, 'bundle': 0, 'piece': 0}
+        phases = self._cc_textile_backfill_phases()
+        totals = {name: 0 for name, _runner in phases}
+
+        def summary():
+            return ', '.join('%d %s' % (totals[name], name) for name in totals)
         for _batch in range(max(1, max_batches)):
-            for phase, runner in (
-                ('set', self._cc_textile_backfill_sets),
-                ('bundle', self._cc_textile_backfill_bundles),
-                ('piece', self._cc_textile_backfill_pieces),
-            ):
+            for phase, runner in phases:
                 done = runner(ctx)
                 if done:
                     totals[phase] += done
@@ -121,16 +137,12 @@ class CcTextileBundle(models.Model):
                 # Every phase came up empty: there is nothing left to do.
                 self._cc_textile_backfill_finish(sum(totals.values()))
                 _logger.info(
-                    'Website category backfill complete (%(set)d sets, '
-                    '%(bundle)d bundles, %(piece)d pieces); cron disabled.',
-                    totals,
-                )
+                    'Bundle backfill complete (%s); cron disabled.', summary())
                 return sum(totals.values())
 
         _logger.info(
-            'Website category backfill batch cap reached (%(set)d sets, '
-            '%(bundle)d bundles, %(piece)d pieces); the next run continues.',
-            totals,
+            'Bundle backfill batch cap reached (%s); the next run continues.',
+            summary(),
         )
         return sum(totals.values())
 
@@ -391,11 +403,18 @@ class CcTextileBundle(models.Model):
             cron.active = False
 
     @api.model
-    def _cc_textile_backfill_restart(self):
-        """Rewind every cursor and re-arm the cron (for a manual re-run)."""
+    def _cc_textile_backfill_restart(self, phases=None):
+        """Rewind cursors and re-arm the cron (for a manual or partial re-run).
+
+        ``phases`` limits the rewind to the named phases; the others keep
+        their cursors at the end position, so their next batch comes up empty
+        at the cost of one search each. Every phase is idempotent, so a full
+        rewind is never wrong -- just wasteful.
+        """
         param = self.env['ir.config_parameter'].sudo()
-        for phase in ('set', 'bundle', 'piece'):
-            param.set_param(CURSOR_PARAM % phase, '0')
+        for phase, _runner in self._cc_textile_backfill_phases():
+            if phases is None or phase in phases:
+                param.set_param(CURSOR_PARAM % phase, '0')
         cron = self.env.ref(BACKFILL_CRON_XMLID, raise_if_not_found=False)
         if cron:
             cron.active = True

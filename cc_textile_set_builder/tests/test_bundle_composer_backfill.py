@@ -259,6 +259,20 @@ class TestTextileBundleBackfill(TransactionCase):
         self._run_to_completion()
         self.assertFalse(self.cron.active)
 
+    def test_restart_can_target_a_single_phase(self):
+        param = self.env['ir.config_parameter'].sudo()
+        for phase, _runner in self.Bundle._cc_textile_backfill_phases():
+            param.set_param(CURSOR_PARAM % phase, '7')
+        self.cron.active = False
+
+        self.Bundle._cc_textile_backfill_restart(phases=['bundle'])
+
+        self.assertEqual(param.get_param(CURSOR_PARAM % 'bundle'), '0')
+        self.assertEqual(param.get_param(CURSOR_PARAM % 'set'), '7',
+                         'phases not named must keep their cursors')
+        self.assertTrue(self.cron.active,
+                        'a partial restart still re-arms the cron')
+
     def test_cursor_advances_so_work_is_not_repeated(self):
         self._legacy_set('BF Cursor', ['Kurti', 'Bottom'])
         param = self.env['ir.config_parameter'].sudo()
