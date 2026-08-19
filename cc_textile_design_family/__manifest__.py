@@ -1,7 +1,7 @@
 {
     'name': 'CC Textile Design Family',
     'summary': 'Link the same design across colours/sizes and show the siblings on the product page.',
-    'version': '19.0.1.0.0',
+    'version': '19.0.2.0.0',
     'category': 'Website/Website',
     'author': 'CodeCrafters',
     'license': 'LGPL-3',

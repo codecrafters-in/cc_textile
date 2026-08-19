@@ -20,7 +20,11 @@ class TestB2BProductVisibility(WebsiteSaleCommon, TransactionCase):
         cls.retailer_type = cls.env.ref("cc_textile_customer_approval.customer_type_retailer")
         cls.wholesaler_type = cls.env.ref("cc_textile_customer_approval.customer_type_wholesaler")
         cls.vip_type = cls.env.ref("cc_textile_customer_approval.customer_type_vip")
-        cls.all_customer_types = cls.retailer_type | cls.wholesaler_type | cls.vip_type
+        # Searched, not spelled out: the module has shipped a fourth type
+        # ("Semi Wholesaler") since this was written, and the default for a new
+        # product is *every* active type -- so a hardcoded list goes stale the
+        # next time one is added.
+        cls.all_customer_types = cls.env["cc.textile.customer.type"].search([])
         cls.india = cls.env.ref("base.in")
         cls.gujarat = cls.env.ref("base.state_in_gj")
         cls.maharashtra = cls.env.ref("base.state_in_mh")

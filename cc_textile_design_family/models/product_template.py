@@ -33,11 +33,47 @@ class ProductTemplate(models.Model):
         readonly=False,
     )
 
+    # One card per design in the shop grid, the search and every dynamic
+    # snippet -- see website.sale_product_domain() and the snippet filter in
+    # this module. Stored and indexed on purpose: it is read as a plain WHERE
+    # clause, so LIMIT stays exact and nothing has to be over-fetched and
+    # thrown away. Always True for a product that is in no design group.
+    cc_textile_design_is_cover = fields.Boolean(
+        string='Design Cover',
+        compute='_compute_cc_textile_design_is_cover',
+        store=True,
+        index=True,
+        help='Whether this product is the one shown for its design in the '
+             'shop and in homepage snippets. Its colour/size siblings are '
+             'hidden from those lists and reached from the row on its page. '
+             'The first product in the Same Design list wins; a product in no '
+             'design group always shows.',
+    )
+
     @api.depends('cc_textile_design_member_ids.family_id')
     def _compute_cc_textile_design_family_id(self):
         for template in self:
             template.cc_textile_design_family_id = \
                 template.cc_textile_design_member_ids[:1].family_id
+
+    @api.depends(
+        'cc_textile_design_family_id',
+        'cc_textile_design_family_id.member_ids.sequence',
+        'cc_textile_design_family_id.member_ids.product_tmpl_id',
+        'cc_textile_design_family_id.member_ids.product_tmpl_id.active',
+        'cc_textile_design_family_id.member_ids.product_tmpl_id.is_published',
+    )
+    def _compute_cc_textile_design_is_cover(self):
+        # Reaching the group's members through the *family* rather than through
+        # this product's own member lines is what makes the whole group flip
+        # together: linking, reordering or unpublishing any sibling recomputes
+        # every product in the group, not just the one that was edited.
+        for template in self:
+            family = template.cc_textile_design_family_id
+            template.cc_textile_design_is_cover = (
+                family.sudo()._cc_textile_cover_product() == template
+                if family else True
+            )
 
     def action_cc_textile_link_design(self):
         """Start a group on this product so the list below becomes editable."""

@@ -27,6 +27,29 @@ class CcTextileDesignFamily(models.Model):
 
     member_ids = fields.One2many('cc.textile.design.member', 'family_id')
 
+    def _cc_textile_cover_product(self):
+        """The one product that stands for this design in shop listings.
+
+        Siblings are the same design in another colour or size, so listing all
+        of them fills the grid with near-identical cards. Exactly one member is
+        the "cover": the first in the hand-set order (the drag handles on the
+        product form), skipping ones that are archived or unpublished so that
+        unpublishing the cover promotes the next sibling instead of dropping
+        the whole design out of the shop.
+
+        Deliberately decided from ``active``/``is_published`` and never from
+        ``website_published``: the answer is stored on the product, and
+        ``website_published`` is a non-stored field that varies per website.
+        A design group whose members are split across websites is not a case
+        this handles -- the cover wins on every website.
+        """
+        self.ensure_one()
+        # Sorted explicitly rather than relying on _order: a sequence written
+        # earlier in the same transaction is not yet reflected in the DB read.
+        templates = self.member_ids.sorted('sequence').product_tmpl_id
+        live = templates.filtered(lambda tmpl: tmpl.active and tmpl.is_published)
+        return (live or templates)[:1]
+
 
 class CcTextileDesignMember(models.Model):
     _name = 'cc.textile.design.member'
@@ -62,6 +85,15 @@ class CcTextileDesignMember(models.Model):
         help='Shown when the product has no image.',
     )
     image_128 = fields.Image(related='product_tmpl_id.image_128', readonly=True)
+    is_cover = fields.Boolean(
+        string='In Shop',
+        related='product_tmpl_id.cc_textile_design_is_cover',
+        readonly=True,
+        help='Ticked on the one product of the group that appears in the shop '
+             'grid, the search and the homepage snippets. Drag a row to the '
+             'top to make it the one; unpublishing it passes the tick to the '
+             'next published row.',
+    )
 
     _product_uniq = models.Constraint(
         'unique (family_id, product_tmpl_id, kind)',

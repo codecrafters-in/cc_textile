@@ -93,7 +93,20 @@ shows on the shop, the product page and every snippet card as:
 Nothing to configure — it follows from the bundle's member count. Backend screens keep the
 Bundle / Set wording.
 
-## 7. Pricing & visibility (no theme work needed)
+## 7. Same design in several colours / sizes
+
+Link them with **Same Design in Another Colour / Size** on the product form (Sales tab).
+Once a group exists, only **one** of its products appears in the shop grid, the search
+results and the homepage snippets — otherwise six sizes of one design fill the whole row
+with near-identical cards. The others are reached from the Colour / Size row on the
+product page, and their own pages keep working normally.
+
+The one that shows is the **top row** of the list, marked with a tick in the **In Shop**
+column. To change it, drag another row to the top. If the top one is unpublished or
+archived, the tick automatically moves to the next published row, so a design never
+disappears from the shop by accident.
+
+## 8. Pricing & visibility (no theme work needed)
 
 - **Customer-type pricelists** decide who pays what.
 - **Visible Customer Types / States** on the product decide who can see it.

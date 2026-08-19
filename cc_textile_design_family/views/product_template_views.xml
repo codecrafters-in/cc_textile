@@ -30,6 +30,7 @@
                             <field name="kind"/>
                             <field name="value_label" placeholder="Pink"/>
                             <field name="value_swatch" widget="color"/>
+                            <field name="is_cover" readonly="1"/>
                         </list>
                     </field>
                 </group>
