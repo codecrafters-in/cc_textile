@@ -56,10 +56,14 @@
                 <t t-set="cc_textile_bundle" t-value="product.sudo().cc_textile_bundle_id"/>
                 <t t-set="cc_textile_bundle_matrix" t-value="cc_textile_bundle._cc_textile_get_website_matrix_data()"/>
                 <div class="o_wsale_product_details_content_section cc_textile_bundle_summary mb-4">
+                    <!-- Shop vocabulary, not model vocabulary: see the note above
+                         ``product_price_textile_bundle``. A model bundle is the "set"
+                         the customer buys and its member sets are its "pcs"; a model
+                         set is one "piece" and its components are garments. -->
                     <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
                         <h6 class="mb-0">
-                            <t t-if="cc_textile_bundle.kind == 'set'">This set includes</t>
-                            <t t-else="">This bundle includes</t>
+                            <t t-if="cc_textile_bundle.kind == 'set'">This piece includes</t>
+                            <t t-else="">This set includes</t>
                         </h6>
                         <span class="cc_textile_bundle_total_badge">
                             <span
@@ -67,8 +71,8 @@
                                 t-att-data-cc-bundle-base-qty="cc_textile_bundle._cc_textile_set_count()"
                                 t-out="cc_textile_bundle._cc_textile_format_matrix_qty(cc_textile_bundle._cc_textile_set_count())"
                             />
-                            <t t-if="cc_textile_bundle.kind == 'set'"> pieces</t>
-                            <t t-else=""> sets</t>
+                            <t t-if="cc_textile_bundle.kind == 'set'"> garments</t>
+                            <t t-else=""> pcs</t>
                         </span>
                     </div>
                     <t t-if="cc_textile_bundle_matrix.get('rows')">
@@ -165,101 +169,118 @@
     </template>
 
     <!--
-        Bundles are priced as a whole but bought by the set, so the shopper
-        needs the per-set price to compare with a single set's page. Show that
-        as the headline figure and keep the bundle total underneath as
-        "x 4 sets = <total>". The per-set span mirrors the monetary widget's
-        markup (a nested .oe_currency_value) so bundle_matrix.js can refresh it
-        from the combination the same way website_sale refreshes .oe_price.
+        VOCABULARY. The model and the storefront deliberately use different
+        words for the same two things, so the shop speaks the trade's language:
+
+            model "bundle"     -> shop "set" : the size-run pack that is sold
+            model "member set" -> shop "pc"  : one wearable piece inside it
+
+        A bundle of 4 member sets priced 1,580 therefore reads on the shop as
+        a headline "395/pc" with "4 pcs/set - 1,580 per set" beneath it. Only
+        the labels differ; the arithmetic is the bundle price divided by
+        ``_cc_textile_set_count()`` either way. Model/backend wording (Bundle,
+        Set, member set) is untouched.
     -->
-    <template id="product_price_textile_bundle" inherit_id="website_sale.product_price" name="Textile Bundle Per-Set Price">
+
+    <!--
+        Bundles are priced as a whole but bought by the piece, so the shopper
+        needs the per-piece price to compare with a single piece's page. Show
+        that as the headline figure and keep the pack total underneath as
+        "4 pcs/set - <total> per set". The per-piece span mirrors the monetary
+        widget's markup (a nested .oe_currency_value) so bundle_matrix.js can
+        refresh it from the combination the same way website_sale refreshes
+        .oe_price.
+    -->
+    <template id="product_price_textile_bundle" inherit_id="website_sale.product_price" name="Textile Bundle Per-Piece Price">
         <xpath expr="//div[@name='product_price_container']" position="before">
             <t
                 t-set="cc_textile_price_bundle"
                 t-value="product.sudo().cc_textile_bundle_id if product else False"
             />
             <t
-                t-set="cc_textile_price_sets"
+                t-set="cc_textile_price_pcs"
                 t-value="cc_textile_price_bundle._cc_textile_set_count() if cc_textile_price_bundle and cc_textile_price_bundle.kind == 'bundle' else 0"
             />
-            <t t-set="cc_textile_price_split" t-value="cc_textile_price_sets &gt; 1"/>
+            <t t-set="cc_textile_price_split" t-value="cc_textile_price_pcs &gt; 1"/>
+            <!-- Value and "/pc" are written adjacent (no whitespace between the
+                 tags) so they read as one figure, "395/pc". -->
             <div
                 t-if="cc_textile_price_split"
-                class="cc_textile_bundle_unit_price d-flex align-items-baseline gap-2 flex-wrap"
-                t-att-data-cc-set-count="cc_textile_price_sets"
-            >
-                <span
+                class="cc_textile_bundle_unit_price"
+                t-att-data-cc-set-count="cc_textile_price_pcs"
+            ><span
                     class="cc_textile_bundle_unit_price_value"
-                    t-out="combination_info['price'] / cc_textile_price_sets"
+                    t-out="combination_info['price'] / cc_textile_price_pcs"
                     t-options="{'widget': 'monetary', 'display_currency': website.currency_id}"
-                />
-                <span class="cc_textile_bundle_unit_price_label">per set</span>
-            </div>
+                /><span class="cc_textile_bundle_unit_price_label">/pc</span></div>
         </xpath>
+        <!-- The standard price line below becomes "4 pcs/set - <total> per set",
+             with .oe_price (kept in step by website_sale) as the total. -->
         <xpath expr="//span[hasclass('oe_price')]" position="before">
             <span t-if="cc_textile_price_split" class="cc_textile_bundle_price_factor">
-                &#215; <t t-out="cc_textile_price_bundle._cc_textile_format_matrix_qty(cc_textile_price_sets)"/> sets =
+                <t t-out="cc_textile_price_bundle._cc_textile_format_matrix_qty(cc_textile_price_pcs)"/> pcs/set &#183;
             </span>
+        </xpath>
+        <xpath expr="//span[hasclass('oe_price')]" position="after">
+            <span t-if="cc_textile_price_split" class="cc_textile_bundle_pack_label">per set</span>
         </xpath>
     </template>
 
     <!--
-        The same per-set headline on the shop grid, where a bundle tile sits
-        next to the single-set tiles it is made of: leading with the bundle
-        total there reads as a wildly more expensive set. Headline price and
-        struck-through original are both divided by the set count so the theme's
-        "% OFF" badge (a ratio of the two) stays correct.
+        The same per-piece headline on the shop grid, where a bundle tile sits
+        next to the single pieces it is made of: leading with the pack total
+        there reads as a wildly more expensive piece. Headline price and
+        struck-through original are both divided by the piece count so the
+        theme's "% OFF" badge (a ratio of the two) stays correct.
 
         The variables are deliberately set from ``product`` alone, never from
         ``template_price_vals``, because cc_textile_website_agent skips that
         whole computation for agents.
     -->
-    <template id="products_item_textile_bundle" inherit_id="website_sale.products_item" name="Textile Bundle Per-Set Tile Price">
+    <template id="products_item_textile_bundle" inherit_id="website_sale.products_item" name="Textile Bundle Per-Piece Tile Price">
         <xpath expr="//div[hasclass('product_price')]" position="before">
             <t
                 t-set="cc_textile_tile_bundle"
                 t-value="product.sudo().cc_textile_bundle_id if product else False"
             />
             <t
-                t-set="cc_textile_tile_sets"
+                t-set="cc_textile_tile_pcs"
                 t-value="cc_textile_tile_bundle._cc_textile_set_count() if cc_textile_tile_bundle and cc_textile_tile_bundle.kind == 'bundle' else 0"
             />
-            <t t-set="cc_textile_tile_split" t-value="cc_textile_tile_sets &gt; 1"/>
+            <t t-set="cc_textile_tile_split" t-value="cc_textile_tile_pcs &gt; 1"/>
         </xpath>
-        <!-- Headline becomes the per-set price. -->
+        <!-- Headline becomes the per-piece price. -->
         <xpath expr="//div[hasclass('product_price')]/span[hasclass('fw-bold')]" position="attributes">
-            <attribute name="t-out">(template_price_vals['price_reduce'] / cc_textile_tile_sets) if cc_textile_tile_split else template_price_vals['price_reduce']</attribute>
+            <attribute name="t-out">(template_price_vals['price_reduce'] / cc_textile_tile_pcs) if cc_textile_tile_split else template_price_vals['price_reduce']</attribute>
         </xpath>
-        <xpath expr="//div[hasclass('product_price')]/span[hasclass('fw-bold')]" position="after">
-            <span
-                t-if="cc_textile_tile_split and (template_price_vals['price_reduce'] or not website.prevent_zero_price_sale)"
-                class="cc_textile_tile_bundle_unit_label"
-            >per set</span>
-        </xpath>
+        <!-- Written on one line so no whitespace text node lands between the
+             amount and its "/pc" suffix (see template_inheritance.py: a spec's
+             leading text becomes the previous node's tail). -->
+        <xpath expr="//div[hasclass('product_price')]/span[hasclass('fw-bold')]" position="after"><span t-if="cc_textile_tile_split and (template_price_vals['price_reduce'] or not website.prevent_zero_price_sale)" class="cc_textile_tile_bundle_unit_label">/pc</span></xpath>
         <xpath expr="//t[@name='product_base_price']//small" position="attributes">
-            <attribute name="t-esc">(template_price_vals['base_price'] / cc_textile_tile_sets) if cc_textile_tile_split else template_price_vals['base_price']</attribute>
+            <attribute name="t-esc">(template_price_vals['base_price'] / cc_textile_tile_pcs) if cc_textile_tile_split else template_price_vals['base_price']</attribute>
         </xpath>
-        <!-- Bundle total demoted to its own line under the per-set price. -->
+        <!-- Pack total demoted to its own line under the per-piece price. -->
         <xpath expr="//div[hasclass('product_price')]" position="inside">
             <span
                 t-if="cc_textile_tile_split and (template_price_vals['price_reduce'] or not website.prevent_zero_price_sale)"
                 class="cc_textile_tile_bundle_factor"
             >
-                &#215; <t t-out="cc_textile_tile_bundle._cc_textile_format_matrix_qty(cc_textile_tile_sets)"/> sets =
+                <t t-out="cc_textile_tile_bundle._cc_textile_format_matrix_qty(cc_textile_tile_pcs)"/> pcs/set &#183;
                 <span
                     class="cc_textile_tile_bundle_total"
                     t-out="template_price_vals['price_reduce']"
                     t-options="{'widget': 'monetary', 'display_currency': website.currency_id}"
-                />
+                /> per set
             </span>
         </xpath>
     </template>
 
     <!--
-        Same per-set headline on the dynamic product snippets (the homepage
+        Same per-piece headline on the dynamic product snippets (the homepage
         "Our latest content" / "Design of the Day" carousels and any other
-        Products snippet), which otherwise lead with the bundle total and read
-        as far pricier than the single sets beside them.
+        Products snippet), which otherwise lead with the pack total and read
+        as far pricier than the single pieces beside them.
 
         Inheriting this one shared price template covers every snippet card
         layout at once (core's and the theme's cc_card_* variants all call it),
@@ -272,7 +293,7 @@
     -->
     <template id="price_snippet_textile_bundle"
               inherit_id="website_sale.price_dynamic_filter_template_product_product"
-              name="Textile Bundle Per-Set Snippet Price">
+              name="Textile Bundle Per-Piece Snippet Price">
         <xpath expr="//span[@name='product_price']" position="before">
             <t t-set="cc_textile_snip_product" t-value="data.get('_record') if not data.get('is_sample') else False"/>
             <t
@@ -280,33 +301,32 @@
                 t-value="cc_textile_snip_product.sudo().cc_textile_bundle_id if cc_textile_snip_product else False"
             />
             <t
-                t-set="cc_textile_snip_sets"
+                t-set="cc_textile_snip_pcs"
                 t-value="cc_textile_snip_bundle._cc_textile_set_count() if cc_textile_snip_bundle and cc_textile_snip_bundle.kind == 'bundle' else 0"
             />
-            <t t-set="cc_textile_snip_split" t-value="cc_textile_snip_sets &gt; 1"/>
+            <t t-set="cc_textile_snip_split" t-value="cc_textile_snip_pcs &gt; 1"/>
         </xpath>
-        <!-- Headline becomes the per-set price. -->
+        <!-- Headline becomes the per-piece price. -->
         <xpath expr="//span[@name='product_price']" position="attributes">
-            <attribute name="t-out">(data['price'] / cc_textile_snip_sets) if cc_textile_snip_split else data['price']</attribute>
+            <attribute name="t-out">(data['price'] / cc_textile_snip_pcs) if cc_textile_snip_split else data['price']</attribute>
         </xpath>
-        <xpath expr="//span[@name='product_price']" position="after">
-            <span t-if="cc_textile_snip_split" class="cc_textile_tile_bundle_unit_label">per set</span>
-        </xpath>
+        <!-- One line: keeps the "/pc" suffix glued to the amount, as on the tile. -->
+        <xpath expr="//span[@name='product_price']" position="after"><span t-if="cc_textile_snip_split" class="cc_textile_tile_bundle_unit_label">/pc</span></xpath>
         <!-- Struck-through original divided too, so a "% OFF" badge (a ratio
              of the two figures) stays correct. -->
         <xpath expr="//del//small" position="attributes">
-            <attribute name="t-out">(data['list_price'] / cc_textile_snip_sets) if cc_textile_snip_split else data['list_price']</attribute>
+            <attribute name="t-out">(data['list_price'] / cc_textile_snip_pcs) if cc_textile_snip_split else data['list_price']</attribute>
         </xpath>
         <!-- Appended last, after the struck-through original, so the total
-             lands on its own line below the per-set headline. -->
+             lands on its own line below the per-piece headline. -->
         <xpath expr="//t[@t-if]" position="inside">
             <span t-if="cc_textile_snip_split" class="cc_textile_tile_bundle_factor">
-                &#215; <t t-out="cc_textile_snip_bundle._cc_textile_format_matrix_qty(cc_textile_snip_sets)"/> sets =
+                <t t-out="cc_textile_snip_bundle._cc_textile_format_matrix_qty(cc_textile_snip_pcs)"/> pcs/set &#183;
                 <span
                     class="cc_textile_tile_bundle_total"
                     t-out="data['price']"
                     t-options="{'widget': 'monetary', 'display_currency': website.currency_id}"
-                />
+                /> per set
             </span>
         </xpath>
     </template>

@@ -29,6 +29,11 @@ Suggested set for kurti/textile:
 
 Assign each product to one or more categories (product form → **eCommerce** tab → *Categories*).
 
+The category also prints as the small grey line above the price on every card
+("LADIES 3PC SUIT"), so keep the names short and shop-facing. When a product sits in a
+nested category the **child** is the one shown — a Set Builder kit filed under
+*Bundles / Ladies 3PC Suit* displays "LADIES 3PC SUIT", not "BUNDLES".
+
 ## 2. Attributes = variants + filters
 
 Create attributes under **Sales → Products → Attributes**. Keep them few — every extra
@@ -75,6 +80,18 @@ hidden, by design).
 Keep using the **Set Builder** to create combo sets and bundles, and attach their media with
 the existing **Set Product Media** wizard. The theme styles them like any other product and
 preserves the set/bundle attribute selector on the product page.
+
+**Bundle prices read in trade language.** A Set Builder *bundle* is what the shop calls a
+**set** and each member *set* inside it is a **pc**, so a bundle of 4 members priced ₹1,580
+shows on the shop, the product page and every snippet card as:
+
+```
+₹395/pc
+4 pcs/set · ₹1,580 per set
+```
+
+Nothing to configure — it follows from the bundle's member count. Backend screens keep the
+Bundle / Set wording.
 
 ## 7. Pricing & visibility (no theme work needed)
 

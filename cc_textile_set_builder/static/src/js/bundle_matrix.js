@@ -40,12 +40,13 @@ function initSummary(summary) {
 const UNIT_PRICE_SELECTOR = '.cc_textile_bundle_unit_price';
 
 /**
- * Keep the headline per-set price in step with the bundle total.
+ * Keep the headline per-piece price in step with the pack total.
  *
  * website_sale rewrites `.oe_price` whenever the combination changes (a
- * quantity break on the customer's pricelist, for instance), so the per-set
+ * quantity break on the customer's pricelist, for instance), so the per-piece
  * figure printed server-side has to follow. Same source (`combination.price`)
- * and same formatter as the total, so the two can never disagree.
+ * and same formatter as the total, so the two can never disagree. The count in
+ * `data-cc-set-count` is the bundle's member sets, which the shop calls pcs.
  */
 function updateUnitPrice(parent, combination, precision) {
     const unitPrice = parent.querySelector(UNIT_PRICE_SELECTOR);

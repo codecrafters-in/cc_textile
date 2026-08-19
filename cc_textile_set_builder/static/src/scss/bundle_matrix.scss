@@ -109,26 +109,31 @@
     }
 }
 
-// Per-set headline price, with the bundle total demoted to a small line under it.
+// Per-piece headline price ("395/pc"), with the pack total demoted to a small
+// "4 pcs/set - 1,580 per set" line under it. See the vocabulary note in
+// views/website_sale_templates.xml for why a model bundle reads as a "set".
 .cc_textile_bundle_unit_price {
     line-height: 1.2;
+    white-space: nowrap;
 
     .cc_textile_bundle_unit_price_value {
         font-size: 1.75rem;
         font-weight: 700;
-        white-space: nowrap;
     }
 
+    // Glued to the amount, so the two read as one figure. Same weight and
+    // colour, a touch smaller -- it is a unit, not a caption.
     .cc_textile_bundle_unit_price_label {
-        font-size: 0.8125rem;
-        color: var(--bs-secondary-color, rgba(0, 0, 0, 0.55));
+        font-size: 1.05rem;
+        font-weight: 700;
     }
 
-    // The standard price block that follows becomes the "x 4 sets = total"
-    // line. It carries Bootstrap's `.h5`, which in a themed shop also pulls in
-    // the display font -- reset both so it reads as body copy.
+    // The standard price block that follows becomes the "4 pcs/set - <total>
+    // per set" line. It carries Bootstrap's `.h5`, which in a themed shop also
+    // pulls in the display font -- reset both so it reads as body copy.
     + [name="product_price_container"] {
         margin-top: 0.15rem;
+        gap: 0.35rem !important;
         font-family: var(--bs-body-font-family, inherit);
         font-size: 0.875rem !important;
         font-weight: 400;
@@ -142,23 +147,23 @@
     }
 }
 
-// Shop grid tile and the dynamic product snippets, same idea at tile scale.
+// Shop grid tile and the dynamic product snippets, same idea at tile scale:
+// "395/pc" on top, "4 pcs/set - 1,580 per set" underneath.
 //
 // Deliberately NOT a flex row: these two contexts disagree on alignment (the
 // shop tile is left aligned, the snippet card centres its body), and flex's
 // justify-content would win over the card's text-align in whichever one it did
-// not match -- leaving the per-set line and the total line on different edges.
+// not match -- leaving the per-piece line and the pack line on different edges.
 // Normal flow lets both lines inherit whatever the surrounding card decided.
 //
-// The total is forced onto its own line by `display: block` alone. That is safe
+// The pack line is forced onto its own line by `display: block` alone. That is safe
 // because it is genuinely last in the combined arch: the theme's "% OFF" badge
 // is appended before it in both templates.
 .product_price:has(.cc_textile_tile_bundle_factor) {
+    // Unit suffix, glued to the amount: "395/pc" reads as one figure.
     .cc_textile_tile_bundle_unit_label {
-        margin-left: 0.35rem; // flex `gap` used to provide this
-        font-size: 0.75rem;
-        font-weight: 400;
-        color: var(--bs-secondary-color, rgba(0, 0, 0, 0.55));
+        font-size: 0.85em;
+        font-weight: inherit;
     }
 
     .cc_textile_tile_bundle_factor {

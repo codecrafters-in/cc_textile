@@ -5,6 +5,8 @@ from werkzeug.urls import url_quote
 from odoo import fields, models
 from odoo.http import request
 
+from .watermark_label import cc_textile_watermark_labels
+
 
 class CCTextileWatermarkQWebFieldImage(models.AbstractModel):
     _name = "ir.qweb.field.cc_textile_watermark_image"
@@ -31,17 +33,14 @@ class CCTextileWatermarkQWebFieldImage(models.AbstractModel):
         return " ".join((name or "").split())
 
     def _cc_watermark_labels(self, record):
-        # CSS overlay label: partner id first, then the product name (no partner
-        # name). The id leads so the traceable part survives even when the box is
-        # too small for the whole label; `short` is that id-only fallback.
+        # CSS overlay label: partner id first, then the design (no partner
+        # name). See watermark_label.py for the exact shape.
         if not request or request.env.user._is_public():
             return "", ""
         partner = request.env.user.partner_id
         if not partner:
             return "", ""
-        short = "#%s" % partner.id
-        product_name = self._cc_product_name(record)
-        return ("%s · %s" % (short, product_name) if product_name else short), short
+        return cc_textile_watermark_labels(partner.id, self._cc_product_name(record))
 
     def _cc_watermark_text(self, record):
         return self._cc_watermark_labels(record)[0]

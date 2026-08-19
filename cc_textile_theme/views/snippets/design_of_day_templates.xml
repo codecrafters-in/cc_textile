@@ -37,15 +37,21 @@
                     </span>
                 </t>
             </div>
+            <!-- Card body order follows the design reference: what the item is
+                 (category), then the price, then the design name as a quiet
+                 caption. `_cc_textile_card_eyebrow` is skipped for the editor's
+                 sample rows, whose records are not real products. -->
             <div class="cc_dod_body">
                 <div t-if="record.sales_count" class="cc_dod_sold">
                     <t t-out="record.sales_count"/> sold
                 </div>
-                <div class="cc_dod_name" t-out="data.get('display_name')"/>
+                <t t-set="cc_eyebrow" t-value="record._cc_textile_card_eyebrow() if not is_sample else ''"/>
+                <div t-if="cc_eyebrow" class="cc_dod_eyebrow" t-out="cc_eyebrow"/>
                 <div t-if="not website.cc_textile_is_current_user_agent()"
                      class="cc_dod_price product_price">
                     <t t-call="website_sale.price_dynamic_filter_template_product_product"/>
                 </div>
+                <div class="cc_dod_name" t-out="data.get('display_name')"/>
             </div>
         </a>
     </template>

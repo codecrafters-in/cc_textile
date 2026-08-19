@@ -1,6 +1,8 @@
 from odoo import fields, models
 from odoo.http import request
 
+from .watermark_label import cc_textile_watermark_labels
+
 
 class Website(models.Model):
     _inherit = "website"
@@ -64,9 +66,8 @@ class Website(models.Model):
         template = record
         if record._name in ("product.product", "product.image"):
             template = record.product_tmpl_id
-        name = " ".join((template.name or "").split())
-        # Partner id first, product name after: see _cc_watermark_labels().
-        short = "#%s" % partner.id
-        text = "%s · %s" % (short, name) if name else short
+        # Same label as the <img> path: see _cc_watermark_labels() and
+        # watermark_label.py.
+        text, short = cc_textile_watermark_labels(partner.id, template.name)
         opacity = max(10, min(100, self.cc_textile_watermark_opacity or 52))
         return {"text": text, "short": short, "opacity": opacity}

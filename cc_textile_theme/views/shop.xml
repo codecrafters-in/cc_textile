@@ -21,6 +21,21 @@
     </template>
 
     <!--
+        Myntra-style "eyebrow" above the tile title: the product's website
+        category ("LADIES 3PC SUIT"), matching the card design used by the
+        Design Grid snippets. The shop tile keeps core's name-then-price order;
+        only the snippet cards, whose markup this theme owns outright, put the
+        price above the name as in the design reference.
+    -->
+    <template id="cc_textile_tile_category_eyebrow" inherit_id="website_sale.products_item"
+              name="CC Textile: Tile Category Eyebrow">
+        <xpath expr="//h2[hasclass('o_wsale_products_item_title')]" position="before">
+            <t t-set="cc_eyebrow" t-value="product._cc_textile_card_eyebrow()"/>
+            <div t-if="cc_eyebrow" class="cc_textile_card_eyebrow" t-out="cc_eyebrow"/>
+        </xpath>
+    </template>
+
+    <!--
         Mobile: move the short product description (description_ecommerce) below
         the variant attributes. By default it renders inside the title block, so
         on a phone it sits between the product name and the price/attributes and

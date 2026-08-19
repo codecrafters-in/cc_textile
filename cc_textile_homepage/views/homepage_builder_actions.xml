@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Rebuild the homepage from `cc_textile_homepage.homepage_content`.
+
+        This OVERWRITES whatever the editor last saved on the homepage, so it is
+        only reachable from Website > Configuration, for a designer, on purpose:
+        it is the "put it back the way the module ships it" button.
+    -->
+    <record id="action_reset_homepage" model="ir.actions.server">
+        <field name="name">Reset Homepage to CC Textile Layout</field>
+        <field name="model_id" ref="website.model_website"/>
+        <field name="state">code</field>
+        <field name="code">action = env['cc.textile.homepage.builder'].action_seed_homepage()</field>
+    </record>
+
+    <menuitem id="menu_reset_homepage"
+              name="Reset Homepage Layout"
+              parent="website.menu_website_global_configuration"
+              action="action_reset_homepage"
+              groups="website.group_website_designer"
+              sequence="95"/>
+</odoo>

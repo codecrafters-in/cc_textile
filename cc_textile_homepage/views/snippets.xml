@@ -1,56 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!--
+        List the homepage blocks in the builder's Blocks panel so a deleted
+        section can be dragged back in, or reused on any other page.
+    -->
     <template id="snippets" inherit_id="website.snippets" name="CC Textile Homepage Snippets">
         <xpath expr="//snippets[@id='snippet_structure']" position="inside">
-            <t
-                t-snippet="cc_textile_homepage.s_textile_campaign_carousel"
-                string="Textile Campaign Carousel"
-                group="catalog"
-                t-thumbnail="/website/static/src/img/snippets_thumbs/s_cover.svg">
-                <keywords>textile, fashion, carousel, hero, campaign, banner, shop</keywords>
+            <t t-snippet="cc_textile_homepage.s_cc_hp_hero"
+               string="Textile Hero Carousel"
+               group="intro"
+               t-thumbnail="/website/static/src/img/snippets_thumbs/s_cover.svg">
+                <keywords>textile, fashion, hero, carousel, slider, banner, cover</keywords>
             </t>
-            <t
-                t-snippet="cc_textile_homepage.s_textile_quick_category_rail"
-                string="Textile Quick Category Rail"
-                group="catalog"
-                t-thumbnail="/website/static/src/img/snippets_thumbs/s_catalog.svg">
-                <keywords>textile, fashion, category, rail, quick, shop, menu</keywords>
+            <t t-snippet="cc_textile_homepage.s_cc_hp_trust"
+               string="Textile Trust Strip"
+               group="content"
+               t-thumbnail="/website/static/src/img/snippets_thumbs/s_three_columns.svg">
+                <keywords>textile, trust, usp, badges, moq, shipping, icons</keywords>
             </t>
-            <t
-                t-snippet="cc_textile_homepage.s_textile_category_mega_grid"
-                string="Textile Category Mega Grid"
-                group="catalog"
-                t-thumbnail="/website/static/src/img/snippets_thumbs/s_three_columns.svg">
-                <keywords>textile, fashion, category, grid, collection, image</keywords>
+            <t t-snippet="cc_textile_homepage.s_cc_hp_categories"
+               string="Textile Category Grid"
+               group="catalog"
+               t-thumbnail="/website/static/src/img/snippets_thumbs/s_three_columns.svg">
+                <keywords>textile, fashion, category, grid, collection, shop, image</keywords>
             </t>
-            <t
-                t-snippet="cc_textile_homepage.s_textile_product_rail"
-                string="Textile Product Rail"
-                group="catalog"
-                label="Dynamic Content"
-                t-thumbnail="/website/static/src/img/snippets_thumbs/s_catalog.svg">
-                <keywords>textile, fashion, product, dynamic, rail, carousel, shop</keywords>
+            <t t-snippet="cc_textile_homepage.s_cc_hp_offer"
+               string="Textile Offer Banner"
+               group="content"
+               t-thumbnail="/website/static/src/img/snippets_thumbs/s_banner.svg">
+                <keywords>textile, offer, promo, discount, bulk, deal, cta</keywords>
             </t>
-            <t
-                t-snippet="cc_textile_homepage.s_textile_brand_rail"
-                string="Textile Brand Rail"
-                group="catalog"
-                t-thumbnail="/website/static/src/img/snippets_thumbs/s_social_media.svg">
-                <keywords>textile, fashion, brand, logo, rail, shop</keywords>
+            <t t-snippet="cc_textile_homepage.s_cc_hp_fabrics"
+               string="Textile Fabric Rail"
+               group="catalog"
+               t-thumbnail="/website/static/src/img/snippets_thumbs/s_picture.svg">
+                <keywords>textile, fabric, rayon, cotton, silk, rail, circles, swipe</keywords>
             </t>
-            <t
-                t-snippet="cc_textile_homepage.s_textile_work_fabric_grid"
-                string="Textile Work/Fabric Grid"
-                group="catalog"
-                t-thumbnail="/website/static/src/img/snippets_thumbs/s_media_list.svg">
-                <keywords>textile, fashion, fabric, work, embroidery, cotton, silk, print</keywords>
+            <t t-snippet="cc_textile_homepage.s_cc_hp_collections"
+               string="Textile Collection Rail"
+               group="catalog"
+               t-thumbnail="/website/static/src/img/snippets_thumbs/s_card.svg">
+                <keywords>textile, collection, edit, curated, rail, swipe, banner</keywords>
             </t>
-            <t
-                t-snippet="cc_textile_homepage.s_textile_promo_tile_strip"
-                string="Textile Promo Tile Strip"
-                group="catalog"
-                t-thumbnail="/website/static/src/img/snippets_thumbs/s_card.svg">
-                <keywords>textile, fashion, promo, offer, sets, bundles, ready stock</keywords>
+            <t t-snippet="cc_textile_homepage.s_cc_hp_features"
+               string="Textile Business Features"
+               group="content"
+               t-thumbnail="/website/static/src/img/snippets_thumbs/s_media_list.svg">
+                <keywords>textile, b2b, features, gst, moq, wholesale, reorder</keywords>
+            </t>
+            <t t-snippet="cc_textile_homepage.s_cc_hp_steps"
+               string="Textile How It Works"
+               group="content"
+               t-thumbnail="/website/static/src/img/snippets_thumbs/s_progress_bar.svg">
+                <keywords>textile, steps, how it works, process, onboarding, numbers</keywords>
             </t>
         </xpath>
     </template>

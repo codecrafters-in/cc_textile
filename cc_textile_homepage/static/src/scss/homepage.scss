@@ -1,316 +1,463 @@
-.cc_textile_section_header {
-    align-items: end;
+//==============================================================================
+// CC Textile — Homepage building blocks
+//==============================================================================
+// The homepage CONTENT lives in the website page itself (Website > Edit), so
+// every heading, image and link is editable from the builder. This file only
+// carries what Bootstrap utilities can't express: snap-scroll rails, image
+// overlays, fixed aspect ratios and the step connector.
+//
+// Everything is driven by the site palette (`--o-color-*`, `o_cc*` colour
+// combinations), so switching the theme palette recolours the homepage too.
+// Note: Odoo compiles Bootstrap with an EMPTY variable prefix — the custom
+// properties are `--primary` / `--white` / `--body-bg`, never `--bs-*`.
+//------------------------------------------------------------------------------
+
+// -----------------------------------------------------------------------------
+// Shared
+// -----------------------------------------------------------------------------
+.cc_hp_eyebrow {
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .14em;
+    margin-bottom: .6rem;
+    opacity: .85;
+    text-transform: uppercase;
+}
+
+// Section title + optional "view all" link on the same baseline.
+.cc_hp_head {
+    align-items: baseline;
     display: flex;
     gap: 1rem;
     justify-content: space-between;
     margin-bottom: 1.25rem;
 
     h2 {
-        font-size: clamp(1.25rem, 1.8vw, 1.75rem);
+        font-size: clamp(1.3rem, 4.6vw, 1.9rem);
         font-weight: 700;
-        letter-spacing: 0;
+        letter-spacing: -.01em;
         margin: 0;
     }
 
+    p {
+        font-size: .9rem;
+        margin: .35rem 0 0;
+        opacity: .7;
+    }
+
     a {
-        font-weight: 600;
+        font-size: .78rem;
+        font-weight: 700;
+        letter-spacing: .06em;
         text-decoration: none;
+        text-transform: uppercase;
         white-space: nowrap;
     }
 }
 
-.cc_textile_eyebrow {
-    font-size: .78rem;
-    font-weight: 700;
-    letter-spacing: .08em;
-    margin-bottom: .5rem;
-    text-transform: uppercase;
-}
+// Horizontal, swipeable rail. Cards are sized so the next one peeks in —
+// that's what tells a phone user the row scrolls.
+.cc_hp_rail {
+    display: grid;
+    gap: .75rem;
+    grid-auto-flow: column;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    padding-bottom: .5rem;
+    scroll-snap-type: inline mandatory;
+    scrollbar-width: none;
 
-.cc_textile_campaign_slide {
-    background-position: center;
-    background-size: cover;
-    min-height: 430px;
-    position: relative;
+    &::-webkit-scrollbar {
+        display: none;
+    }
 
-    &::before {
-        background: linear-gradient(90deg, rgba(0, 0, 0, .58), rgba(0, 0, 0, .18), rgba(0, 0, 0, .04));
-        content: "";
-        inset: 0;
-        position: absolute;
+    > * {
+        scroll-snap-align: start;
     }
 }
 
-.cc_textile_campaign_content {
-    color: #fff;
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    justify-content: center;
-    max-width: 520px;
-    min-height: 430px;
-    position: relative;
-    z-index: 1;
+// -----------------------------------------------------------------------------
+// Hero carousel
+// -----------------------------------------------------------------------------
+.cc_hp_hero {
+    .carousel-item > .container {
+        align-items: flex-end;
+        display: flex;
+        min-height: 460px;
+    }
+
+    .carousel-item > .container > .row {
+        width: 100%;
+    }
+
+    // Readability wash under the copy. Kept on `.o_we_bg_filter` so the
+    // builder's "Filter" option can still tune it per slide.
+    .o_we_bg_filter {
+        background-image: linear-gradient(180deg,
+            rgba(0, 0, 0, .2) 0%,
+            rgba(0, 0, 0, .38) 45%,
+            rgba(0, 0, 0, .82) 100%);
+    }
 
     h1,
     h2 {
-        font-size: clamp(2rem, 4vw, 4rem);
         font-weight: 800;
-        letter-spacing: 0;
-        line-height: 1;
-        margin-bottom: 1rem;
+        letter-spacing: -.02em;
+        line-height: 1.05;
+        margin-bottom: .75rem;
     }
 
     .lead {
-        font-size: 1.05rem;
         margin-bottom: 1.5rem;
-        max-width: 440px;
+        max-width: 34rem;
+        opacity: .92;
     }
 
-    .btn {
-        align-self: flex-start;
-        font-weight: 700;
-        padding: .75rem 1.2rem;
-    }
-}
+    .cc_hp_hero_actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .75rem;
+        margin-bottom: 0;
 
-.cc_textile_category_scroll,
-.cc_textile_brand_scroll {
-    display: grid;
-    gap: 1rem;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(118px, 1fr);
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    padding-bottom: .25rem;
-    scroll-snap-type: inline mandatory;
-}
-
-.cc_textile_category_chip,
-.cc_textile_brand_chip {
-    color: inherit;
-    scroll-snap-align: start;
-    text-align: center;
-    text-decoration: none;
-}
-
-.cc_textile_category_chip_image {
-    aspect-ratio: 1;
-    background-position: center;
-    background-size: cover;
-    border-radius: 999px;
-    display: block;
-    margin-bottom: .65rem;
-    width: 100%;
-}
-
-.cc_textile_category_chip span:last-child {
-    display: block;
-    font-size: .92rem;
-    font-weight: 700;
-    line-height: 1.2;
-}
-
-.cc_textile_mega_grid {
-    display: grid;
-    gap: 1rem;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-
-.cc_textile_mega_tile {
-    align-items: end;
-    aspect-ratio: 1 / 1.2;
-    background-position: center;
-    background-size: cover;
-    border-radius: .5rem;
-    color: #fff;
-    display: flex;
-    min-height: 190px;
-    overflow: hidden;
-    padding: 1rem;
-    position: relative;
-    text-decoration: none;
-
-    &::before {
-        background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, .62));
-        content: "";
-        inset: 0;
-        position: absolute;
+        .btn {
+            font-weight: 700;
+        }
     }
 
-    span {
-        font-size: 1.15rem;
-        font-weight: 800;
-        line-height: 1.1;
-        position: relative;
-        z-index: 1;
+    .carousel-indicators {
+        margin-bottom: .75rem;
     }
 }
 
-.cc_textile_mega_tile_large {
-    aspect-ratio: auto;
-    grid-column: span 2;
-    grid-row: span 2;
-}
+@media (min-width: 768px) {
+    .cc_hp_hero {
+        .carousel-item > .container {
+            align-items: center;
+            min-height: 580px;
+        }
 
-.cc_textile_product_rail {
-    .s_dynamic_snippet_title {
-        h2 {
-            font-weight: 800;
-            letter-spacing: 0;
+        .o_we_bg_filter {
+            background-image: linear-gradient(90deg,
+                rgba(0, 0, 0, .72) 0%,
+                rgba(0, 0, 0, .42) 45%,
+                rgba(0, 0, 0, .1) 100%);
         }
     }
 }
 
-.cc_textile_brand_scroll {
-    grid-auto-columns: minmax(132px, 1fr);
-}
-
-.cc_textile_brand_chip {
-    align-items: center;
-    aspect-ratio: 2.2 / 1;
-    border: 1px solid rgba(0, 0, 0, .12);
-    border-radius: .5rem;
-    display: flex;
-    font-weight: 800;
-    justify-content: center;
-    padding: 1rem;
-}
-
-.cc_textile_work_grid {
-    display: grid;
-    gap: .75rem;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-
-    a {
-        align-items: center;
-        border: 1px solid rgba(0, 0, 0, .12);
-        border-radius: .5rem;
-        color: inherit;
-        display: flex;
-        font-weight: 800;
-        justify-content: center;
-        min-height: 72px;
-        padding: 1rem;
-        text-align: center;
-        text-decoration: none;
+@media (max-width: 575.98px) {
+    .cc_hp_hero .cc_hp_hero_actions .btn {
+        flex: 1 1 100%;
     }
 }
 
-.cc_textile_promo_grid {
-    display: grid;
-    gap: 1rem;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.cc_textile_promo_tile {
-    background-position: center;
-    background-size: cover;
-    border-radius: .5rem;
-    color: #fff;
+// -----------------------------------------------------------------------------
+// Trust strip
+// -----------------------------------------------------------------------------
+.cc_hp_trust_item {
+    align-items: center;
     display: flex;
     flex-direction: column;
-    justify-content: end;
-    min-height: 280px;
+    gap: .5rem;
+    text-align: center;
+}
+
+.cc_hp_trust_icon {
+    align-items: center;
+    background-color: rgba(0, 0, 0, .05);
+    border-radius: 50%;
+    color: var(--o-color-5, #212529);
+    display: inline-flex;
+    flex: 0 0 auto;
+    font-size: 1.1rem;
+    height: 2.75rem;
+    justify-content: center;
+    width: 2.75rem;
+}
+
+.cc_hp_trust_label {
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    line-height: 1.25;
+}
+
+// -----------------------------------------------------------------------------
+// Image tiles (categories / collections)
+// -----------------------------------------------------------------------------
+.cc_hp_tile {
+    border-radius: .75rem;
+    color: #fff;
+    display: block;
     overflow: hidden;
-    padding: 1.25rem;
     position: relative;
     text-decoration: none;
 
-    &::before {
-        background: linear-gradient(180deg, rgba(0, 0, 0, .04), rgba(0, 0, 0, .68));
+    &::after {
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, .75) 100%);
         content: "";
         inset: 0;
+        pointer-events: none;
         position: absolute;
+    }
+
+    img {
+        aspect-ratio: 3 / 4;
+        display: block;
+        height: 100%;
+        object-fit: cover;
+        transition: transform .5s ease;
+        width: 100%;
+    }
+
+    &:hover img {
+        transform: scale(1.06);
+    }
+}
+
+.cc_hp_tile_label {
+    bottom: .8rem;
+    color: #fff;
+    font-size: .95rem;
+    font-weight: 700;
+    left: .9rem;
+    line-height: 1.15;
+    position: absolute;
+    right: .9rem;
+    z-index: 1;
+}
+
+.cc_hp_tile_sub {
+    display: block;
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: .04em;
+    margin-top: .15rem;
+    opacity: .85;
+    text-transform: uppercase;
+}
+
+// Wide "collection" cards inside a rail.
+.cc_hp_wide {
+    width: 78vw;
+
+    img {
+        aspect-ratio: 16 / 10;
+    }
+
+    .cc_hp_tile_label {
+        font-size: 1.15rem;
+    }
+}
+
+@media (min-width: 768px) {
+    .cc_hp_wide {
+        width: 22rem;
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Fabric circles
+// -----------------------------------------------------------------------------
+// `a.…` + the section class outrank the theme's link colour, so the caption
+// reads as a label rather than as a link.
+.cc_hp_fabrics a.cc_hp_circle,
+.cc_hp_fabrics a.cc_hp_circle:hover,
+.cc_hp_fabrics a.cc_hp_circle span {
+    color: inherit;
+}
+
+.cc_hp_circle {
+    color: inherit;
+    display: block;
+    text-align: center;
+    text-decoration: none;
+    width: 30vw;
+
+    img {
+        aspect-ratio: 1;
+        border-radius: 50%;
+        box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .1);
+        display: block;
+        margin-bottom: .6rem;
+        object-fit: cover;
+        transition: transform .35s ease;
+        width: 100%;
+    }
+
+    &:hover img {
+        transform: translateY(-.2rem);
+    }
+
+    span {
+        display: block;
+        font-size: .85rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+}
+
+@media (min-width: 768px) {
+    .cc_hp_circle {
+        width: 9.5rem;
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Offer banner
+// -----------------------------------------------------------------------------
+.cc_hp_offer_card {
+    border-radius: 1rem;
+    overflow: hidden;
+    padding: 1.5rem;
+    position: relative;
+
+    h3 {
+        font-size: clamp(1.25rem, 4.4vw, 1.75rem);
+        font-weight: 800;
+        letter-spacing: -.01em;
+        margin-bottom: .5rem;
+    }
+
+    p {
+        margin-bottom: 1.25rem;
+        max-width: 32rem;
+        opacity: .85;
+    }
+
+    // Soft glow, purely decorative.
+    &::before {
+        background: rgba(255, 255, 255, .18);
+        border-radius: 50%;
+        content: "";
+        filter: blur(40px);
+        height: 12rem;
+        position: absolute;
+        right: -3rem;
+        top: -5rem;
+        width: 12rem;
     }
 
     > * {
         position: relative;
         z-index: 1;
     }
+}
 
-    strong {
-        display: block;
-        font-size: 1.6rem;
-        line-height: 1.05;
-        margin-bottom: .35rem;
+.cc_hp_offer_badge {
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .1em;
+    margin-bottom: .85rem;
+    text-transform: uppercase;
+}
+
+// -----------------------------------------------------------------------------
+// "Built for your business" feature rows
+// -----------------------------------------------------------------------------
+.cc_hp_feature {
+    display: flex;
+    gap: 1rem;
+
+    h4 {
+        font-size: 1rem;
+        font-weight: 700;
+        margin-bottom: .25rem;
+    }
+
+    p {
+        font-size: .9rem;
+        margin-bottom: 0;
+        opacity: .75;
     }
 }
 
-@media (max-width: 767.98px) {
-    .cc_textile_section_header {
+.cc_hp_feature_icon {
+    align-items: center;
+    background-color: var(--body-bg, #fff);
+    border-radius: 50%;
+    box-shadow: 0 .15rem .5rem rgba(0, 0, 0, .08);
+    color: var(--o-color-5, #212529);
+    display: inline-flex;
+    flex: 0 0 auto;
+    font-size: 1.15rem;
+    height: 3rem;
+    justify-content: center;
+    width: 3rem;
+}
+
+// -----------------------------------------------------------------------------
+// "How it works" steps
+// -----------------------------------------------------------------------------
+.cc_hp_steps {
+    display: grid;
+    gap: 1.5rem;
+    position: relative;
+
+    // Connector running behind the numbers.
+    &::before {
+        background: currentColor;
+        bottom: 1.5rem;
+        content: "";
+        left: 1.375rem;
+        opacity: .15;
+        position: absolute;
+        top: 1.5rem;
+        width: 2px;
+    }
+}
+
+.cc_hp_step {
+    align-items: center;
+    display: flex;
+    gap: 1rem;
+
+    h4 {
+        font-size: 1rem;
+        font-weight: 700;
+        margin-bottom: .15rem;
+    }
+
+    p {
+        font-size: .88rem;
+        margin-bottom: 0;
+        opacity: .75;
+    }
+}
+
+.cc_hp_step_no {
+    align-items: center;
+    background-color: var(--o-color-5, #212529);
+    border-radius: 50%;
+    color: var(--white, #fff);
+    display: inline-flex;
+    flex: 0 0 auto;
+    font-weight: 700;
+    height: 2.75rem;
+    justify-content: center;
+    position: relative;
+    width: 2.75rem;
+    z-index: 1;
+}
+
+@media (min-width: 768px) {
+    .cc_hp_steps {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+
+        &::before {
+            bottom: auto;
+            height: 2px;
+            left: 12.5%;
+            right: 12.5%;
+            top: 1.375rem;
+            width: auto;
+        }
+    }
+
+    .cc_hp_step {
         align-items: center;
-        margin-bottom: 1rem;
-    }
-
-    .cc_textile_campaign_slide,
-    .cc_textile_campaign_content {
-        min-height: 420px;
-    }
-
-    .cc_textile_campaign_slide::before {
-        background: linear-gradient(180deg, rgba(0, 0, 0, .08), rgba(0, 0, 0, .72));
-    }
-
-    .cc_textile_campaign_content {
-        justify-content: end;
-        max-width: none;
-        padding-bottom: 3.5rem;
-
-        h1,
-        h2 {
-            font-size: 2.25rem;
-        }
-
-        .lead {
-            font-size: .98rem;
-        }
-    }
-
-    .cc_textile_category_scroll {
-        grid-auto-columns: 86px;
-    }
-
-    .cc_textile_category_chip span:last-child {
-        font-size: .78rem;
-    }
-
-    .cc_textile_mega_grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .cc_textile_mega_tile,
-    .cc_textile_mega_tile_large {
-        aspect-ratio: 1 / 1.25;
-        grid-column: span 1;
-        grid-row: span 1;
-        min-height: 150px;
-    }
-
-    .cc_textile_brand_scroll {
-        grid-auto-columns: 118px;
-    }
-
-    .cc_textile_work_grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-
-        a {
-            min-height: 60px;
-            padding: .85rem;
-        }
-    }
-
-    .cc_textile_promo_grid {
-        grid-auto-flow: column;
-        grid-auto-columns: 82%;
-        grid-template-columns: none;
-        overflow-x: auto;
-        overscroll-behavior-inline: contain;
-        scroll-snap-type: inline mandatory;
-    }
-
-    .cc_textile_promo_tile {
-        min-height: 260px;
-        scroll-snap-align: start;
+        flex-direction: column;
+        gap: .75rem;
+        text-align: center;
     }
 }
