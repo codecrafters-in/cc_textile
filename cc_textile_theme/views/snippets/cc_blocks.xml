@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Two reusable mobile-first blocks modelled on the client's reference
+        screenshot (a fashion app home screen): a small square banner carousel
+        and a scrolling strip of category tiles.
+
+        Both are plain editable HTML with no server data behind them: images,
+        names and links are typed in the editor, and a tile or a slide is added
+        by duplicating one. They are deliberately named "CC Carousel" / "CC
+        Category" so they are easy to find in the Blocks panel.
+
+        The existing homepage blocks (Textile Hero Carousel, Textile Fabric
+        Rail) are untouched and still available — these sit alongside them.
+    -->
+
+    <!-- ==================================================================
+         CC Carousel - small square banner slider
+         ==================================================================
+
+         Structure is not free-form. Odoo's own carousel options (Add Slide,
+         Remove Slide, arrows, indicators, autoplay, per-slide background and
+         filter) are bound in website/static/src/builder/plugins/options/
+         carousel_option_plugin.js to:
+
+             wrapper : ".s_carousel_wrapper, ..."   on the <section>
+             carousel: applyTo ":scope > .carousel" — a DIRECT child
+             slides  : ".s_carousel .carousel-item"
+
+         So the section keeps `s_carousel_wrapper`, the slider keeps
+         `s_carousel`, and the slider must stay a direct child of the section:
+         wrapping it in a `.container` would silently drop every one of those
+         options. The phone-width look is done with max-width in SCSS instead.
+         The result is a fully-optioned carousel with no custom JS.
+    -->
+    <template id="s_cc_carousel" name="CC Carousel">
+        <section class="s_carousel_wrapper s_cc_carousel_wrapper pt24 pb24"
+                 data-snippet="s_cc_carousel" data-name="CC Carousel">
+            <t t-set="uniq" t-value="datetime.datetime.now().microsecond"/>
+            <div t-attf-id="ccCarousel{{uniq}}"
+                 class="s_carousel s_cc_carousel carousel slide"
+                 data-bs-ride="true" data-bs-interval="6000">
+                <div class="carousel-inner">
+                    <div class="carousel-item active oe_img_bg o_bg_img_center o_cc o_cc5"
+                         style="background-image: url('/cc_textile_homepage/static/src/img/cat-3piece-sets.jpg');"
+                         data-name="Slide">
+                        <div class="o_we_bg_filter"/>
+                        <div class="s_cc_carousel_content">
+                            <p class="s_cc_carousel_eyebrow">Festivals of India</p>
+                            <h2 class="s_cc_carousel_title">The Rakhi Shop</h2>
+                            <p class="s_cc_carousel_lead">Style showdown</p>
+                            <p class="s_cc_carousel_text">Out-style your favourite family critic.</p>
+                            <p class="s_cc_carousel_actions">
+                                <a href="/shop" class="btn btn-primary btn-sm">Shop the edit</a>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="carousel-item oe_img_bg o_bg_img_center o_cc o_cc5"
+                         style="background-image: url('/cc_textile_homepage/static/src/img/cat-sarees.jpg');"
+                         data-name="Slide">
+                        <div class="o_we_bg_filter"/>
+                        <div class="s_cc_carousel_content">
+                            <p class="s_cc_carousel_eyebrow">New season</p>
+                            <h2 class="s_cc_carousel_title">Festive Sarees</h2>
+                            <p class="s_cc_carousel_lead">Silk, georgette, organza</p>
+                            <p class="s_cc_carousel_text">Book the season before it starts.</p>
+                            <p class="s_cc_carousel_actions">
+                                <a href="/shop" class="btn btn-primary btn-sm">Explore</a>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="carousel-item oe_img_bg o_bg_img_center o_cc o_cc5"
+                         style="background-image: url('/cc_textile_homepage/static/src/img/cat-kurtis.jpg');"
+                         data-name="Slide">
+                        <div class="o_we_bg_filter"/>
+                        <div class="s_cc_carousel_content">
+                            <p class="s_cc_carousel_eyebrow">Everyday wear</p>
+                            <h2 class="s_cc_carousel_title">Kurti Store</h2>
+                            <p class="s_cc_carousel_lead">Rayon, cotton, printed</p>
+                            <p class="s_cc_carousel_text">Ready stock, dispatched in 48 hours.</p>
+                            <p class="s_cc_carousel_actions">
+                                <a href="/shop" class="btn btn-primary btn-sm">Shop kurtis</a>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                <button class="carousel-control-prev o_not_editable" contenteditable="false"
+                        type="button" t-attf-data-bs-target="#ccCarousel{{uniq}}"
+                        data-bs-slide="prev" aria-label="Previous" title="Previous">
+                    <span class="carousel-control-prev-icon" aria-hidden="true"/>
+                    <span class="visually-hidden">Previous</span>
+                </button>
+                <button class="carousel-control-next o_not_editable" contenteditable="false"
+                        type="button" t-attf-data-bs-target="#ccCarousel{{uniq}}"
+                        data-bs-slide="next" aria-label="Next" title="Next">
+                    <span class="carousel-control-next-icon" aria-hidden="true"/>
+                    <span class="visually-hidden">Next</span>
+                </button>
+                <div class="carousel-indicators o_not_editable">
+                    <button type="button" t-attf-data-bs-target="#ccCarousel{{uniq}}"
+                            data-bs-slide-to="0" class="active" aria-label="Carousel indicator"/>
+                    <button type="button" t-attf-data-bs-target="#ccCarousel{{uniq}}"
+                            data-bs-slide-to="1" aria-label="Carousel indicator"/>
+                    <button type="button" t-attf-data-bs-target="#ccCarousel{{uniq}}"
+                            data-bs-slide-to="2" aria-label="Carousel indicator"/>
+                </div>
+            </div>
+        </section>
+    </template>
+
+    <!-- ==================================================================
+         CC Category - scrolling strip of clickable category tiles
+         ==================================================================
+
+         Every tile is one `.s_cc_category_item` anchor: an image and a name,
+         both edited in place, pointing anywhere the editor types. Adding a
+         sixth category means duplicating a tile and retyping it — the clone,
+         delete and drag-to-reorder handles come from the dropzone_selector /
+         is_movable_selector declared in
+         static/src/website_builder/cc_category_option_plugin.js, which is the
+         same mechanism core uses for its own repeatable rows.
+
+         `data-name` is what the editor prints above the selected tile, so it
+         reads "Category" rather than the tag name.
+    -->
+    <template id="s_cc_category" name="CC Category">
+        <section class="s_cc_category s_cc_category_rounded pt24 pb16"
+                 data-snippet="s_cc_category" data-name="CC Category">
+            <div class="container">
+                <div class="s_cc_category_rail">
+                    <a href="/shop" class="s_cc_category_item" data-name="Category">
+                        <span class="s_cc_category_media">
+                            <img src="/cc_textile_homepage/static/src/img/cat-kurtis.jpg"
+                                 class="img" alt="Kurtis"/>
+                        </span>
+                        <span class="s_cc_category_label">Kurtis</span>
+                    </a>
+                    <a href="/shop" class="s_cc_category_item" data-name="Category">
+                        <span class="s_cc_category_media">
+                            <img src="/cc_textile_homepage/static/src/img/cat-sarees.jpg"
+                                 class="img" alt="Sarees"/>
+                        </span>
+                        <span class="s_cc_category_label">Sarees</span>
+                    </a>
+                    <a href="/shop" class="s_cc_category_item" data-name="Category">
+                        <span class="s_cc_category_media">
+                            <img src="/cc_textile_homepage/static/src/img/cat-3piece-sets.jpg"
+                                 class="img" alt="3 Piece Sets"/>
+                        </span>
+                        <span class="s_cc_category_label">3 Piece Sets</span>
+                    </a>
+                    <a href="/shop" class="s_cc_category_item" data-name="Category">
+                        <span class="s_cc_category_media">
+                            <img src="/cc_textile_homepage/static/src/img/cat-fabrics.jpg"
+                                 class="img" alt="Fabrics"/>
+                        </span>
+                        <span class="s_cc_category_label">Fabrics</span>
+                    </a>
+                    <a href="/shop" class="s_cc_category_item" data-name="Category">
+                        <span class="s_cc_category_media">
+                            <img src="/cc_textile_homepage/static/src/img/fabric-rayon.jpg"
+                                 class="img" alt="Rayon"/>
+                        </span>
+                        <span class="s_cc_category_label">Rayon</span>
+                    </a>
+                    <a href="/shop" class="s_cc_category_item" data-name="Category">
+                        <span class="s_cc_category_media">
+                            <img src="/cc_textile_homepage/static/src/img/fabric-georgette.jpg"
+                                 class="img" alt="Georgette"/>
+                        </span>
+                        <span class="s_cc_category_label">Georgette</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+    </template>
+
+    <!-- Both blocks in the editor's Blocks panel, named so a search for "cc"
+         turns up exactly these two. -->
+    <template id="cc_blocks_snippets" inherit_id="website.snippets"
+              name="CC Textile Blocks">
+        <xpath expr="//snippets[@id='snippet_structure']" position="inside">
+            <t t-snippet="cc_textile_theme.s_cc_carousel"
+               string="CC Carousel"
+               group="intro"
+               t-thumbnail="/website/static/src/img/snippets_thumbs/s_banner.svg">
+                <keywords>cc, carousel, slider, banner, square, offer, promo, mobile</keywords>
+            </t>
+            <t t-snippet="cc_textile_theme.s_cc_category"
+               string="CC Category"
+               group="catalog"
+               t-thumbnail="/website/static/src/img/snippets_thumbs/s_picture.svg">
+                <keywords>cc, category, tiles, rail, scroll, swipe, shop by, mobile</keywords>
+            </t>
+        </xpath>
+    </template>
+</odoo>

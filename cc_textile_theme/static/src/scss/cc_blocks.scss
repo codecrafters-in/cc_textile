@@ -1,0 +1,235 @@
+//==============================================================================
+// CC Carousel + CC Category — the two mobile-first blocks from the client's
+// reference screenshot. Markup in views/snippets/cc_blocks.xml.
+//==============================================================================
+// Palette-driven like the rest of the theme: `var(--primary)`, never `--bs-*`
+// (Odoo's frontend does not define the Bootstrap ones).
+
+// ==============================================================================
+// CC Carousel — small square banner slider
+// ==============================================================================
+// Phone-width on every screen: the reference is a phone and the block is meant
+// to read the same on a desktop, so it is capped and centred rather than
+// stretched across the page. The cap lives here and NOT as a Bootstrap
+// `.container` in the markup, because Odoo binds the carousel options with
+// `applyTo: ":scope > .carousel"` — an extra wrapper element would cost the
+// block its Add Slide / arrows / autoplay options.
+.s_cc_carousel {
+    max-width: 520px;
+    margin-inline: auto;
+
+    .carousel-item {
+        // The reference banner measures 642x645: square.
+        aspect-ratio: 1;
+        border-radius: 1rem;
+        overflow: hidden;
+    }
+
+    // Copy sits at the bottom of the square, over a wash that keeps it legible
+    // on any photo. Kept on `.o_we_bg_filter` so the builder's per-slide
+    // "Filter" option can still tune it.
+    .o_we_bg_filter {
+        background-image: linear-gradient(
+            180deg,
+            rgba(0, 0, 0, 0) 35%,
+            rgba(0, 0, 0, .58) 78%,
+            rgba(0, 0, 0, .72) 100%
+        );
+    }
+
+    .s_cc_carousel_content {
+        position: absolute;
+        inset-inline: 0;
+        bottom: 0;
+        padding: 1.25rem 1.25rem 2.75rem; // room for the indicators
+        color: #fff;
+        text-align: start;
+    }
+
+    // Typography ladder from the reference: a quiet eyebrow, a loud title,
+    // then two supporting lines.
+    .s_cc_carousel_eyebrow {
+        margin-bottom: .15rem;
+        font-size: .72rem;
+        font-weight: 600;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        opacity: .85;
+    }
+
+    .s_cc_carousel_title {
+        margin-bottom: .25rem;
+        font-size: clamp(1.6rem, 7vw, 2.15rem);
+        font-weight: 700;
+        line-height: 1.05;
+        letter-spacing: .02em;
+        text-transform: uppercase;
+        color: #fff;
+    }
+
+    .s_cc_carousel_lead {
+        margin-bottom: .1rem;
+        font-size: .95rem;
+        font-weight: 600;
+    }
+
+    .s_cc_carousel_text {
+        margin-bottom: .6rem;
+        font-size: .82rem;
+        opacity: .85;
+    }
+
+    .s_cc_carousel_actions {
+        margin-bottom: 0;
+    }
+
+    // Dots overlaid on the image, as in the reference, instead of pushing the
+    // card taller.
+    .carousel-indicators {
+        margin-bottom: .85rem;
+
+        [data-bs-target] {
+            width: 6px;
+            height: 6px;
+            border: 0;
+            border-radius: 50%;
+            opacity: .45;
+        }
+
+        .active {
+            opacity: 1;
+        }
+    }
+
+    // Arrows are a desktop affordance; on a phone the block is swiped.
+    .carousel-control-prev,
+    .carousel-control-next {
+        width: 12%;
+        opacity: 0;
+        transition: opacity .2s ease;
+    }
+
+    &:hover .carousel-control-prev,
+    &:hover .carousel-control-next,
+    .carousel-control-prev:focus-visible,
+    .carousel-control-next:focus-visible {
+        opacity: .9;
+    }
+}
+
+// ==============================================================================
+// CC Category — scrolling strip of clickable tiles
+// ==============================================================================
+.s_cc_category_rail {
+    display: grid;
+    grid-auto-flow: column;
+    // Four tiles across the viewport, so the fifth is half-visible and the
+    // strip reads as scrollable without an arrow.
+    grid-auto-columns: calc((100% - 3 * .75rem) / 4);
+    gap: .75rem;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    padding-bottom: .25rem;
+    scroll-snap-type: inline proximity;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+
+    > * {
+        scroll-snap-align: start;
+    }
+
+    // Desktop keeps the phone proportions: fixed-width tiles, centred, and no
+    // scrolling at all once they all fit.
+    @include media-breakpoint-up(md) {
+        grid-auto-columns: 104px;
+        justify-content: center;
+    }
+}
+
+.s_cc_category_per_3 .s_cc_category_rail {
+    grid-auto-columns: calc((100% - 2 * .75rem) / 3);
+
+    @include media-breakpoint-up(md) {
+        grid-auto-columns: 128px;
+    }
+}
+
+.s_cc_category_per_5 .s_cc_category_rail {
+    grid-auto-columns: calc((100% - 4 * .75rem) / 5);
+
+    @include media-breakpoint-up(md) {
+        grid-auto-columns: 88px;
+    }
+}
+
+.s_cc_category_item {
+    display: block;
+    color: inherit;
+    text-align: center;
+    text-decoration: none;
+
+    &:hover,
+    &:focus {
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .s_cc_category_media {
+        display: block;
+        margin-bottom: .4rem;
+        overflow: hidden;
+        background-color: rgba(var(--primary-rgb), .06);
+    }
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform .35s ease;
+    }
+
+    &:hover img {
+        transform: scale(1.06);
+    }
+}
+
+.s_cc_category_label {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: .78rem;
+    font-weight: 500;
+    line-height: 1.25;
+}
+
+// ---- Tile shapes (the "Tile Shape" option) -----------------------------------
+.s_cc_category_rounded .s_cc_category_media {
+    aspect-ratio: 1;
+    border-radius: .85rem;
+}
+
+.s_cc_category_circle .s_cc_category_media {
+    aspect-ratio: 1;
+    border-radius: 50%;
+}
+
+.s_cc_category_portrait .s_cc_category_media {
+    aspect-ratio: 3 / 4;
+    border-radius: .85rem;
+}
+
+// Cut-out product shots, as in the reference: no frame, no crop, no tint.
+.s_cc_category_bare .s_cc_category_media {
+    aspect-ratio: 1;
+    border-radius: 0;
+    background-color: transparent;
+
+    img {
+        object-fit: contain;
+    }
+}

@@ -17,7 +17,7 @@ The theme only restyles and arranges existing pieces; it does not fork business 
 price-hiding, image watermarking, the B2B approval gate, set/bundle selectors and the "Order Now"
 checkout keep working exactly as before.
     """,
-    "version": "19.0.1.4.0",
+    "version": "19.0.1.5.0",
     "category": "Website/Website",
     "license": "LGPL-3",
     "author": "CodeCrafters",
@@ -36,6 +36,7 @@ checkout keep working exactly as before.
         "data/design_of_day_data.xml",
         "views/bottom_nav_views.xml",
         "views/snippets/design_of_day_templates.xml",
+        "views/snippets/cc_blocks.xml",
         "views/snippets/snippets.xml",
         "views/layout.xml",
         "views/translate_widget.xml",
@@ -56,6 +57,8 @@ checkout keep working exactly as before.
             # horizontal / vertical). Frontend so it shows in the editor iframe
             # and on the live site.
             "cc_textile_theme/static/src/scss/key_images.scss",
+            # CC Carousel + CC Category blocks (views/snippets/cc_blocks.xml).
+            "cc_textile_theme/static/src/scss/cc_blocks.scss",
             "cc_textile_theme/static/src/js/bottom_nav.js",
             # Design Grid: extends the dynamic-snippet search domain with the
             # "Show variants" toggle (runs on the frontend and in the editor iframe).

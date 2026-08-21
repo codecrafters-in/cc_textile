@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="cc_textile_theme.CcCategoryShapeOption">
+    <BuilderRow label.translate="Tile Shape">
+        <BuilderSelect>
+            <BuilderSelectItem classAction="'s_cc_category_rounded'">Rounded square</BuilderSelectItem>
+            <BuilderSelectItem classAction="'s_cc_category_circle'">Circle</BuilderSelectItem>
+            <BuilderSelectItem classAction="'s_cc_category_portrait'">Portrait</BuilderSelectItem>
+            <BuilderSelectItem classAction="'s_cc_category_bare'">No frame</BuilderSelectItem>
+        </BuilderSelect>
+    </BuilderRow>
+</t>
+
+<t t-name="cc_textile_theme.CcCategorySizeOption">
+    <BuilderRow label.translate="Tiles per Screen">
+        <BuilderSelect>
+            <BuilderSelectItem classAction="'s_cc_category_per_3'">3</BuilderSelectItem>
+            <BuilderSelectItem classAction="''">4</BuilderSelectItem>
+            <BuilderSelectItem classAction="'s_cc_category_per_5'">5</BuilderSelectItem>
+        </BuilderSelect>
+    </BuilderRow>
+</t>
+
+</templates>
