@@ -17,7 +17,7 @@
     -->
     <template id="s_cc_design_grid" name="Design Grid">
         <section data-snippet="s_cc_design_grid"
-                 class="s_cc_design_grid s_dynamic_snippet s_dynamic o_dynamic_snippet_empty pt64 pb64"
+                 class="s_cc_design_grid s_dynamic_snippet s_dynamic o_dynamic_snippet_empty cc_ar_3x4 pt64 pb64"
                  data-custom-template-data="{}">
             <div class="s_dynamic_snippet_container container">
                 <div class="row s_nb_column_fixed">

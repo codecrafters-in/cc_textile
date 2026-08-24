@@ -117,28 +117,138 @@ class CcWpReports(models.Model):
     # Number helpers
     # ------------------------------------------------------------------
     @api.model
+    def _default_dial_code(self):
+        """Dialling code to assume when a number carries no country code.
+
+        Comes from the WhatsApp account's *Default Country Code*, falling back
+        to the company country and finally to India.
+        """
+        account = self.env["cc.wp.account"].sudo()._get_default_account()
+        digits = "".join(ch for ch in (account.default_country_code or "") if ch.isdigit())
+        if digits:
+            return digits
+        company_code = self.env.company.country_id.phone_code
+        return str(company_code) if company_code else "91"
+
+    @api.model
+    def _dial_code_region(self, dial_code):
+        """ISO code of the country owning ``dial_code``, as a parser hint."""
+        try:
+            phone_code = int(dial_code)
+        except (TypeError, ValueError):
+            return False
+        country = self.env["res.country"].sudo().search(
+            [("phone_code", "=", phone_code)], limit=1
+        )
+        return country.code or False
+
+    @staticmethod
+    def _is_e164(number):
+        return bool(number) and number.startswith("+") and number[1:].isdigit()
+
+    @api.model
     def _split_number(self, number):
-        """Split an E.164 number into ('+CC', 'national') for Interakt."""
+        """Split a number into ('+CC', 'national') for Interakt.
+
+        A number with no country code is read as local and gets the default
+        dialling code: Interakt rejects a payload whose ``countryCode`` is
+        empty (``{"countryCode": false, "phoneNumber": "8460300889"}``).
+        """
         number = (number or "").strip()
         if not number:
             return (False, False)
+        dial_code = self._default_dial_code()
         try:
             import phonenumbers
 
-            parsed = phonenumbers.parse(number, None)
+            parsed = phonenumbers.parse(number, self._dial_code_region(dial_code) or None)
             return ("+%d" % parsed.country_code, str(parsed.national_number))
         except Exception:  # noqa: BLE001
             digits = "".join(ch for ch in number if ch.isdigit())
+            if not digits:
+                return (False, False)
             if number.startswith("+") and len(digits) > 10:
                 return ("+" + digits[:-10], digits[-10:])
-            return (False, digits or False)
+            if digits.startswith(dial_code) and len(digits) > len(dial_code):
+                return ("+" + dial_code, digits[len(dial_code):])
+            return ("+" + dial_code, digits.lstrip("0") or digits)
 
     @api.model
     def _normalize_number(self, raw):
-        formatted = phone_validation.phone_format(
-            raw, False, False, force_format="E164", raise_exception=False
-        )
-        return formatted or False
+        """E.164 for ``raw`` using the account's default dialling code."""
+        return self._to_e164(raw)
+
+    @api.model
+    def _to_e164(self, raw, dial_code=None, region=None):
+        """Best-effort E.164 for a number a human typed, or ``False``.
+
+        Customers leave the country code off ("8460300889"), and
+        ``phone_format`` hands the input straight back when it cannot parse it
+        -- that is what ``raise_exception=False`` does -- so the bare number
+        used to travel all the way to Interakt and be rejected. Retry a
+        local-looking number against ``dial_code`` (the account default when
+        not given) before giving up, and never return anything but E.164.
+        """
+        raw = (raw or "").strip()
+        if not raw:
+            return False
+        dial_code = "".join(ch for ch in (dial_code or "") if ch.isdigit()) or self._default_dial_code()
+        region = region or self._dial_code_region(dial_code)
+        digits = "".join(ch for ch in raw if ch.isdigit())
+        # As typed (local region as the hint), then -- only when the digits
+        # already open with the local dialling code -- as a number that lost
+        # its "+", and finally as a purely local number. Without a "+" the
+        # number is read as local: taking any digit string as international
+        # would turn a mistyped "98765432320" into an Iranian (+98) number and
+        # send the code to a stranger.
+        candidates = [(raw, region)]
+        if digits and not raw.startswith("+"):
+            if digits.startswith(dial_code) and len(digits) > len(dial_code):
+                candidates.append(("+" + digits, False))
+            candidates.append(("+%s%s" % (dial_code, digits.lstrip("0") or digits), False))
+        for candidate, hint in candidates:
+            # ``raise_exception=True`` is the only way to tell a formatted
+            # number from an unparseable one: with it False the helper returns
+            # the candidate unchanged, which for "+9112345" already looks like
+            # E.164. Odoo core guards ``_phone_format_number`` the same way.
+            try:
+                formatted = phone_validation.phone_format(
+                    candidate, hint, False, force_format="E164", raise_exception=True
+                )
+            except UserError:
+                continue
+            if self._is_e164(formatted):
+                return formatted
+        # Nothing validated. Keep the digits with a country code anyway when the
+        # length is at least plausible -- ``phonenumbers`` metadata lags newly
+        # allocated mobile ranges, so "not valid" is not always "not real".
+        if not digits:
+            return False
+        if raw.startswith("+") or (digits.startswith(dial_code) and len(digits) > len(dial_code)):
+            fallback = "+" + digits
+        else:
+            fallback = "+%s%s" % (dial_code, digits.lstrip("0") or digits)
+        return fallback if self._is_possible(fallback) else False
+
+    @staticmethod
+    def _is_possible(number):
+        """Whether ``number`` is a possible *mobile* length for its country.
+
+        Deliberately weaker than ``is_valid_number``, which checks the prefix
+        against metadata that lags newly allocated ranges -- a real number can
+        fail that. A number of the wrong length for a mobile ("98765432320",
+        eleven digits) is a typo, and WhatsApp only reaches mobiles anyway.
+        Passes everything when the library is missing.
+        """
+        try:
+            import phonenumbers
+            from phonenumbers import PhoneNumberType
+
+            return phonenumbers.is_possible_number_for_type(
+                phonenumbers.parse(number, None), PhoneNumberType.MOBILE
+            )
+        except Exception:  # noqa: BLE001 - no library / unparseable: do not block
+            return True
 
     def _resolve_number(self, record):
         self.ensure_one()
@@ -309,7 +419,7 @@ class CcWpReports(models.Model):
             if numbers:
                 targets, seen = [], set()
                 for raw in numbers:
-                    normalized = self._normalize_number(raw) or raw
+                    normalized = self._normalize_number(raw)
                     if normalized and normalized not in seen:
                         seen.add(normalized)
                         targets.append(normalized)
@@ -367,7 +477,7 @@ class CcWpReports(models.Model):
         account = account or self.env["cc.wp.account"]._get_default_account()
         if not account:
             raise UserError(_("Configure a WhatsApp (Interakt) account first."))
-        number = self._normalize_number(number) or number
+        number = self._normalize_number(number)
         empty_record = self.env[self.model] if self.model in self.env else self.env["res.partner"]
         var_values = self.variable_ids._get_values(empty_record, dict(values or {}))
         rendered = self._build_payload(number, var_values)

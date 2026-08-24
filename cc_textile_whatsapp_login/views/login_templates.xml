@@ -30,7 +30,8 @@
 
                 <div t-if="whatsapp_step != 'verify'" class="mb-3 field-whatsapp-phone">
                     <label for="whatsapp_phone" class="form-label">WhatsApp Number</label>
-                    <input type="tel" name="whatsapp_phone" t-att-value="whatsapp_phone" id="whatsapp_phone" class="form-control" required="required" placeholder="+91 98765 43210" autocomplete="tel"/>
+                    <input type="tel" name="whatsapp_phone" t-att-value="whatsapp_phone" id="whatsapp_phone" class="form-control" required="required" placeholder="98765 43210" autocomplete="tel"/>
+                    <div class="form-text">Your 10-digit number is enough. Add the country code (+971, +1, ...) only for a number outside India.</div>
                 </div>
 
                 <div t-if="whatsapp_step == 'verify'" class="mb-3 field-whatsapp-code">

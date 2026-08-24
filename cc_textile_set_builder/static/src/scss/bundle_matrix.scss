@@ -173,12 +173,33 @@
         font-family: var(--bs-body-font-family, inherit);
         font-size: 0.8125rem;
         font-weight: 400;
-        white-space: nowrap;
         color: var(--bs-secondary-color, rgba(0, 0, 0, 0.55));
+
+        // "4 pcs/set -" and "1,580 per set" each hold together, but the line
+        // may fold between them. The card clips its overflow, so a single
+        // `nowrap` line lost the tail of the amount on any card too narrow for
+        // the whole phrase -- folding keeps every figure readable instead.
+        > span {
+            white-space: nowrap;
+        }
 
         .cc_textile_tile_bundle_total {
             font-weight: 600;
             color: var(--bs-body-color, inherit);
+        }
+    }
+}
+
+// Dynamic-snippet cards (`.s_dynamic` is on every dynamic snippet section,
+// core's Products block and the theme's Design Grid alike) run 2-6 per row and
+// are markedly narrower than a shop tile, so the pack line is stepped down a
+// notch there -- and once more on phones, where two cards share the viewport.
+.s_dynamic .product_price:has(.cc_textile_tile_bundle_factor) {
+    .cc_textile_tile_bundle_factor {
+        font-size: 0.75rem;
+
+        @include media-breakpoint-down(sm) {
+            font-size: 0.6875rem;
         }
     }
 }

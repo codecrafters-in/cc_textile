@@ -8,7 +8,6 @@ from datetime import timedelta
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessDenied, UserError
 
-from odoo.addons.phone_validation.tools import phone_validation
 
 _logger = logging.getLogger(__name__)
 
@@ -95,31 +94,23 @@ class CCTextileWhatsAppLoginOtp(models.Model):
 
     @api.model
     def normalize_phone(self, phone, country=False):
+        """E.164 for a number typed on the login form, or ``False``.
+
+        Customers type their number bare ("8460300889"), so an entry with no
+        country code is read against the configured default country instead of
+        being passed through -- ``phone_format`` returns its input unchanged
+        when it cannot parse it, which used to leave the "+91" off everywhere
+        downstream (partner lookup by ``phone_sanitized``, and the Interakt
+        payload, which was sent with ``"countryCode": false``).
+        """
         phone = (phone or "").strip()
         if not phone:
             return False
-        country_code = country.code if country else False
-        country_phone_code = country.phone_code if country else False
-        if not country_code:
-            default_country_code = (self._param("default_country_code", "+91") or "+91").lstrip("+")
-            country = self.env["res.country"].sudo().search([("phone_code", "=", default_country_code)], limit=1)
-            country_code = country.code or "IN"
-            country_phone_code = country.phone_code or default_country_code
-        formatted = phone_validation.phone_format(
-            phone,
-            country_code,
-            country_phone_code,
-            force_format="E164",
-            raise_exception=False,
-        )
-        if formatted:
-            return formatted
-        digits = "".join(ch for ch in phone if ch.isdigit())
-        if not digits:
-            return False
-        if phone.startswith("+"):
-            return f"+{digits}"
-        return f"+{country_phone_code}{digits.lstrip('0')}"
+        region = country.code if country else False
+        dial_code = str(country.phone_code) if country and country.phone_code else False
+        if not dial_code:
+            dial_code = (self._param("default_country_code", "+91") or "+91").lstrip("+")
+        return self.env["cc.wp.reports"]._to_e164(phone, dial_code=dial_code, region=region)
 
     @api.model
     def _request_ip(self):
@@ -141,8 +132,21 @@ class CCTextileWhatsAppLoginOtp(models.Model):
 
     @api.model
     def _find_login_partners(self, phone_e164):
-        """Partners whose WhatsApp number matches, as the login resolver sees them."""
-        return self.env["res.partner"].sudo().search([("phone_sanitized", "=", phone_e164)])
+        """Partners whose WhatsApp number matches, as the login resolver sees them.
+
+        ``phone_sanitized`` is the reference, but a contact saved with a bare
+        local number ("8460300889") and no country sanitizes to nothing, so
+        fall back to the digits of phone/mobile -- with and without the country
+        code. Exact matches only: a partial one would hand the account over to
+        whoever shares the tail of the number.
+        """
+        Partner = self.env["res.partner"].sudo()
+        partners = Partner.search([("phone_sanitized", "=", phone_e164)])
+        if partners:
+            return partners
+        _dial_code, national = self.env["cc.wp.reports"]._split_number(phone_e164)
+        terms = [phone_e164] + ([national] if national else [])
+        return Partner.search([("phone_mobile_search", "in", terms)])
 
     def _cc_textile_login_blocked(self, phone_e164):
         """True if a customer on this number has a blocked B2B account, so we
@@ -274,9 +278,9 @@ class CCTextileWhatsAppLoginOtp(models.Model):
     def _resolve_login_user(self):
         self.ensure_one()
         Partner = self.env["res.partner"].sudo()
-        # ``phone_sanitized`` (phone_validation) holds the E.164 number and is the
-        # single source of truth for the WhatsApp login number.
-        partners = Partner.search([("phone_sanitized", "=", self.phone_e164)])
+        # Same lookup the OTP request used, so a number that was classified as
+        # "existing" cannot come back as "no account" once the code checks out.
+        partners = self._find_login_partners(self.phone_e164)
         users = partners.user_ids.filtered(lambda user: user.active)
         if not self._internal_login_allowed():
             if users.filtered(lambda user: user._is_internal()):

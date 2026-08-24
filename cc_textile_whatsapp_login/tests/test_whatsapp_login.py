@@ -164,6 +164,37 @@ class TestWhatsAppLogin(TransactionCase):
         self.assertNotIn("000000", otp.code_hash)
         self.assertEqual(otp.state, "sent")
 
+    def test_normalize_phone_adds_default_country_code(self):
+        for raw in ("8460300889", "+918460300889", "+91 84603 00889",
+                    "918460300889", "08460300889", "0091 8460300889"):
+            self.assertEqual(self.Otp.normalize_phone(raw), "+918460300889", raw)
+        self.assertFalse(self.Otp.normalize_phone(""))
+
+    def test_login_without_country_code_reaches_existing_user(self):
+        # The customer types the 10 digits only; it must resolve to the same
+        # account as "+91 98765 43210" instead of "no account is linked".
+        with patch.object(type(self.Otp), "_send_interakt_message", return_value="msg-1") as send:
+            otp = self.Otp.create_and_send("9876543210", purpose="login")
+
+        send.assert_called_once()
+        self.assertEqual(otp.phone_e164, "+919876543210")
+        self.assertEqual(otp._resolve_login_user(), self.portal_user)
+
+    def test_mistyped_number_is_rejected_without_sending(self):
+        with patch.object(type(self.Otp), "_send_interakt_message", return_value="msg-1") as send:
+            with self.assertRaises(UserError):
+                self.Otp.create_and_send("98765432320", purpose="login")
+        send.assert_not_called()
+
+    def test_login_finds_contact_saved_without_country_code(self):
+        partner = self.env["res.partner"].create({
+            "name": "Bare Number Customer",
+            "phone": "8460300889",
+            "country_id": False,
+        })
+
+        self.assertIn(partner, self.Otp._find_login_partners("+918460300889"))
+
     def test_resend_cooldown_blocks_immediate_resend(self):
         self._create_sent_otp(phone="+919222222222")
 

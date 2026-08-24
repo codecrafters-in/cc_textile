@@ -69,11 +69,11 @@ class ResPartner(models.Model):
         # Already clean E.164.
         if number.startswith("+") and number[1:].isdigit():
             return number
-        digits = "".join(ch for ch in number if ch.isdigit())
-        if not digits:
-            return False
-        if number.startswith("+"):
-            return "+" + digits
+        # A number saved without its country code ("8460300889", or "918460300889"
+        # with the code but no "+") is read against the partner's country.
         country = self.country_id or self.env.company.country_id
-        code = country.phone_code or 91
-        return "+%s%s" % (code, digits.lstrip("0"))
+        return self.env["cc.wp.reports"]._to_e164(
+            number,
+            dial_code=str(country.phone_code) if country.phone_code else False,
+            region=country.code or False,
+        )

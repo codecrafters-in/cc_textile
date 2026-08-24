@@ -34,6 +34,46 @@ class TestWhatsAppEngine(TransactionCase):
         self.assertEqual(cc, "+91")
         self.assertEqual(national, "9876543210")
 
+    def test_split_number_without_country_code(self):
+        # Interakt rejects {"countryCode": false, ...}, so a bare local number
+        # must still come back with the account's dialling code.
+        cc, national = self.env["cc.wp.reports"]._split_number("8460300889")
+        self.assertEqual(cc, "+91")
+        self.assertEqual(national, "8460300889")
+
+    def test_normalize_number_variants(self):
+        Reports = self.env["cc.wp.reports"]
+        for raw in ("8460300889", "+918460300889", "+91 84603 00889",
+                    "918460300889", "08460300889", "0091 8460300889"):
+            self.assertEqual(Reports._normalize_number(raw), "+918460300889", raw)
+        self.assertEqual(Reports._normalize_number("+971501234567"), "+971501234567")
+        self.assertFalse(Reports._normalize_number(""))
+        self.assertFalse(Reports._normalize_number("no digits here"))
+
+    def test_normalize_number_rejects_typos(self):
+        Reports = self.env["cc.wp.reports"]
+        # Eleven digits is not a local mobile, and must not be re-read as an
+        # international number either -- "+98765432320" is a valid *Iranian*
+        # number, so guessing would send the code to a stranger.
+        self.assertFalse(Reports._normalize_number("98765432320"))
+        self.assertFalse(Reports._normalize_number("12345"))
+
+    def test_send_to_number_without_country_code(self):
+        with patch(SEND_PATH, return_value="uid-1") as send:
+            message = self.otp_report.send_to_number("8460300889", values={"code": "591441", "minutes": 5})
+        self.assertEqual(message.state, "sent")
+        payload = send.call_args[0][0]
+        self.assertEqual(payload["countryCode"], "+91")
+        self.assertEqual(payload["phoneNumber"], "8460300889")
+
+    def test_partner_number_saved_without_country_code(self):
+        partner = self.env["res.partner"].create({
+            "name": "Bare Number",
+            "phone": "8460300889",
+            "country_id": self.env.ref("base.in").id,
+        })
+        self.assertEqual(partner._whatsapp_phone(), "+918460300889")
+
     # ------------------------------------------------------------------
     # Rendering
     # ------------------------------------------------------------------

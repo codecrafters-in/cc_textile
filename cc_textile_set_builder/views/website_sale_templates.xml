@@ -266,12 +266,15 @@
                 t-if="cc_textile_tile_split and (template_price_vals['price_reduce'] or not website.prevent_zero_price_sale)"
                 class="cc_textile_tile_bundle_factor"
             >
-                <t t-out="cc_textile_tile_bundle._cc_textile_format_matrix_qty(cc_textile_tile_pcs)"/> pcs/set &#183;
-                <span
+                <!-- Two halves, each unbreakable (see the SCSS): on a narrow
+                     card the line folds at the separator instead of being
+                     clipped mid-amount. -->
+                <span class="cc_textile_bundle_factor_pcs"><t t-out="cc_textile_tile_bundle._cc_textile_format_matrix_qty(cc_textile_tile_pcs)"/> pcs/set &#183;</span>
+                <span class="cc_textile_bundle_factor_pack"><span
                     class="cc_textile_tile_bundle_total"
                     t-out="template_price_vals['price_reduce']"
                     t-options="{'widget': 'monetary', 'display_currency': website.currency_id}"
-                /> per set
+                /> per set</span>
             </span>
         </xpath>
     </template>
@@ -321,12 +324,12 @@
              lands on its own line below the per-piece headline. -->
         <xpath expr="//t[@t-if]" position="inside">
             <span t-if="cc_textile_snip_split" class="cc_textile_tile_bundle_factor">
-                <t t-out="cc_textile_snip_bundle._cc_textile_format_matrix_qty(cc_textile_snip_pcs)"/> pcs/set &#183;
-                <span
+                <span class="cc_textile_bundle_factor_pcs"><t t-out="cc_textile_snip_bundle._cc_textile_format_matrix_qty(cc_textile_snip_pcs)"/> pcs/set &#183;</span>
+                <span class="cc_textile_bundle_factor_pack"><span
                     class="cc_textile_tile_bundle_total"
                     t-out="data['price']"
                     t-options="{'widget': 'monetary', 'display_currency': website.currency_id}"
-                /> per set
+                /> per set</span>
             </span>
         </xpath>
     </template>

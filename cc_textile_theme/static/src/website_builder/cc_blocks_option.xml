@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="cc_textile_theme.CcImageShapeOption">
+    <BuilderRow label.translate="Image Shape">
+        <BuilderSelect>
+            <BuilderSelectItem classAction="'cc_ar_1x1'">Square (1:1)</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_ar_4x3'">Landscape (4:3)</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_ar_16x9'">Wide (16:9)</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_ar_3x4'">Portrait (3:4)</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_ar_9x16'">Tall (9:16)</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_ar_auto'">Free (content)</BuilderSelectItem>
+        </BuilderSelect>
+    </BuilderRow>
+    <BuilderRow label.translate="On Mobile" level="1"
+                tooltip.translate="Shape used below the tablet breakpoint">
+        <BuilderSelect>
+            <BuilderSelectItem classAction="''">Same as desktop</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_mar_1x1'">Square (1:1)</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_mar_4x3'">Landscape (4:3)</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_mar_16x9'">Wide (16:9)</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_mar_3x4'">Portrait (3:4)</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_mar_9x16'">Tall (9:16)</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_mar_auto'">Free (content)</BuilderSelectItem>
+        </BuilderSelect>
+    </BuilderRow>
+</t>
+
+<t t-name="cc_textile_theme.CcBlockHeadingOption">
+    <BuilderRow label.translate="Heading">
+        <BuilderCheckbox action="'ccToggleVisible'" actionParam="'.s_cc_head'"/>
+    </BuilderRow>
+    <BuilderRow label.translate="Subtitle" level="1">
+        <BuilderCheckbox action="'ccToggleVisible'" actionParam="'.s_cc_head_sub'"/>
+    </BuilderRow>
+    <BuilderRow label.translate="&quot;View all&quot; link" level="1">
+        <BuilderCheckbox action="'ccToggleVisible'" actionParam="'.s_cc_head_link'"/>
+    </BuilderRow>
+</t>
+
+<t t-name="cc_textile_theme.CcRailLayoutOption">
+    <BuilderRow label.translate="Layout">
+        <BuilderSelect>
+            <BuilderSelectItem classAction="'cc_lay_scroll'">Scroll sideways</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_lay_grid'">Grid (wraps)</BuilderSelectItem>
+        </BuilderSelect>
+    </BuilderRow>
+    <BuilderRow label.translate="Per Row" level="1"
+                tooltip.translate="On a scrolling strip, how many tiles fit on screen">
+        <BuilderSelect>
+            <BuilderSelectItem classAction="'cc_pr_2'">2</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_pr_3'">3</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_pr_4'">4</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_pr_5'">5</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_pr_6'">6</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_pr_7'">7</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_pr_8'">8</BuilderSelectItem>
+        </BuilderSelect>
+    </BuilderRow>
+    <BuilderRow label.translate="Per Row (mobile)" level="1">
+        <BuilderSelect>
+            <BuilderSelectItem classAction="'cc_mpr_1'">1</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_mpr_2'">2</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_mpr_3'">3</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_mpr_4'">4</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_mpr_5'">5</BuilderSelectItem>
+        </BuilderSelect>
+    </BuilderRow>
+    <BuilderRow label.translate="Tile Frame">
+        <BuilderSelect>
+            <BuilderSelectItem classAction="'cc_shape_rounded'">Rounded</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_shape_circle'">Circle</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_shape_square'">Square corners</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_shape_bare'">No frame</BuilderSelectItem>
+        </BuilderSelect>
+    </BuilderRow>
+</t>
+
+<t t-name="cc_textile_theme.CcTileOption">
+    <BuilderRow label.translate="Link" tooltip.translate="Where the whole tile takes the visitor">
+        <BuilderUrlPicker action="'ccSetTileUrl'"
+                          title.translate="Tile link"
+                          placeholder.translate="e.g. /shop?max_price=199"/>
+    </BuilderRow>
+    <BuilderRow label.translate="Open in New Tab" level="1">
+        <BuilderCheckbox applyTo="'.s_cc_tile_link'"
+                         attributeAction="'target'"
+                         attributeActionValue="'_blank'"
+                         preview="false"/>
+    </BuilderRow>
+</t>
+
+<t t-name="cc_textile_theme.CcCarouselWidthOption">
+    <BuilderRow label.translate="Width">
+        <BuilderSelect>
+            <BuilderSelectItem classAction="'cc_w_phone'">Phone width</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_w_container'">Page container</BuilderSelectItem>
+            <BuilderSelectItem classAction="'cc_w_full'">Full width</BuilderSelectItem>
+        </BuilderSelect>
+    </BuilderRow>
+</t>
+
+<t t-name="cc_textile_theme.CcSlideContentOption">
+    <BuilderRow label.translate="Text Box Width" applyTo="'.carousel-content'">
+        <BuilderSelect>
+            <BuilderSelectItem classAction="'col-lg-4'">Narrow</BuilderSelectItem>
+            <BuilderSelectItem classAction="'col-lg-6'">Half</BuilderSelectItem>
+            <BuilderSelectItem classAction="'col-lg-8'">Wide</BuilderSelectItem>
+            <BuilderSelectItem classAction="'col-lg-12'">Full</BuilderSelectItem>
+        </BuilderSelect>
+    </BuilderRow>
+    <BuilderRow label.translate="Text Box · Across" applyTo="'.row'" level="1">
+        <BuilderSelect>
+            <BuilderSelectItem classAction="'justify-content-start'">Left</BuilderSelectItem>
+            <BuilderSelectItem classAction="'justify-content-center'">Center</BuilderSelectItem>
+            <BuilderSelectItem classAction="'justify-content-end'">Right</BuilderSelectItem>
+        </BuilderSelect>
+    </BuilderRow>
+    <!-- Vertical placement lives on the slide's container, not on the row:
+         core forces `.row { height: auto !important }` under 768px, which
+         would strand the copy at the top of every banner on a phone. -->
+    <BuilderRow label.translate="Text Box · Down" applyTo="'.container'" level="1">
+        <BuilderSelect>
+            <BuilderSelectItem classAction="'justify-content-start'">Top</BuilderSelectItem>
+            <BuilderSelectItem classAction="'justify-content-center'">Middle</BuilderSelectItem>
+            <BuilderSelectItem classAction="'justify-content-end'">Bottom</BuilderSelectItem>
+        </BuilderSelect>
+    </BuilderRow>
+</t>
+
+</templates>

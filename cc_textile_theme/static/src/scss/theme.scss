@@ -264,13 +264,14 @@ body {
     }
 }
 
-// Design Grid "Image Shape" option (see website_builder/design_grid_option.xml):
-// toggles the card media ratio per block — square, horizontal or vertical.
-.s_cc_design_grid {
-    &.cc_grid_shape_square .cc_dod_media { aspect-ratio: 1 / 1; }
-    &.cc_grid_shape_landscape .cc_dod_media { aspect-ratio: 4 / 3; }
-    &.cc_grid_shape_portrait .cc_dod_media { aspect-ratio: 3 / 4; }
-}
+// Design Grid card ratio as it was set before the shared `cc_ar_*` vocabulary
+// (see scss/cc_blocks.scss) took over the "Image Shape" option. Kept so blocks
+// already saved with these classes still render, but wrapped in `:where()` so
+// they weigh nothing: pick a ratio today and the new class wins, old class or
+// not.
+:where(.cc_grid_shape_square) .cc_dod_media { aspect-ratio: 1 / 1; }
+:where(.cc_grid_shape_landscape) .cc_dod_media { aspect-ratio: 4 / 3; }
+:where(.cc_grid_shape_portrait) .cc_dod_media { aspect-ratio: 3 / 4; }
 
 // Fifth-width column for the "5 per row" Design Grid layout (Bootstrap has no
 // native fifth column). Mobile keeps the col-* width it is paired with; only

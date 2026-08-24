@@ -1,33 +1,410 @@
 //==============================================================================
-// CC Carousel + CC Category — the two mobile-first blocks from the client's
-// reference screenshot. Markup in views/snippets/cc_blocks.xml.
+// CC blocks — CC Carousel, CC Category, CC Price Rail.
+// Markup in views/snippets/cc_blocks.xml, options in
+// static/src/website_builder/cc_blocks_option.xml.
 //==============================================================================
 // Palette-driven like the rest of the theme: `var(--primary)`, never `--bs-*`
 // (Odoo's frontend does not define the Bootstrap ones).
+//
+// Everything the options panel offers is a class on the <section>; the shapes
+// and layouts themselves live here, so the editor iframe and the live site
+// always agree and nothing costs JS at runtime.
 
 // ==============================================================================
-// CC Carousel — small square banner slider
+// Shared: aspect ratio (the "Image Shape" option)
 // ==============================================================================
-// Phone-width on every screen: the reference is a phone and the block is meant
-// to read the same on a desktop, so it is capped and centred rather than
-// stretched across the page. The cap lives here and NOT as a Bootstrap
-// `.container` in the markup, because Odoo binds the carousel options with
-// `applyTo: ":scope > .carousel"` — an extra wrapper element would cost the
-// block its Add Slide / arrows / autoplay options.
-.s_cc_carousel {
-    max-width: 520px;
-    margin-inline: auto;
+// One vocabulary for every block: `cc_ar_*` sets the ratio, `cc_mar_*` overrides
+// it below `md` so a block can be a wide banner on a laptop and a square on a
+// phone. Ratios are strings and interpolated, never divided, because Dart Sass
+// reads `16 / 9` in a variable as arithmetic.
+$cc-ratios: (
+    "1x1": "1 / 1",
+    "4x3": "4 / 3",
+    "16x9": "16 / 9",
+    "3x4": "3 / 4",
+    "9x16": "9 / 16",
+);
 
-    .carousel-item {
-        // The reference banner measures 642x645: square.
-        aspect-ratio: 1;
-        border-radius: 1rem;
-        overflow: hidden;
+// The elements a ratio applies to, per block: a tile's image frame, a Design
+// Grid card's image, and a carousel slide (a direct grandchild of the section).
+@mixin cc-ratio($ratio) {
+    .s_cc_tile_media,
+    .cc_dod_media,
+    .s_cc_category_media,
+    > .s_carousel > .carousel-inner > .carousel-item {
+        aspect-ratio: #{$ratio};
+    }
+}
+
+@each $name, $ratio in $cc-ratios {
+    .cc_ar_#{$name} {
+        @include cc-ratio($ratio);
+    }
+}
+
+.cc_ar_auto {
+    @include cc-ratio(auto);
+}
+
+// Phone override. Same specificity as the rules above, so it wins purely by
+// coming later — keep this block below them.
+@include media-breakpoint-down(md) {
+    @each $name, $ratio in $cc-ratios {
+        .cc_mar_#{$name} {
+            @include cc-ratio($ratio);
+        }
     }
 
-    // Copy sits at the bottom of the square, over a wash that keeps it legible
-    // on any photo. Kept on `.o_we_bg_filter` so the builder's per-slide
-    // "Filter" option can still tune it.
+    .cc_mar_auto {
+        @include cc-ratio(auto);
+    }
+}
+
+// ==============================================================================
+// Shared: block heading
+// ==============================================================================
+.s_cc_head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: .9rem;
+
+    .s_cc_head_title {
+        margin: 0;
+        font-size: clamp(1.05rem, 4.2vw, 1.5rem);
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .s_cc_head_sub {
+        margin: .15rem 0 0;
+        font-size: .82rem;
+        line-height: 1.35;
+        color: rgba(0, 0, 0, .55);
+    }
+
+    .s_cc_head_link {
+        flex: none;
+        font-size: .82rem;
+        font-weight: 600;
+        color: var(--primary);
+        text-decoration: none;
+        white-space: nowrap;
+
+        &:hover,
+        &:focus {
+            text-decoration: underline;
+        }
+    }
+}
+
+// ==============================================================================
+// Shared: the rail — a swipe strip (cc_lay_scroll) or a wrapping grid
+// (cc_lay_grid), with the tiles-per-row counts as a CSS variable so both
+// layouts and both breakpoints read from the same number.
+// ==============================================================================
+.s_cc_rail {
+    --cc-cols: 4;
+    --cc-gap: .75rem;
+
+    display: grid;
+    gap: var(--cc-gap);
+    grid-template-columns: repeat(var(--cc-cols), minmax(0, 1fr));
+}
+
+.cc_lay_scroll .s_cc_rail {
+    // Sideways strip: as many tiles as `--cc-cols` fit the viewport, the next
+    // one peeks in so the strip reads as scrollable without an arrow.
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - (var(--cc-cols) - 1) * var(--cc-gap)) / var(--cc-cols));
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    padding-bottom: .25rem;
+    scroll-snap-type: inline proximity;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+
+    > * {
+        scroll-snap-align: start;
+    }
+}
+
+// Tiles per row: desktop first, phones after (so the phone rule wins below md).
+@for $i from 1 through 8 {
+    .cc_pr_#{$i} .s_cc_rail {
+        --cc-cols: #{$i};
+    }
+}
+
+@include media-breakpoint-down(md) {
+    @for $i from 1 through 6 {
+        .cc_mpr_#{$i} .s_cc_rail {
+            --cc-cols: #{$i};
+        }
+    }
+}
+
+// ==============================================================================
+// Shared: one tile
+// ==============================================================================
+// `.s_cc_category_*` are the class names this block used before the tiles were
+// rebuilt on Odoo's own anatomy; they are kept alongside so pages already
+// saved with the old markup keep rendering.
+.s_cc_tile,
+.s_cc_category_item {
+    position: relative;
+    display: block;
+    color: inherit;
+    text-align: center;
+    text-decoration: none;
+
+    &:hover,
+    &:focus {
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .s_cc_tile_media,
+    .s_cc_category_media {
+        position: relative;
+        display: block;
+        margin-bottom: .4rem;
+        overflow: hidden;
+        background-color: rgba(var(--primary-rgb), .06);
+    }
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform .35s ease;
+    }
+
+    &:hover img {
+        transform: scale(1.06);
+    }
+}
+
+.s_cc_tile_label,
+.s_cc_category_label {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: .78rem;
+    font-weight: 500;
+    line-height: 1.25;
+}
+
+// The whole tile is clickable on the live site through this stretched link.
+// In the editor it is switched off, so a click selects the tile — its image,
+// its text and its "Link" option — instead of opening the link toolbar.
+.s_cc_tile_link {
+    z-index: 1;
+}
+
+.editor_enable .s_cc_tile_link {
+    pointer-events: none;
+}
+
+// ---- Tile frame (the "Tile Shape" option) ------------------------------------
+.cc_shape_rounded,
+.s_cc_category_rounded,
+.s_cc_category_portrait {
+    .s_cc_tile_media,
+    .s_cc_category_media {
+        border-radius: .85rem;
+    }
+}
+
+.cc_shape_circle,
+.s_cc_category_circle {
+    .s_cc_tile_media,
+    .s_cc_category_media {
+        border-radius: 50%;
+    }
+}
+
+.cc_shape_square {
+    .s_cc_tile_media,
+    .s_cc_category_media {
+        border-radius: 0;
+    }
+}
+
+// Cut-out product shots: no frame, no crop, no tint.
+.cc_shape_bare,
+.s_cc_category_bare {
+    .s_cc_tile_media,
+    .s_cc_category_media {
+        border-radius: 0;
+        background-color: transparent;
+
+        img {
+            object-fit: contain;
+        }
+    }
+}
+
+// ---- Legacy shape classes: keep already-saved pages looking the same ---------
+.s_cc_category_rounded,
+.s_cc_category_circle,
+.s_cc_category_bare {
+    .s_cc_category_media {
+        aspect-ratio: 1;
+    }
+}
+
+.s_cc_category_portrait .s_cc_category_media {
+    aspect-ratio: 3 / 4;
+}
+
+.s_cc_category_rail {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 3 * .75rem) / 4);
+    gap: .75rem;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    padding-bottom: .25rem;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+
+    @include media-breakpoint-up(md) {
+        grid-auto-columns: 104px;
+        justify-content: center;
+    }
+}
+
+.s_cc_category_per_3 .s_cc_category_rail {
+    grid-auto-columns: calc((100% - 2 * .75rem) / 3);
+
+    @include media-breakpoint-up(md) {
+        grid-auto-columns: 128px;
+    }
+}
+
+.s_cc_category_per_5 .s_cc_category_rail {
+    grid-auto-columns: calc((100% - 4 * .75rem) / 5);
+
+    @include media-breakpoint-up(md) {
+        grid-auto-columns: 88px;
+    }
+}
+
+// ==============================================================================
+// CC Price Rail — the price plate over a tile's image
+// ==============================================================================
+.s_cc_price_tile {
+    .s_cc_tile_media {
+        display: flex;
+        align-items: flex-end;
+    }
+
+    img {
+        position: absolute;
+        inset: 0;
+    }
+
+    .s_cc_price_over {
+        position: relative;
+        width: 100%;
+        padding: .75rem .5rem .55rem;
+        color: #fff;
+        background-image: linear-gradient(
+            180deg,
+            rgba(0, 0, 0, 0) 0%,
+            rgba(0, 0, 0, .55) 55%,
+            rgba(0, 0, 0, .78) 100%
+        );
+    }
+
+    .s_cc_price_kicker {
+        font-size: .66rem;
+        font-weight: 600;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        opacity: .9;
+        line-height: 1.2;
+    }
+
+    .s_cc_price_value {
+        font-size: clamp(1.05rem, 4.5vw, 1.35rem);
+        font-weight: 700;
+        line-height: 1.15;
+    }
+}
+
+// ==============================================================================
+// CC Carousel — banner slider
+// ==============================================================================
+// Width is a class on the section rather than a `.container` in the markup,
+// because Odoo binds the carousel options with `applyTo: ":scope > .carousel"`
+// — an extra wrapper element would cost the block its Add Slide / arrows /
+// autoplay options.
+.s_cc_carousel {
+    margin-inline: auto;
+
+    // The slide fills the ratio set by `cc_ar_*`; its container fills the slide
+    // so the copy can be pinned top / middle / bottom from the options.
+    //
+    // That vertical placement is `justify-content-*` on THIS container, never
+    // `align-items-*` on the row inside it: core ships
+    // `@media (max-width: 767.98px) { .row { height: auto !important } }`, so a
+    // row-based alignment quietly collapses to the top on every phone. A
+    // column flexbox here is immune to that rule.
+    > .carousel-inner > .carousel-item > .container {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+    }
+
+    // Layout -> Grid is core's free drag-and-drop canvas for a slide
+    // (LayoutOption already covers `section.s_carousel_wrapper .carousel-item`;
+    // it simply had nothing to offer while the copy was an absolute box with no
+    // row in it). Two things make it behave here:
+    //
+    //   * the container drops back to a plain block — pinning the copy is the
+    //     column layout's job, and in grid mode the drag decides the position;
+    //   * the grid stretches to the slide's full height, so the whole banner is
+    //     draggable. Left to itself it would only be as tall as the copy, which
+    //     is the "can't drag it up or down" feeling.
+    > .carousel-inner > .carousel-item > .container:has(> .o_grid_mode) {
+        display: block;
+
+        > .o_grid_mode {
+            min-height: 100%;
+        }
+    }
+
+    // With the copy free to sit anywhere, a wash that only darkens the bottom
+    // would leave text placed high unreadable. Grid-mode slides get an even one
+    // instead. Still on `.o_we_bg_filter`, so the per-slide "Filter" option
+    // overrides it as usual.
+    > .carousel-inner > .carousel-item:has(.o_grid_mode) .o_we_bg_filter {
+        background-image: linear-gradient(
+            180deg,
+            rgba(0, 0, 0, .42) 0%,
+            rgba(0, 0, 0, .22) 45%,
+            rgba(0, 0, 0, .58) 100%
+        );
+    }
+
+    .carousel-content {
+        padding-block: 1.25rem;
+    }
+
+    // Copy sits over a wash that keeps it legible on any photo. Kept on
+    // `.o_we_bg_filter` so the builder's per-slide "Filter" option still tunes it.
     .o_we_bg_filter {
         background-image: linear-gradient(
             180deg,
@@ -37,13 +414,8 @@
         );
     }
 
-    .s_cc_carousel_content {
-        position: absolute;
-        inset-inline: 0;
-        bottom: 0;
-        padding: 1.25rem 1.25rem 2.75rem; // room for the indicators
+    .carousel-item {
         color: #fff;
-        text-align: start;
     }
 
     // Typography ladder from the reference: a quiet eyebrow, a loud title,
@@ -59,12 +431,12 @@
 
     .s_cc_carousel_title {
         margin-bottom: .25rem;
-        font-size: clamp(1.6rem, 7vw, 2.15rem);
+        font-size: clamp(1.6rem, 5vw, 2.75rem);
         font-weight: 700;
         line-height: 1.05;
         letter-spacing: .02em;
         text-transform: uppercase;
-        color: #fff;
+        color: inherit;
     }
 
     .s_cc_carousel_lead {
@@ -83,8 +455,7 @@
         margin-bottom: 0;
     }
 
-    // Dots overlaid on the image, as in the reference, instead of pushing the
-    // card taller.
+    // Dots overlaid on the image instead of pushing the banner taller.
     .carousel-indicators {
         margin-bottom: .85rem;
 
@@ -117,119 +488,54 @@
     }
 }
 
-// ==============================================================================
-// CC Category — scrolling strip of clickable tiles
-// ==============================================================================
-.s_cc_category_rail {
-    display: grid;
-    grid-auto-flow: column;
-    // Four tiles across the viewport, so the fifth is half-visible and the
-    // strip reads as scrollable without an arrow.
-    grid-auto-columns: calc((100% - 3 * .75rem) / 4);
-    gap: .75rem;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    padding-bottom: .25rem;
-    scroll-snap-type: inline proximity;
-    scrollbar-width: none;
+// ---- Carousel width (the "Width" option) -------------------------------------
+// Phone-width reads like the app reference on any screen; container matches the
+// rest of the page; full is edge-to-edge, the usual desktop hero.
+.cc_w_phone .s_cc_carousel {
+    max-width: 520px;
+}
 
-    &::-webkit-scrollbar {
-        display: none;
-    }
-
-    > * {
-        scroll-snap-align: start;
-    }
-
-    // Desktop keeps the phone proportions: fixed-width tiles, centred, and no
-    // scrolling at all once they all fit.
-    @include media-breakpoint-up(md) {
-        grid-auto-columns: 104px;
-        justify-content: center;
+.cc_w_container .s_cc_carousel {
+    @if variable-exists(container-max-widths) {
+        @each $breakpoint, $width in $container-max-widths {
+            @include media-breakpoint-up($breakpoint) {
+                max-width: $width;
+            }
+        }
+    } @else {
+        max-width: 1320px;
     }
 }
 
-.s_cc_category_per_3 .s_cc_category_rail {
-    grid-auto-columns: calc((100% - 2 * .75rem) / 3);
-
-    @include media-breakpoint-up(md) {
-        grid-auto-columns: 128px;
-    }
+.cc_w_full .s_cc_carousel {
+    max-width: none;
 }
 
-.s_cc_category_per_5 .s_cc_category_rail {
-    grid-auto-columns: calc((100% - 4 * .75rem) / 5);
-
-    @include media-breakpoint-up(md) {
-        grid-auto-columns: 88px;
-    }
+// Rounded corners on a boxed banner only — a full-bleed one is edge-to-edge.
+.s_cc_carousel_wrapper:not(.cc_w_full) .s_cc_carousel .carousel-inner {
+    border-radius: 1rem;
 }
 
-.s_cc_category_item {
-    display: block;
-    color: inherit;
-    text-align: center;
-    text-decoration: none;
-
-    &:hover,
-    &:focus {
-        color: inherit;
-        text-decoration: none;
-    }
-
-    .s_cc_category_media {
-        display: block;
-        margin-bottom: .4rem;
-        overflow: hidden;
-        background-color: rgba(var(--primary-rgb), .06);
-    }
-
-    img {
-        display: block;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        transition: transform .35s ease;
-    }
-
-    &:hover img {
-        transform: scale(1.06);
-    }
+// ---- Pre-rebuild carousel copy box -------------------------------------------
+// Saved pages may still hold the absolutely-positioned content box this block
+// used before its slides were rebuilt on core's `.container > .row >
+// .carousel-content` anatomy. These keep those banners looking exactly as they
+// did — square, phone-width, copy pinned to the bottom — and are wrapped in
+// `:where()` so they weigh nothing: re-pick a shape or a width and the new
+// class wins.
+.s_cc_carousel .s_cc_carousel_content {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    padding: 1.25rem 1.25rem 2.75rem;
+    color: #fff;
+    text-align: start;
 }
 
-.s_cc_category_label {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    font-size: .78rem;
-    font-weight: 500;
-    line-height: 1.25;
+:where(.s_cc_carousel:has(.s_cc_carousel_content)) .carousel-item {
+    aspect-ratio: 1 / 1;
 }
 
-// ---- Tile shapes (the "Tile Shape" option) -----------------------------------
-.s_cc_category_rounded .s_cc_category_media {
-    aspect-ratio: 1;
-    border-radius: .85rem;
-}
-
-.s_cc_category_circle .s_cc_category_media {
-    aspect-ratio: 1;
-    border-radius: 50%;
-}
-
-.s_cc_category_portrait .s_cc_category_media {
-    aspect-ratio: 3 / 4;
-    border-radius: .85rem;
-}
-
-// Cut-out product shots, as in the reference: no frame, no crop, no tint.
-.s_cc_category_bare .s_cc_category_media {
-    aspect-ratio: 1;
-    border-radius: 0;
-    background-color: transparent;
-
-    img {
-        object-fit: contain;
-    }
+:where(.s_cc_carousel_wrapper:has(.s_cc_carousel_content)) .s_cc_carousel {
+    max-width: 520px;
 }
