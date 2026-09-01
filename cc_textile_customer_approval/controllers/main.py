@@ -184,14 +184,30 @@ def _cc_textile_apply_business_fields(partner, form_data):
 
 
 class CCTextileAuthSignupHome(AuthSignupHome):
+    def _cc_textile_requested_shop_url(self):
+        """The shop URL a logged-out visitor was bounced here from, if any.
+
+        Only ``/shop`` targets are honoured -- the gate in ``ir.http`` is the
+        only thing that sets this -- so an untrusted ``redirect`` cannot send a
+        freshly logged-in customer somewhere else. The WhatsApp OTP login
+        already returns visitors to their requested page; this keeps the
+        password login consistent with it.
+        """
+        target = request.params.get("redirect") or ""
+        if target.startswith("/shop") and not target.startswith("//"):
+            return target
+        return ""
+
     def _cc_textile_redirect_if_needed(self, response=None):
         partner = _cc_textile_current_customer_partner()
         if not partner:
             return response
         if partner.cc_textile_is_approved_for_shop():
             # Approved customers don't need the account page anymore; send them
-            # straight to the shop home instead of the profile/details page.
-            return request.redirect("/")
+            # straight to the shop home instead of the profile/details page --
+            # unless they came in from a shop link, which is where they meant
+            # to go in the first place.
+            return request.redirect(self._cc_textile_requested_shop_url() or "/")
         if request.httprequest.path in ("/my", "/my/home", "/my/account"):
             return response
         return request.redirect("/my/account")
