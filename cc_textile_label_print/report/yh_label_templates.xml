@@ -129,7 +129,7 @@
             }
             .o_yh_label_code128 .o_yh_code img {
                 width: 34mm;
-                height: 10mm;
+                height: 12mm;
             }
             .o_yh_label_code128 .o_yh_barcode_rule {
                 margin-top: 1.4mm !important;
