@@ -172,5 +172,8 @@ class TestYhLabel(TransactionCase):
             self.assertEqual(barcode.call_args[0][:2], ("QR" if print_format == "yh_qr" else "Code128", "CCYH1413TEST"))
             self.assertEqual(html.count('class="o_yh_label '), 3)
             self.assertEqual(html.count('class="o_yh_sheet"'), 2)
-            self.assertIn("CCYH1413TEST", html)
+            # The barcode is only encoded in the QR / bars, never printed as text;
+            # the coded prices take its place under the code.
+            self.assertNotIn(">CCYH1413TEST<", html)
+            self.assertIn('o_yh_price_text', html)
             self.assertIn("Size : CCYH-M to CCYH-XXL", html)

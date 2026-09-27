@@ -121,8 +121,8 @@
                 margin: 0 auto;
             }
             .o_yh_label_qr .o_yh_code img {
-                width: 15mm;
-                height: 15mm;
+                width: 17mm;
+                height: 17mm;
             }
             .o_yh_label_code128 .o_yh_code {
                 margin-top: 2.2mm;
@@ -131,30 +131,23 @@
                 width: 34mm;
                 height: 12mm;
             }
-            .o_yh_label_code128 .o_yh_barcode_rule {
-                margin-top: 1.4mm !important;
+            .o_yh_rule.o_yh_price_rule {
+                margin-top: 1mm !important;
             }
-            .o_yh_barcode_text {
+            .o_yh_label_code128 .o_yh_price_rule {
+                margin-top: 1.6mm !important;
+            }
+            .o_yh_price_text {
                 font-size: 8pt;
                 font-weight: bold;
                 letter-spacing: 0.2mm;
             }
-            .o_yh_barcode_text.o_yh_long {
+            .o_yh_price_text.o_yh_long {
                 font-size: 6.5pt;
                 letter-spacing: 0;
             }
-            .o_yh_barcode_text.o_yh_xlong {
+            .o_yh_price_text.o_yh_xlong {
                 font-size: 5.3pt;
-                letter-spacing: 0;
-            }
-            .o_yh_prices {
-                font-size: 7pt;
-                font-weight: bold;
-                margin-top: 0.5mm;
-                letter-spacing: 0.1mm;
-            }
-            .o_yh_prices.o_yh_long {
-                font-size: 6pt;
                 letter-spacing: 0;
             }
         </style>
@@ -191,12 +184,11 @@
                          t-options="{'widget': 'barcode', 'symbology': 'Code128', 'quiet': 0, 'width': 600, 'height': 150}"/>
                 </t>
             </div>
-            <t t-if="barcode" t-call="cc_textile_label_print.yh_label_rule">
-                <t t-set="text" t-value="barcode"/>
-                <t t-set="text_class" t-value="'o_yh_barcode_text' + (' o_yh_xlong' if len(barcode) &gt; 17 else ' o_yh_long' if len(barcode) &gt; 12 else '')"/>
-                <t t-set="rule_class" t-value="'o_yh_barcode_rule'"/>
+            <t t-call="cc_textile_label_print.yh_label_rule">
+                <t t-set="text" t-value="prices"/>
+                <t t-set="text_class" t-value="'o_yh_price_text' + (' o_yh_xlong' if len(prices) &gt; 17 else ' o_yh_long' if len(prices) &gt; 13 else '')"/>
+                <t t-set="rule_class" t-value="'o_yh_price_rule'"/>
             </t>
-            <div t-attf-class="o_yh_prices {{'o_yh_long' if len(prices) &gt; 14 else ''}}" t-out="prices"/>
         </div>
     </template>
 
