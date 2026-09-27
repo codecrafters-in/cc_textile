@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Thermal roll, 2 labels of 38x38 mm across with a 2 mm gap. -->
+    <record id="paperformat_yh_label" model="report.paperformat">
+        <field name="name">YH Label 38x38 (2 across)</field>
+        <field name="default" eval="False"/>
+        <field name="format">custom</field>
+        <field name="page_width">78</field>
+        <field name="page_height">38</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">0</field>
+        <field name="margin_bottom">0</field>
+        <field name="margin_left">0</field>
+        <field name="margin_right">0</field>
+        <field name="header_spacing">0</field>
+        <field name="disable_shrinking" eval="True"/>
+        <field name="dpi">96</field>
+    </record>
+
+    <record id="action_report_yh_label_qr" model="ir.actions.report">
+        <field name="name">YH QR</field>
+        <field name="model">product.product</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">cc_textile_label_print.report_yh_label_qr</field>
+        <field name="report_file">cc_textile_label_print.report_yh_label_qr</field>
+        <field name="paperformat_id" ref="paperformat_yh_label"/>
+        <field name="print_report_name">'YH QR Labels'</field>
+    </record>
+
+    <record id="action_report_yh_label_barcode" model="ir.actions.report">
+        <field name="name">YH Barcode</field>
+        <field name="model">product.product</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">cc_textile_label_print.report_yh_label_barcode</field>
+        <field name="report_file">cc_textile_label_print.report_yh_label_barcode</field>
+        <field name="paperformat_id" ref="paperformat_yh_label"/>
+        <field name="print_report_name">'YH Barcode Labels'</field>
+    </record>
+</odoo>

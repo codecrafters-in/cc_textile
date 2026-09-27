@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_cc_textile_label_print" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.cc.textile.label.print</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="stock.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <block name="barcode_setting_container" position="inside">
+                <setting id="cc_textile_label_price_code_setting"
+                         string="YH Label Price Code"
+                         help="10 letters replacing digits 0-9 in the coded prices on YH labels. Prices are prefixed by each customer type's Label Prefix, then the cost prefix.">
+                    <div class="row mt8">
+                        <label for="cc_textile_label_price_code" string="Code (0-9)" class="col-lg-4 o_light_label"/>
+                        <field name="cc_textile_label_price_code"/>
+                    </div>
+                    <div class="row">
+                        <label for="cc_textile_label_cost_prefix" string="Cost prefix" class="col-lg-4 o_light_label"/>
+                        <field name="cc_textile_label_cost_prefix"/>
+                    </div>
+                </setting>
+            </block>
+        </field>
+    </record>
+</odoo>

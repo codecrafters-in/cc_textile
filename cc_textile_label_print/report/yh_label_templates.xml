@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- One 38x38 mm label. Expects `label` (dict) and `symbology` ('QR' / 'Code128'). -->
+    <template id="yh_label_body">
+        <t t-set="barcode" t-value="label['barcode']"/>
+        <div t-attf-class="o_yh_label {{'o_yh_label_qr' if symbology == 'QR' else 'o_yh_label_code128'}}">
+            <div class="o_yh_title" t-out="label['title']"/>
+            <table class="o_yh_rule">
+                <tr>
+                    <td class="o_yh_rule_line"><div/></td>
+                    <td t-attf-class="o_yh_heading {{'o_yh_small' if len(label['heading']) &gt; 18 else ''}}" t-out="label['heading']"/>
+                    <td class="o_yh_rule_line"><div/></td>
+                </tr>
+            </table>
+            <div t-if="label['sizes']" t-attf-class="o_yh_sizes {{'o_yh_small' if len(label['sizes']) &gt; 14 else ''}}">Size : <t t-out="label['sizes']"/></div>
+            <div class="o_yh_code">
+                <t t-if="barcode">
+                    <div t-if="symbology == 'QR'" t-out="barcode"
+                         t-options="{'widget': 'barcode', 'symbology': 'QR', 'quiet': 0, 'width': 300, 'height': 300, 'img_style': 'width:17mm;height:17mm'}"/>
+                    <div t-else="" t-out="barcode"
+                         t-options="{'widget': 'barcode', 'symbology': 'Code128', 'quiet': 0, 'width': 600, 'height': 150, 'img_style': 'width:34mm;height:9mm'}"/>
+                </t>
+            </div>
+            <table class="o_yh_rule">
+                <tr>
+                    <td class="o_yh_rule_line"><div/></td>
+                    <td t-attf-class="o_yh_barcode_text {{'o_yh_small' if len(barcode) &gt; 14 else ''}}" t-out="barcode"/>
+                    <td class="o_yh_rule_line"><div/></td>
+                </tr>
+            </table>
+            <div class="o_yh_prices" t-out="'  '.join(label['price_codes'])"/>
+        </div>
+    </template>
+
+    <template id="yh_label_sheet">
+        <t t-call="web.html_container">
+            <t t-foreach="label_rows" t-as="row">
+                <div class="o_yh_sheet">
+                    <table class="o_yh_row">
+                        <tr>
+                            <td class="o_yh_cell">
+                                <t t-set="label" t-value="row[0]"/>
+                                <t t-call="cc_textile_label_print.yh_label_body"/>
+                            </td>
+                            <td class="o_yh_gap"/>
+                            <td class="o_yh_cell">
+                                <t t-if="len(row) &gt; 1">
+                                    <t t-set="label" t-value="row[1]"/>
+                                    <t t-call="cc_textile_label_print.yh_label_body"/>
+                                </t>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </t>
+        </t>
+    </template>
+
+    <template id="report_yh_label_qr">
+        <t t-set="symbology" t-value="'QR'"/>
+        <t t-call="cc_textile_label_print.yh_label_sheet"/>
+    </template>
+
+    <template id="report_yh_label_barcode">
+        <t t-set="symbology" t-value="'Code128'"/>
+        <t t-call="cc_textile_label_print.yh_label_sheet"/>
+    </template>
+</odoo>

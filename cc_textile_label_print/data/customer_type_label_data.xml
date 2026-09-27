@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <function model="cc.textile.customer.type" name="_cc_textile_label_init_prefixes"/>
+</odoo>
