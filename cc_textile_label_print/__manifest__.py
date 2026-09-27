@@ -17,11 +17,6 @@
         "views/customer_type_views.xml",
         "views/res_config_settings_views.xml",
     ],
-    "assets": {
-        "web.report_assets_common": [
-            "cc_textile_label_print/static/src/scss/yh_label.scss",
-        ],
-    },
     "installable": True,
     "application": False,
 }

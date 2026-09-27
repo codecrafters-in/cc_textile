@@ -1,39 +1,208 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!--
+        Styles are inlined (not in an asset bundle) so the label never depends on
+        wkhtmltopdf fetching the report stylesheet from the server: when that
+        fetch fails every label falls back to browser defaults and spills over
+        two pages. Proportions follow the 38x38 mm YH reference label.
+    -->
+    <template id="yh_label_style">
+        <style>
+            html, body, body.container, body.container-fluid, #wrapwrap, main {
+                margin: 0 !important;
+                padding: 0 !important;
+                width: auto !important;
+                max-width: none !important;
+                height: auto !important;
+                background: #fff;
+            }
+            .o_yh_sheet {
+                width: 78mm;
+                height: 37.8mm;
+                overflow: hidden;
+                margin: 0;
+                padding: 0;
+                page-break-inside: avoid;
+                font-family: "DejaVu Sans", "Liberation Sans", Arial, Helvetica, sans-serif;
+                color: #000;
+            }
+            .o_yh_sheet + .o_yh_sheet {
+                page-break-before: always;
+            }
+            .o_yh_sheet table {
+                border-collapse: collapse;
+                border-spacing: 0;
+                margin: 0;
+                padding: 0;
+            }
+            .o_yh_sheet td {
+                padding: 0;
+                margin: 0;
+                vertical-align: top;
+            }
+            .o_yh_row {
+                width: 78mm;
+                height: 37.8mm;
+                table-layout: fixed;
+            }
+            .o_yh_row td.o_yh_cell {
+                width: 38mm;
+                height: 37.8mm;
+            }
+            .o_yh_row td.o_yh_gap {
+                width: 2mm;
+            }
+            .o_yh_label {
+                width: 38mm;
+                height: 37.8mm;
+                overflow: hidden;
+                padding: 1.6mm 1.5mm 0 1.5mm;
+                box-sizing: border-box;
+                -webkit-box-sizing: border-box;
+                text-align: center;
+                line-height: 1.1;
+            }
+            .o_yh_label div {
+                white-space: nowrap;
+                overflow: hidden;
+            }
+            .o_yh_title {
+                font-size: 8.5pt;
+                font-weight: bold;
+            }
+            .o_yh_title.o_yh_long {
+                font-size: 7pt;
+            }
+            .o_yh_rule {
+                width: 100%;
+                margin-top: 0.6mm !important;
+            }
+            .o_yh_rule td {
+                vertical-align: middle !important;
+            }
+            .o_yh_rule td.o_yh_line div {
+                border-top: 0.2mm solid #000;
+                height: 0;
+                font-size: 0;
+                line-height: 0;
+            }
+            .o_yh_rule td.o_yh_line_left div {
+                margin-right: 1.2mm;
+            }
+            .o_yh_rule td.o_yh_line_right div {
+                margin-left: 1.2mm;
+            }
+            .o_yh_rule td.o_yh_text {
+                width: 1%;
+                white-space: nowrap;
+            }
+            .o_yh_heading {
+                font-size: 7pt;
+                letter-spacing: 0.15mm;
+            }
+            .o_yh_heading.o_yh_long {
+                font-size: 5.8pt;
+                letter-spacing: 0;
+            }
+            .o_yh_sizes {
+                font-size: 8pt;
+                font-weight: bold;
+                margin-top: 0.6mm;
+            }
+            .o_yh_sizes.o_yh_long {
+                font-size: 6.5pt;
+            }
+            .o_yh_code {
+                margin-top: 1mm;
+                text-align: center;
+            }
+            .o_yh_code img {
+                display: block;
+                margin: 0 auto;
+            }
+            .o_yh_label_qr .o_yh_code img {
+                width: 15mm;
+                height: 15mm;
+            }
+            .o_yh_label_code128 .o_yh_code {
+                margin-top: 2.2mm;
+            }
+            .o_yh_label_code128 .o_yh_code img {
+                width: 34mm;
+                height: 10mm;
+            }
+            .o_yh_label_code128 .o_yh_barcode_rule {
+                margin-top: 1.4mm !important;
+            }
+            .o_yh_barcode_text {
+                font-size: 8pt;
+                font-weight: bold;
+                letter-spacing: 0.2mm;
+            }
+            .o_yh_barcode_text.o_yh_long {
+                font-size: 6.5pt;
+                letter-spacing: 0;
+            }
+            .o_yh_barcode_text.o_yh_xlong {
+                font-size: 5.3pt;
+                letter-spacing: 0;
+            }
+            .o_yh_prices {
+                font-size: 7pt;
+                font-weight: bold;
+                margin-top: 0.5mm;
+                letter-spacing: 0.1mm;
+            }
+            .o_yh_prices.o_yh_long {
+                font-size: 6pt;
+                letter-spacing: 0;
+            }
+        </style>
+    </template>
+
+    <!-- A heading between two horizontal rules: ──── text ────. -->
+    <template id="yh_label_rule">
+        <table t-attf-class="o_yh_rule {{rule_class or ''}}">
+            <tr>
+                <td class="o_yh_line o_yh_line_left"><div>&#160;</div></td>
+                <td t-attf-class="o_yh_text {{text_class}}" t-out="text"/>
+                <td class="o_yh_line o_yh_line_right"><div>&#160;</div></td>
+            </tr>
+        </table>
+    </template>
+
     <!-- One 38x38 mm label. Expects `label` (dict) and `symbology` ('QR' / 'Code128'). -->
     <template id="yh_label_body">
         <t t-set="barcode" t-value="label['barcode']"/>
+        <t t-set="prices" t-value="''.join(label['price_codes'])"/>
         <div t-attf-class="o_yh_label {{'o_yh_label_qr' if symbology == 'QR' else 'o_yh_label_code128'}}">
-            <div class="o_yh_title" t-out="label['title']"/>
-            <table class="o_yh_rule">
-                <tr>
-                    <td class="o_yh_rule_line"><div/></td>
-                    <td t-attf-class="o_yh_heading {{'o_yh_small' if len(label['heading']) &gt; 18 else ''}}" t-out="label['heading']"/>
-                    <td class="o_yh_rule_line"><div/></td>
-                </tr>
-            </table>
-            <div t-if="label['sizes']" t-attf-class="o_yh_sizes {{'o_yh_small' if len(label['sizes']) &gt; 14 else ''}}">Size : <t t-out="label['sizes']"/></div>
+            <div t-attf-class="o_yh_title {{'o_yh_long' if len(label['title'] or '') &gt; 16 else ''}}" t-out="label['title']"/>
+            <t t-call="cc_textile_label_print.yh_label_rule">
+                <t t-set="text" t-value="label['heading']"/>
+                <t t-set="text_class" t-value="'o_yh_heading o_yh_long' if len(label['heading']) &gt; 17 else 'o_yh_heading'"/>
+                <t t-set="rule_class" t-value="''"/>
+            </t>
+            <div t-if="label['sizes']" t-attf-class="o_yh_sizes {{'o_yh_long' if len(label['sizes']) &gt; 15 else ''}}">Size : <t t-out="label['sizes']"/></div>
             <div class="o_yh_code">
                 <t t-if="barcode">
                     <div t-if="symbology == 'QR'" t-out="barcode"
-                         t-options="{'widget': 'barcode', 'symbology': 'QR', 'quiet': 0, 'width': 300, 'height': 300, 'img_style': 'width:17mm;height:17mm'}"/>
+                         t-options="{'widget': 'barcode', 'symbology': 'QR', 'quiet': 0, 'width': 300, 'height': 300}"/>
                     <div t-else="" t-out="barcode"
-                         t-options="{'widget': 'barcode', 'symbology': 'Code128', 'quiet': 0, 'width': 600, 'height': 150, 'img_style': 'width:34mm;height:9mm'}"/>
+                         t-options="{'widget': 'barcode', 'symbology': 'Code128', 'quiet': 0, 'width': 600, 'height': 150}"/>
                 </t>
             </div>
-            <table class="o_yh_rule">
-                <tr>
-                    <td class="o_yh_rule_line"><div/></td>
-                    <td t-attf-class="o_yh_barcode_text {{'o_yh_small' if len(barcode) &gt; 14 else ''}}" t-out="barcode"/>
-                    <td class="o_yh_rule_line"><div/></td>
-                </tr>
-            </table>
-            <div class="o_yh_prices" t-out="'  '.join(label['price_codes'])"/>
+            <t t-if="barcode" t-call="cc_textile_label_print.yh_label_rule">
+                <t t-set="text" t-value="barcode"/>
+                <t t-set="text_class" t-value="'o_yh_barcode_text' + (' o_yh_xlong' if len(barcode) &gt; 17 else ' o_yh_long' if len(barcode) &gt; 12 else '')"/>
+                <t t-set="rule_class" t-value="'o_yh_barcode_rule'"/>
+            </t>
+            <div t-attf-class="o_yh_prices {{'o_yh_long' if len(prices) &gt; 14 else ''}}" t-out="prices"/>
         </div>
     </template>
 
     <template id="yh_label_sheet">
         <t t-call="web.html_container">
+            <t t-call="cc_textile_label_print.yh_label_style"/>
             <t t-foreach="label_rows" t-as="row">
                 <div class="o_yh_sheet">
                     <table class="o_yh_row">
