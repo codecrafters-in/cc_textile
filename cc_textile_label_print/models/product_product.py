@@ -3,6 +3,7 @@ import re
 import string
 
 from odoo import models
+from odoo.tools import float_is_zero, format_amount
 
 from .res_company import DEFAULT_PRICE_CODE
 
@@ -181,6 +182,14 @@ class ProductProduct(models.Model):
             for prefix, amount in self._cc_textile_label_prices()
         ]
 
+    def _cc_textile_label_sale_price_text(self):
+        """Sales price as printed on the "with price" labels: ``₹ 2,200``."""
+        self.ensure_one()
+        currency = self.currency_id or self.env.company.currency_id
+        amount = self.lst_price
+        whole = float_is_zero(amount - round(amount), precision_digits=currency.decimal_places)
+        return format_amount(self.env, amount, currency, trailing_zeroes=not whole)
+
     # ------------------------------------------------------------------
     def _cc_textile_label_values(self):
         self.ensure_one()
@@ -190,4 +199,5 @@ class ProductProduct(models.Model):
             "heading": self._cc_textile_label_heading(),
             "sizes": self._cc_textile_label_size_text(),
             "price_codes": self._cc_textile_label_price_codes(),
+            "sale_price": self._cc_textile_label_sale_price_text(),
         }

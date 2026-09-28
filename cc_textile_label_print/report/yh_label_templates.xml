@@ -150,6 +150,27 @@
                 font-size: 5.3pt;
                 letter-spacing: 0;
             }
+            .o_yh_sale_price {
+                font-size: 8pt;
+                font-weight: bold;
+                margin-top: 0.4mm;
+            }
+            .o_yh_sale_price.o_yh_long {
+                font-size: 6.5pt;
+            }
+            .o_yh_with_price .o_yh_code {
+                margin-top: 0.6mm;
+            }
+            .o_yh_label_qr.o_yh_with_price .o_yh_code img {
+                width: 14.5mm;
+                height: 14.5mm;
+            }
+            .o_yh_label_code128.o_yh_with_price .o_yh_code {
+                margin-top: 1.6mm;
+            }
+            .o_yh_label_code128.o_yh_with_price .o_yh_code img {
+                height: 10mm;
+            }
         </style>
     </template>
 
@@ -168,7 +189,7 @@
     <template id="yh_label_body">
         <t t-set="barcode" t-value="label['barcode']"/>
         <t t-set="prices" t-value="''.join(label['price_codes'])"/>
-        <div t-attf-class="o_yh_label {{'o_yh_label_qr' if symbology == 'QR' else 'o_yh_label_code128'}}">
+        <div t-attf-class="o_yh_label {{'o_yh_label_qr' if symbology == 'QR' else 'o_yh_label_code128'}} {{'o_yh_with_price' if show_price else ''}}">
             <div t-attf-class="o_yh_title {{'o_yh_long' if len(label['title'] or '') &gt; 16 else ''}}" t-out="label['title']"/>
             <t t-call="cc_textile_label_print.yh_label_rule">
                 <t t-set="text" t-value="label['heading']"/>
@@ -176,6 +197,7 @@
                 <t t-set="rule_class" t-value="''"/>
             </t>
             <div t-if="label['sizes']" t-attf-class="o_yh_sizes {{'o_yh_long' if len(label['sizes']) &gt; 15 else ''}}">Size : <t t-out="label['sizes']"/></div>
+            <div t-if="show_price" t-attf-class="o_yh_sale_price {{'o_yh_long' if len(label['sale_price']) &gt; 14 else ''}}">Price : <t t-out="label['sale_price']"/></div>
             <div class="o_yh_code">
                 <t t-if="barcode">
                     <div t-if="symbology == 'QR'" t-out="barcode"
@@ -224,6 +246,18 @@
 
     <template id="report_yh_label_barcode">
         <t t-set="symbology" t-value="'Code128'"/>
+        <t t-call="cc_textile_label_print.yh_label_sheet"/>
+    </template>
+
+    <template id="report_yh_label_qr_price">
+        <t t-set="symbology" t-value="'QR'"/>
+        <t t-set="show_price" t-value="True"/>
+        <t t-call="cc_textile_label_print.yh_label_sheet"/>
+    </template>
+
+    <template id="report_yh_label_barcode_price">
+        <t t-set="symbology" t-value="'Code128'"/>
+        <t t-set="show_price" t-value="True"/>
         <t t-call="cc_textile_label_print.yh_label_sheet"/>
     </template>
 </odoo>

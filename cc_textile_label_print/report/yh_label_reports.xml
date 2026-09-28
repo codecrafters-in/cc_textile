@@ -36,4 +36,24 @@
         <field name="paperformat_id" ref="paperformat_yh_label"/>
         <field name="print_report_name">'YH Barcode Labels'</field>
     </record>
+
+    <record id="action_report_yh_label_qr_price" model="ir.actions.report">
+        <field name="name">YH QR with price</field>
+        <field name="model">product.product</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">cc_textile_label_print.report_yh_label_qr_price</field>
+        <field name="report_file">cc_textile_label_print.report_yh_label_qr_price</field>
+        <field name="paperformat_id" ref="paperformat_yh_label"/>
+        <field name="print_report_name">'YH QR Labels with price'</field>
+    </record>
+
+    <record id="action_report_yh_label_barcode_price" model="ir.actions.report">
+        <field name="name">YH Barcode with price</field>
+        <field name="model">product.product</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">cc_textile_label_print.report_yh_label_barcode_price</field>
+        <field name="report_file">cc_textile_label_print.report_yh_label_barcode_price</field>
+        <field name="paperformat_id" ref="paperformat_yh_label"/>
+        <field name="print_report_name">'YH Barcode Labels with price'</field>
+    </record>
 </odoo>

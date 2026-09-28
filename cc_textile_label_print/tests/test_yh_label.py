@@ -151,10 +151,22 @@ class TestYhLabel(TransactionCase):
         self.assertTrue(codes[1].startswith("R"))
         self.assertFalse(set(codes[1][1:]) & set(PRICE_CODE))
 
+    def test_sale_price_text(self):
+        currency = self.bundle_product.currency_id
+        self.bundle_product.lst_price = 2200.0
+        text = self.bundle_product._cc_textile_label_sale_price_text()
+        self.assertIn(currency.symbol, text)
+        self.assertIn("2,200", text)
+        self.assertNotIn("2,200.00", text, "whole prices print without decimals")
+        self.bundle_product.lst_price = 2200.5
+        self.assertIn("2,200.50", self.bundle_product._cc_textile_label_sale_price_text())
+
     # ---------------------------------------------------------------- report
     def test_report_renders_both_formats(self):
         self.bundle_product.barcode = "CCYH1413TEST"
-        for print_format in ("yh_qr", "yh_barcode"):
+        self.bundle_product.lst_price = 2200.0
+        price_text = self.bundle_product._cc_textile_label_sale_price_text()
+        for print_format in ("yh_qr", "yh_barcode", "yh_qr_price", "yh_barcode_price"):
             wizard = self.env["product.label.layout"].create({
                 "product_tmpl_ids": [Command.set(self.bundle_product.product_tmpl_id.ids)],
                 "print_format": print_format,
@@ -169,7 +181,7 @@ class TestYhLabel(TransactionCase):
             # needed to check the label layout.
             with patch.object(type(self.env["ir.actions.report"]), "barcode", return_value=b"png") as barcode:
                 html = report._render_qweb_html(report.report_name, [], data=data)[0].decode()
-            self.assertEqual(barcode.call_args[0][:2], ("QR" if print_format == "yh_qr" else "Code128", "CCYH1413TEST"))
+            self.assertEqual(barcode.call_args[0][:2], ("QR" if "qr" in print_format else "Code128", "CCYH1413TEST"))
             self.assertEqual(html.count('class="o_yh_label '), 3)
             self.assertEqual(html.count('class="o_yh_sheet"'), 2)
             # The barcode is only encoded in the QR / bars, never printed as text;
@@ -177,3 +189,7 @@ class TestYhLabel(TransactionCase):
             self.assertNotIn(">CCYH1413TEST<", html)
             self.assertIn('o_yh_price_text', html)
             self.assertIn("Size : CCYH-M to CCYH-XXL", html)
+            if print_format.endswith("_price"):
+                self.assertIn("Price : %s" % price_text, html)
+            else:
+                self.assertNotIn('class="o_yh_sale_price', html)

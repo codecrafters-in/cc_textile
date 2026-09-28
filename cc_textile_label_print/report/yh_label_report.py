@@ -29,3 +29,15 @@ class ReportYhLabelBarcode(models.AbstractModel):
     _name = "report.cc_textile_label_print.report_yh_label_barcode"
     _inherit = "report.cc_textile_label_print.yh_label_base"
     _description = "YH Barcode Label Report"
+
+
+class ReportYhLabelQrPrice(models.AbstractModel):
+    _name = "report.cc_textile_label_print.report_yh_label_qr_price"
+    _inherit = "report.cc_textile_label_print.yh_label_base"
+    _description = "YH QR Label with Price Report"
+
+
+class ReportYhLabelBarcodePrice(models.AbstractModel):
+    _name = "report.cc_textile_label_print.report_yh_label_barcode_price"
+    _inherit = "report.cc_textile_label_print.yh_label_base"
+    _description = "YH Barcode Label with Price Report"
