@@ -1,14 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <!--
-        Styles are inlined (not in an asset bundle) so the label never depends on
-        wkhtmltopdf fetching the report stylesheet from the server: when that
-        fetch fails every label falls back to browser defaults and spills over
-        two pages. Proportions follow the 38x38 mm YH reference label.
+        Styles are inlined (not in an asset bundle) so the label layout never
+        depends on wkhtmltopdf fetching the report stylesheet from the server.
+        Proportions follow the 38x38 mm YH reference label.
     -->
     <template id="yh_label_style">
         <style>
-            html, body, body.container, body.container-fluid, #wrapwrap, main {
+            html, body, body.container, body.container-fluid, #wrapwrap, main, .article {
                 margin: 0 !important;
                 padding: 0 !important;
                 width: auto !important;
@@ -214,8 +213,14 @@
         </div>
     </template>
 
+    <!--
+        web.basic_layout (not web.html_container) wraps the labels in a
+        div.article: only .article content is re-rendered by the PDF engine in
+        web.minimal_layout, which declares <meta charset="utf-8"/>. Without it
+        wkhtmltopdf reads the page as Latin-1 and "₹" prints as "â‚¹Â".
+    -->
     <template id="yh_label_sheet">
-        <t t-call="web.html_container">
+        <t t-call="web.basic_layout">
             <t t-call="cc_textile_label_print.yh_label_style"/>
             <t t-foreach="label_rows" t-as="row">
                 <div class="o_yh_sheet">

@@ -193,3 +193,10 @@ class TestYhLabel(TransactionCase):
                 self.assertIn("Price : %s" % price_text, html)
             else:
                 self.assertNotIn('class="o_yh_sale_price', html)
+            # What wkhtmltopdf actually receives: the labels must sit in a
+            # .article so they are re-rendered in web.minimal_layout, which
+            # declares UTF-8 -- otherwise "₹" prints as "â‚¹Â".
+            bodies = report._prepare_html(html, report_model=report.model)[0]
+            self.assertEqual(len(bodies), 1)
+            self.assertIn('<meta charset="utf-8">', bodies[0])
+            self.assertIn('class="o_yh_label ', bodies[0])
