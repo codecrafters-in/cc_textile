@@ -5,7 +5,7 @@
     "unpaid invoices (WT) and/or small bills (CH): bill date, last payment date, total, "
     "received (payments plus discount / aadat / hamali) and pending. Only available to "
     "users with the Agent Commissions access right.",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.1",
     "category": "Sales/Sales",
     "author": "CodeCrafters",
     "website": "https://www.codecrafters.in",
