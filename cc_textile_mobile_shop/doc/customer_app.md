@@ -112,11 +112,15 @@ Nothing in the app shows an empty grey box. Every picture follows a chain and st
 
 Rules that always hold:
 
-- **Every picture is watermarked per customer** — product photos, category pictures and banner / tile pictures you
-  upload — with the customer's shop and name + id: a tiled stamp (white with a dark outline, readable on light and
-  dark cloth) plus a small solid name tag in the corner that stays legible on thumbnails. Only the shop logo is shown
-  as it is. The drawing lives in `controllers/watermark.py`; its `VERSION` is part of every picture address, so
-  phones fetch fresh copies whenever the stamp changes.
+- **Every picture carries the customer watermark, following the website setting** (Website → Settings → Textile
+  Website Watermark → *Watermark Mode*, *Opacity*):
+  - **CSS Style (faster, default)** — the app gets the normal, cached picture and paints a see-through tiled label
+    over it, the same label as the website: `#<customer id>-<design number>` (e.g. `#42-5046`; a product without a
+    design number shows `#42 · name`). Banners, tiles and categories show the customer's `#42`. Nothing is
+    re-rendered on the server, so pictures load as fast as plain images.
+  - **Image (baked in)** — the server draws the customer's name + id into the pixels of every picture (heavier; only
+    worth it if the picture *file* itself must carry the mark).
+  Screenshots and screen recording are blocked in the app either way; the shop logo is never marked.
 - When a banner borrows a product photo ("Picture from product", or a fallback), it is fetched through the same
   watermarked route — never copied into the banner.
 - Pictures are only ever loaded by a signed-in customer; there is no public URL to share.

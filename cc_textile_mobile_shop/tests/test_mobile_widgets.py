@@ -235,6 +235,7 @@ class TestMobileShopWidgets(MobileShopCase):
 
     # ── watermark everywhere ──────────────────────────────────────────────────
     def test_category_and_banner_pictures_are_watermarked(self):
+        self.website.cc_textile_watermark_mode = "image"  # baked mode stamps every picture
         self.category.image_1920 = picture("#FBF7F2", (600, 800))
         hero = self.Section.create({"name": "ZQ WM Hero", "section_type": "hero", "image": picture("#FBF7F2", (900, 900))})
         other = self._login(MH_PHONE, geo=MUMBAI)

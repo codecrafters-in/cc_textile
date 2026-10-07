@@ -187,17 +187,38 @@ class TestMobileShopCatalog(MobileShopCase):
         self.assertEqual(self._call("wishlist", token=self.token)["items"], [])
 
     # ── images ────────────────────────────────────────────────────────────────
-    def test_images_are_watermarked_per_customer(self):
+    def test_style_mode_plain_pictures_with_labels(self):
+        """The website's 'CSS Style' watermark: normal cached pictures, the
+        label painted over them by the app."""
         path = f"image/product.template/{self.kurti.id}/512"
         self.assertEqual(self._image(path).status_code, 401)
         mine = self._image(path, self.token)
         self.assertEqual(mine.status_code, 200)
-        self.assertTrue(mine.headers["Content-Type"].startswith("image/"))
         self.assertIn("private", mine.headers["Cache-Control"])
         theirs = self._image(path, self._login(MH_PHONE, geo=MUMBAI))
-        self.assertEqual(theirs.status_code, 200)
+        self.assertEqual(mine.content, theirs.content)  # no per-customer re-rendering
+        partner = self._session(self.token).partner_id
+        status = self._call("session/status", token=self.token)
+        self.assertEqual(status["watermark"]["mode"], "style")
+        self.assertEqual(status["watermark"]["short"], f"#{partner.id}")
+        card = next(c for c in self._list()["items"] if c["id"] == self.kurti.id)
+        self.assertTrue(card["wm"].startswith(f"#{partner.id}"))
+
+    def test_style_label_uses_design_number(self):
+        self.kurti.name = "Design 5046 — XL — BOTTLE GREEN"
+        partner = self._session(self.token).partner_id
+        card = next(c for c in self._list()["items"] if c["id"] == self.kurti.id)
+        self.assertEqual(card["wm"], f"#{partner.id}-5046")
+
+    def test_baked_mode_stamps_per_customer(self):
+        self.website.cc_textile_watermark_mode = "image"
+        path = f"image/product.template/{self.kurti.id}/512"
+        mine = self._image(path, self.token)
+        theirs = self._image(path, self._login(MH_PHONE, geo=MUMBAI))
+        self.assertEqual((mine.status_code, theirs.status_code), (200, 200))
         self.assertNotEqual(mine.content, theirs.content)
         self.assertNotEqual(mine.headers["ETag"], theirs.headers["ETag"])
+        self.assertEqual(self._call("session/status", token=self.token)["watermark"]["mode"], "image")
 
     def test_image_etag_not_modified(self):
         path = f"image/product.template/{self.kurti.id}/256"

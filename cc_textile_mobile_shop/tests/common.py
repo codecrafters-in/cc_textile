@@ -48,6 +48,7 @@ class MobileShopCase(HttpCase):
             "cc_textile_order_without_payment": True,
             "cc_textile_min_order_amount": 1500,
             "cc_textile_watermark_enabled": True,
+            "cc_textile_watermark_mode": "style",
         })
         cls.gujarat = env.ref("base.state_in_gj")
         cls.maharashtra = env.ref("base.state_in_mh")

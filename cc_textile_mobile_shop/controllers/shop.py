@@ -19,6 +19,8 @@ from odoo.tools import html2plaintext
 
 from odoo.addons.cc_textile_website_watermark.controllers import main as watermark
 
+from odoo.addons.cc_textile_website_watermark.models.watermark_label import cc_textile_watermark_labels
+
 from . import watermark as app_watermark
 
 _logger = logging.getLogger(__name__)
@@ -172,8 +174,11 @@ class FabtoryxShop(http.Controller):
         if not record:
             return False
         stamp = int((record.write_date or record.create_date or fields.Datetime.now()).timestamp())
-        # the watermark version is in the address so phones refetch when the stamp changes
-        return f"{API}/image/{record._name}/{record.id}/{size}?v={stamp}-{app_watermark.VERSION}"
+        # watermark mode + version are in the address, so phones refetch when
+        # the shop switches between painted and baked watermarks
+        mode = self._wm_mode()
+        tag = f"{app_watermark.VERSION}-{mode}" if mode == "image" else mode
+        return f"{API}/image/{record._name}/{record.id}/{size}?v={stamp}-{tag}"
 
     def _template_image_url(self, template, size=512):
         template = template.sudo()
@@ -277,6 +282,19 @@ class FabtoryxShop(http.Controller):
             })
         return options[:2]
 
+    # ── watermark ─────────────────────────────────────────────────────────────
+    def _wm_mode(self):
+        """Same setting as the website: 'style' (label painted over normal,
+        cached pictures -- fast), 'image' (baked into the pixels) or 'none'."""
+        website = request.website
+        return (website.cc_textile_watermark_mode or "style") if website.cc_textile_watermark_enabled else "none"
+
+    def _wm_label(self, template):
+        """'#<customer id>-<design number>', exactly like the website overlay."""
+        if not template:
+            return ""
+        return cc_textile_watermark_labels(request.env.user.partner_id.id, template.sudo().name)[0]
+
     def _cards(self, templates, prices=None):
         templates = templates.exists()
         prices = self._prices(templates) if prices is None else prices
@@ -311,6 +329,7 @@ class FabtoryxShop(http.Controller):
                 "in_stock": self._in_stock(template),
                 "in_wishlist": template.id in wishlist,
                 "options": self._card_options(template),
+                "wm": self._wm_label(template),
             })
         return cards
 
@@ -369,6 +388,11 @@ class FabtoryxShop(http.Controller):
                 "prices_include_tax": website.show_line_subtotals_tax_selection == "tax_included",
             },
             "brand": self._brand(),
+            "watermark": {
+                "mode": self._wm_mode(),
+                "opacity": request.website.cc_textile_watermark_opacity or 52,
+                "short": cc_textile_watermark_labels(partner.id, "")[1],
+            },
             "announcements": [a.message for a in self._app()._active_announcements()],
             "counts": {
                 "cart": cart.cart_quantity if cart else 0,
@@ -1185,6 +1209,7 @@ class FabtoryxShop(http.Controller):
             "price_unit": price if show_prices else None,
             "subtotal": (line.price_total if tax_included else line.price_subtotal) if show_prices else None,
             "image": self._template_image_url(product.product_tmpl_id, 256),
+            "wm": self._wm_label(product.product_tmpl_id),
             "warning": line.shop_warning or "",
             "children": [
                 {"name": child.product_id.with_context(display_default_code=False).display_name,
@@ -1411,6 +1436,7 @@ class FabtoryxShop(http.Controller):
             "quantity": sum(items.mapped("product_uom_qty")),
             "status": self._order_status(order),
             "image": self._template_image_url(first.product_id.product_tmpl_id, 256) if first else False,
+            "wm": self._wm_label(first.product_id.product_tmpl_id) if first else "",
         }
 
     @shop_route("orders", shop=False)
@@ -1501,6 +1527,15 @@ class FabtoryxShop(http.Controller):
         published = template.is_published or template.cc_textile_set_option_id or template.cc_textile_bundle_id
         return bool(published) and template.with_env(request.env)._cc_textile_is_visible_for_current_website_customer()
 
+    def _plain_response(self, record, field, size=None):
+        """The picture as Odoo stores it (pre-resized image_* fields, cached by
+        the phone via ETag) -- the label is painted over it by the app."""
+        resize = {"width": size, "height": size} if size else {}
+        stream = request.env["ir.binary"]._get_image_stream_from(record, field, **resize)
+        response = stream.get_response()
+        response.headers["Cache-Control"] = "private, max-age=86400"
+        return response
+
     def _watermarked_response(self, record, field, size, resize):
         """Every catalogue / marketing picture, stamped for this customer."""
         partner = request.env.user.partner_id.sudo()
@@ -1544,10 +1579,13 @@ class FabtoryxShop(http.Controller):
         if session._geo_gate():
             raise Forbidden()
         size = min(IMAGE_SIZES, key=lambda candidate: abs(candidate - size))
+        baked = self._wm_mode() == "image"
         if model in PRODUCT_IMAGE_MODELS:
             record = request.env[model].sudo().browse(rec_id).exists()
             if not record or not self._image_allowed(record):
                 raise NotFound()
+            if not baked:
+                return self._plain_response(record, "image_%s" % size)
             return self._watermarked_response(record, "image_%s" % size, size, resize=False)
         if model == "res.company" and rec_id != request.website.company_id.id:
             raise NotFound()
@@ -1558,11 +1596,7 @@ class FabtoryxShop(http.Controller):
             if not record or field not in record._fields or not record[field]:
                 raise NotFound()
             resize = "{size}" not in pattern
-            if model in UNMARKED_IMAGE_MODELS:
-                stream = request.env["ir.binary"]._get_image_stream_from(
-                    record, field, **({"width": size, "height": size} if resize else {}))
-                response = stream.get_response()
-                response.headers["Cache-Control"] = "private, max-age=86400"
-                return response
+            if model in UNMARKED_IMAGE_MODELS or not baked:
+                return self._plain_response(record, field, size if resize else None)
             return self._watermarked_response(record, field, size, resize=resize)
         raise NotFound()
