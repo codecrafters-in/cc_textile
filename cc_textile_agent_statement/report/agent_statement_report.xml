@@ -32,44 +32,55 @@
     <!-- Report styles. Plain CSS (no flexbox) so wkhtmltopdf renders it reliably. -->
     <template id="agent_statement_styles">
         <style>
+            /* The company layout styles every table (cell borders, centred th, zeroed
+               edge padding) in the PDF renderer; reset that here and draw only our own
+               lines. Plain CSS, no flexbox, so wkhtmltopdf renders it reliably. */
             .cc-as { font-size: 12px; color: #1f2937; line-height: 1.35; }
-            .cc-as table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-            /* !important: the standard layout zeroes first/last cell padding */
-            .cc-as td, .cc-as th { padding: 7px 10px !important; vertical-align: middle; }
-            .cc-as .num { text-align: right; white-space: nowrap; }
+            .cc-as table { width: 100%; border-collapse: collapse; table-layout: fixed;
+                           border: 0 none !important; margin: 0; }
+            .cc-as tr, .cc-as td, .cc-as th { border: 0 none !important; background: transparent; }
+            .cc-as td, .cc-as th { padding: 7px 10px !important; vertical-align: middle; text-align: left; }
+            .cc-as th.num, .cc-as td.num { text-align: right; white-space: nowrap; }
             .cc-as .muted { color: #6b7280; }
             .cc-as .small { font-size: 10.5px; }
 
-            .cc-as .title { font-size: 21px; font-weight: 600; color: #111827; margin: 0 0 2px 0; }
-            .cc-as table.meta td { padding: 0 0 14px 0 !important; vertical-align: bottom; }
+            .cc-as table.meta { margin-bottom: 16px; }
+            .cc-as table.meta td { padding: 0 !important; vertical-align: bottom; }
+            .cc-as table.meta td.meta-right { text-align: right; }
+            .cc-as .title { font-size: 21px; font-weight: 600; color: #111827; margin: 0 0 10px 0; }
             .cc-as .label { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7280; }
             .cc-as .agent-name { font-size: 15px; font-weight: 600; color: #111827; }
 
-            .cc-as .summary { margin: 0 0 22px 0; border: 1px solid #d1d5db; }
-            .cc-as .summary th { background: #f3f4f6; font-size: 9.5px; text-transform: uppercase;
-                                 letter-spacing: 0.06em; color: #4b5563; font-weight: 600;
-                                 border-bottom: 1px solid #d1d5db; }
-            .cc-as .summary td { border-bottom: 1px solid #e5e7eb; }
-            .cc-as .summary tr.grand td { background: #f9fafb; font-weight: 700; border-bottom: none;
-                                          border-top: 1.5px solid #9ca3af; }
+            .cc-as table.summary { margin-bottom: 22px; border: 1px solid #d1d5db !important; }
+            .cc-as table.summary th { background: #f3f4f6; font-size: 9.5px; text-transform: uppercase;
+                                      letter-spacing: 0.06em; color: #4b5563; font-weight: 600;
+                                      border-bottom: 1px solid #d1d5db !important; }
+            .cc-as table.summary td { border-bottom: 1px solid #e5e7eb !important; }
+            .cc-as table.summary tr.grand td { background: #f9fafb; font-weight: 700;
+                                               border-bottom: 0 none !important;
+                                               border-top: 1.5px solid #9ca3af !important; }
 
             .cc-as .customer { margin: 0 0 18px 0; page-break-inside: avoid; }
-            .cc-as .customer-head td { background: #f3f4f6; border-left: 3px solid #374151; padding: 9px 12px !important; }
-            .cc-as .customer-head td.gst { border-left: none; text-align: right; }
+            .cc-as table.customer-head td { background: #f3f4f6; padding: 9px 12px !important; }
+            .cc-as table.customer-head td.name { border-left: 3px solid #374151 !important; }
+            .cc-as table.customer-head td.gst { text-align: right; }
             .cc-as .customer-name { font-size: 13.5px; font-weight: 700; color: #111827; }
 
             .cc-as .section { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
                               font-weight: 700; color: #374151; padding: 12px 10px 4px 10px; }
 
-            .cc-as .bills th { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.05em;
-                               color: #4b5563; font-weight: 600; border-bottom: 1.5px solid #9ca3af;
-                               padding-top: 5px; padding-bottom: 5px; }
-            .cc-as .bills td { border-bottom: 1px solid #e5e7eb; }
-            .cc-as .bills .ref { display: block; font-size: 10px; color: #6b7280; }
-            .cc-as .bills tr.subtotal td { font-weight: 700; background: #f9fafb; border-bottom: none;
-                                           border-top: 1px solid #d1d5db; }
+            .cc-as table.bills th { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.05em;
+                                    color: #4b5563; font-weight: 600; padding-top: 5px !important;
+                                    padding-bottom: 5px !important;
+                                    border-bottom: 1.5px solid #9ca3af !important; }
+            .cc-as table.bills td { border-bottom: 1px solid #e5e7eb !important; }
+            .cc-as table.bills .ref { display: block; font-size: 10px; color: #6b7280; }
+            .cc-as table.bills tr.subtotal td { font-weight: 700; background: #f9fafb;
+                                                border-bottom: 0 none !important;
+                                                border-top: 1px solid #d1d5db !important; }
             .cc-as .pending { font-weight: 700; color: #b42318; }
-            .cc-as .customer-total td { font-weight: 700; border-top: 1.5px solid #374151; padding-top: 8px; }
+            .cc-as table.customer-total td { font-weight: 700; padding-top: 8px !important;
+                                             border-top: 1.5px solid #374151 !important; }
 
             .cc-as .note { margin-top: 14px; font-size: 10px; color: #6b7280; }
         </style>
@@ -140,11 +151,11 @@
                             <tr>
                                 <td style="width: 60%">
                                     <div class="title">Agent Outstanding Statement</div>
-                                    <div class="label" style="margin-top: 8px;">Agent</div>
+                                    <div class="label">Agent</div>
                                     <div class="agent-name" t-out="agent.partner_id.name or agent.name"/>
                                     <div t-if="agent.partner_id.phone" class="muted small" t-out="agent.partner_id.phone"/>
                                 </td>
-                                <td style="width: 40%; text-align: right;">
+                                <td class="meta-right" style="width: 40%;">
                                     <div class="label">Statement date</div>
                                     <div style="font-weight: 600;"><span t-out="datetime.date.today()" t-options="{'widget': 'date'}"/></div>
                                     <div class="muted small" style="margin-top: 4px;">
@@ -207,7 +218,7 @@
                             <t t-set="partner" t-value="customer['partner']"/>
                             <table class="customer-head">
                                 <tr>
-                                    <td style="width: 62%">
+                                    <td class="name" style="width: 62%">
                                         <span class="customer-name" t-out="partner.name"/>
                                         <span t-if="partner.city" class="muted"> · <t t-out="partner.city"/></span>
                                     </td>
