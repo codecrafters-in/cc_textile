@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_agent_statement" model="ir.actions.report">
+        <field name="name">Agent Outstanding Statement</field>
+        <field name="model">cc.textile.agent</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">cc_textile_agent_statement.report_agent_statement</field>
+        <field name="report_file">cc_textile_agent_statement.report_agent_statement</field>
+        <field name="print_report_name">'Agent Statement - %s' % (object.name or '')</field>
+        <field name="binding_model_id" ref="cc_textile_agent_commission.model_cc_textile_agent"/>
+        <field name="binding_type">report</field>
+        <field name="group_ids" eval="[(6, 0, [ref('cc_textile_agent_commission.group_agent_commission_enabled')])]"/>
+    </record>
+
+    <!-- One bills table (invoices or small bills) with its subtotal row. -->
+    <template id="agent_statement_bill_table">
+        <table class="table table-sm o_main_table mb-1">
+            <thead>
+                <tr>
+                    <th style="width: 13%">Bill Date</th>
+                    <th style="width: 22%">Bill No.</th>
+                    <th style="width: 15%">Last Payment</th>
+                    <th class="text-end">Total</th>
+                    <th class="text-end">Received</th>
+                    <th class="text-end">Pending</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr t-foreach="rows" t-as="row">
+                    <td><span t-out="row['date']" t-options="{'widget': 'date'}"/></td>
+                    <td>
+                        <span t-out="row['number']"/>
+                        <span t-if="row['ref']" class="text-muted"> (<t t-out="row['ref']"/>)</span>
+                    </td>
+                    <td>
+                        <span t-if="row['payment_date']" t-out="row['payment_date']" t-options="{'widget': 'date'}"/>
+                        <span t-else="" class="text-muted">-</span>
+                    </td>
+                    <td class="text-end"><span t-out="row['total']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
+                    <td class="text-end"><span t-out="row['received']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
+                    <td class="text-end"><strong><span t-out="row['pending']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></strong></td>
+                </tr>
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="3" class="text-end"><strong t-out="label"/></td>
+                    <td class="text-end"><strong><span t-out="totals['total']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></strong></td>
+                    <td class="text-end"><strong><span t-out="totals['received']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></strong></td>
+                    <td class="text-end"><strong><span t-out="totals['pending']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></strong></td>
+                </tr>
+            </tfoot>
+        </table>
+    </template>
+
+    <template id="report_agent_statement">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="agent">
+                <t t-set="stmt" t-value="statements[agent.id]"/>
+                <t t-set="currency" t-value="stmt['currency']"/>
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h2 class="mb-3">Agent Outstanding Statement</h2>
+                        <div class="row mb-3">
+                            <div class="col-7">
+                                <div class="text-muted">Agent</div>
+                                <strong t-out="agent.name">Agent</strong>
+                                <div t-if="agent.partner_id.phone">Phone: <span t-out="agent.partner_id.phone"/></div>
+                                <div t-if="agent.partner_id.city"><span t-out="agent.partner_id.city"/></div>
+                            </div>
+                            <div class="col-5 text-end">
+                                <strong>Date:</strong>
+                                <span t-out="datetime.date.today()" t-options="{'widget': 'date'}"/>
+                                <div class="text-muted">
+                                    Pending bills only:
+                                    <t t-if="include_invoices">Invoices</t>
+                                    <t t-if="include_invoices and include_small_bills"> + </t>
+                                    <t t-if="include_small_bills">Order Form</t>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Summary -->
+                        <table class="table table-sm table-bordered mb-4">
+                            <thead>
+                                <tr>
+                                    <th/>
+                                    <th class="text-end">Bills</th>
+                                    <th class="text-end">Total</th>
+                                    <th class="text-end">Received</th>
+                                    <th class="text-end">Pending</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-if="include_invoices">
+                                    <td>Invoices</td>
+                                    <td class="text-end" t-out="stmt['invoice_count']"/>
+                                    <td class="text-end"><span t-out="stmt['invoice_totals']['total']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
+                                    <td class="text-end"><span t-out="stmt['invoice_totals']['received']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
+                                    <td class="text-end"><span t-out="stmt['invoice_totals']['pending']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
+                                </tr>
+                                <tr t-if="include_small_bills">
+                                    <td>Order Form</td>
+                                    <td class="text-end" t-out="stmt['small_bill_count']"/>
+                                    <td class="text-end"><span t-out="stmt['small_bill_totals']['total']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
+                                    <td class="text-end"><span t-out="stmt['small_bill_totals']['received']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
+                                    <td class="text-end"><span t-out="stmt['small_bill_totals']['pending']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Grand Total</strong></td>
+                                    <td class="text-end"><strong t-out="stmt['invoice_count'] + stmt['small_bill_count']"/></td>
+                                    <td class="text-end"><strong><span t-out="stmt['grand_totals']['total']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></strong></td>
+                                    <td class="text-end"><strong><span t-out="stmt['grand_totals']['received']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></strong></td>
+                                    <td class="text-end"><strong><span t-out="stmt['grand_totals']['pending']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></strong></td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <p t-if="not stmt['customers']" class="text-muted">No pending bills for this agent's customers.</p>
+
+                        <!-- Customers -->
+                        <div t-foreach="stmt['customers']" t-as="customer" class="mb-4" style="page-break-inside: avoid;">
+                            <t t-set="partner" t-value="customer['partner']"/>
+                            <div class="d-flex justify-content-between border-bottom mb-1">
+                                <h5 class="mb-1">
+                                    <span t-out="partner.name"/>
+                                    <small t-if="partner.city" class="text-muted"> - <t t-out="partner.city"/></small>
+                                </h5>
+                                <small t-if="partner.vat" class="text-muted">GSTIN: <t t-out="partner.vat"/></small>
+                            </div>
+                            <t t-if="customer['invoices']">
+                                <div class="fw-bold mt-2">Invoices</div>
+                                <t t-call="cc_textile_agent_statement.agent_statement_bill_table">
+                                    <t t-set="rows" t-value="customer['invoices']"/>
+                                    <t t-set="totals" t-value="customer['invoice_totals']"/>
+                                    <t t-set="label">Invoices</t>
+                                </t>
+                            </t>
+                            <t t-if="customer['small_bills']">
+                                <div class="fw-bold mt-2">Order Form</div>
+                                <t t-call="cc_textile_agent_statement.agent_statement_bill_table">
+                                    <t t-set="rows" t-value="customer['small_bills']"/>
+                                    <t t-set="totals" t-value="customer['small_bill_totals']"/>
+                                    <t t-set="label">Order Form</t>
+                                </t>
+                            </t>
+                            <table t-if="customer['invoices'] and customer['small_bills']" class="table table-sm mb-0">
+                                <tr>
+                                    <td class="text-end"><strong>Customer Total</strong></td>
+                                    <td class="text-end" style="width: 16%"><strong><span t-out="customer['totals']['total']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></strong></td>
+                                    <td class="text-end" style="width: 16%"><strong><span t-out="customer['totals']['received']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></strong></td>
+                                    <td class="text-end" style="width: 16%"><strong><span t-out="customer['totals']['pending']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></strong></td>
+                                </tr>
+                            </table>
+                        </div>
+
+                        <p class="text-muted small mt-3">
+                            Received includes payments and any discount, aadat or hamali allowed on the bill.
+                            Compare Bill Date and Last Payment to see how long a bill has been pending.
+                        </p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

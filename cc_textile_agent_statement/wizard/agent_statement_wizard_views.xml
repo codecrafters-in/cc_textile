@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_agent_statement_wizard_form" model="ir.ui.view">
+        <field name="name">cc.textile.agent.statement.wizard.form</field>
+        <field name="model">cc.textile.agent.statement.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Agent Statement">
+                <group>
+                    <field name="agent_ids" widget="many2many_tags" options="{'no_create': True}"/>
+                </group>
+                <group>
+                    <group string="Include pending">
+                        <field name="include_invoices"/>
+                        <field name="include_small_bills" groups="cc_textile_small_bills.group_small_bills_enabled"/>
+                    </group>
+                    <group string="Send (optional)">
+                        <field name="send_whatsapp"/>
+                        <field name="send_email"/>
+                    </group>
+                </group>
+                <p class="text-muted" invisible="send_whatsapp or send_email">
+                    Nothing will be sent. Download PDF saves a copy in each agent's log.
+                </p>
+                <div class="alert alert-warning mb-0" role="alert"
+                     invisible="not send_whatsapp or not missing_phone_agent_ids">
+                    No WhatsApp number on: <field name="missing_phone_agent_ids" widget="many2many_tags" readonly="1" class="d-inline"/>
+                </div>
+                <div class="alert alert-warning mt-2 mb-0" role="alert"
+                     invisible="not send_email or not missing_email_agent_ids">
+                    No email on: <field name="missing_email_agent_ids" widget="many2many_tags" readonly="1" class="d-inline"/>
+                </div>
+                <footer>
+                    <button name="action_send" type="object" string="Send" class="btn-primary"
+                            invisible="not send_whatsapp and not send_email"/>
+                    <button name="action_print" type="object" string="Download PDF" class="btn-primary"
+                            invisible="send_whatsapp or send_email"/>
+                    <button name="action_print" type="object" string="Download PDF" class="btn-secondary"
+                            invisible="not send_whatsapp and not send_email"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- Agents list: select agents, then Action > Agent Statement -->
+    <record id="action_agent_statement_wizard" model="ir.actions.act_window">
+        <field name="name">Agent Statement</field>
+        <field name="res_model">cc.textile.agent.statement.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="binding_model_id" ref="cc_textile_agent_commission.model_cc_textile_agent"/>
+        <field name="binding_view_types">list,form</field>
+        <field name="group_ids" eval="[(6, 0, [ref('cc_textile_agent_commission.group_agent_commission_enabled')])]"/>
+    </record>
+</odoo>

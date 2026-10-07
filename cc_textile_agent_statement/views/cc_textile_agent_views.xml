@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="agent_view_form_statement" model="ir.ui.view">
+        <field name="name">cc.textile.agent.form.statement</field>
+        <field name="model">cc.textile.agent</field>
+        <field name="inherit_id" ref="cc_textile_agent_commission.agent_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="before">
+                <header>
+                    <button name="action_cc_textile_agent_statement" type="object"
+                            string="Agent Statement" class="btn-primary"
+                            groups="cc_textile_agent_commission.group_agent_commission_enabled"/>
+                </header>
+            </xpath>
+        </field>
+    </record>
+</odoo>
