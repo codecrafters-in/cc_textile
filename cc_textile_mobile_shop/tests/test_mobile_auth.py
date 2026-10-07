@@ -178,3 +178,48 @@ class TestMobileShopAuth(MobileShopCase):
         self.assertEqual(shot.screen, "product/42")
         self.assertEqual(shot.session_id, self._session(token))
         self.assertEqual(len(self._events(self.gj_customer, "screen_record")), 1)
+
+    # ── browser access ────────────────────────────────────────────────────────
+    def _preflight(self, path, origin="http://localhost:8081"):
+        return self.opener.request("OPTIONS", self.base_url() + "/fabtoryx/shop/v1/" + path, headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type,x-odoo-database",
+        })
+
+    def test_browser_access_off_by_default(self):
+        res = self._preflight("auth/otp/send")
+        self.assertNotIn("Access-Control-Allow-Origin", res.headers)
+        res = self.url_open("/fabtoryx/shop/v1/session/status", data="{}", headers={
+            **self._headers(self._login()), "Origin": "http://localhost:8081",
+        })
+        self.assertEqual(res.status_code, 200)
+        self.assertNotIn("Access-Control-Allow-Origin", res.headers)
+
+    def test_browser_access_for_listed_origin(self):
+        self.env["ir.config_parameter"].sudo().set_param(
+            "cc_textile_mobile_shop.cors_origins", "http://localhost:8081, https://preview.example.com/",
+        )
+        for path in ("auth/otp/send", "products", f"image/product.template/{self.kurti.id}/256"):
+            res = self._preflight(path)
+            self.assertEqual(res.status_code, 204, path)
+            self.assertEqual(res.headers["Access-Control-Allow-Origin"], "http://localhost:8081", path)
+            self.assertIn("X-Odoo-Database", res.headers["Access-Control-Allow-Headers"])
+            self.assertIn("Authorization", res.headers["Access-Control-Allow-Headers"])
+        self.assertEqual(self._preflight("products", "https://preview.example.com").headers["Access-Control-Allow-Origin"],
+                         "https://preview.example.com")
+        self.assertNotIn("Access-Control-Allow-Origin", self._preflight("products", "https://evil.example.com").headers)
+
+        origin = {"Origin": "http://localhost:8081"}
+        self._age_codes()
+        res = self.url_open("/fabtoryx/shop/v1/auth/otp/send", data='{"phone": "%s"}' % GJ_PHONE,
+                            headers={**self._headers(), **origin})
+        self.assertEqual(res.headers["Access-Control-Allow-Origin"], "http://localhost:8081")
+        token = self._login()
+        res = self.url_open("/fabtoryx/shop/v1/products", data="{}", headers={**self._headers(token), **origin})
+        self.assertTrue(res.json()["ok"])
+        self.assertEqual(res.headers["Access-Control-Allow-Origin"], "http://localhost:8081")
+        # an expired token must still reach the app as a 401 it can read
+        res = self.url_open("/fabtoryx/shop/v1/products", data="{}", headers={**self._headers("fbx_nope"), **origin})
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.headers["Access-Control-Allow-Origin"], "http://localhost:8081")

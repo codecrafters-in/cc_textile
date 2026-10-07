@@ -72,7 +72,7 @@ def shop_route(path, geo=True, shop=True, methods=("POST",)):
             sitemap=False,
             csrf=False,
             save_session=False,
-            methods=list(methods),
+            methods=[*methods, "OPTIONS"],  # browser preflight, see ir.http
         )
         @functools.wraps(func)
         def wrapper(self, **kwargs):
@@ -1226,7 +1226,7 @@ class FabtoryxShop(http.Controller):
     @http.route(
         f"{API}/image/<string:model>/<int:rec_id>/<int:size>",
         type="http", auth="fabtoryx_shop", website=True, multilang=False, sitemap=False,
-        csrf=False, save_session=False, methods=["GET"], readonly=True,
+        csrf=False, save_session=False, methods=["GET", "OPTIONS"], readonly=True,
     )
     def image(self, model, rec_id, size, **kwargs):
         """Watermarked product imagery for the signed-in customer only.

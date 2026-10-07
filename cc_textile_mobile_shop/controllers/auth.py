@@ -75,7 +75,7 @@ class FabtoryxShopAuth(http.Controller):
             return {"ok": False, "error": "Something went wrong. Please try again."}
         return {"ok": False, "code": geo_error.code, "error": str(geo_error)}
 
-    @http.route("/fabtoryx/shop/v1/ping", type="http", auth="none", csrf=False, methods=["GET", "POST"], save_session=False)
+    @http.route("/fabtoryx/shop/v1/ping", type="http", auth="none", csrf=False, methods=["GET", "POST", "OPTIONS"], save_session=False)
     def ping(self, **kw):
         """Lets the login screen check the URL/database before asking for a phone."""
         data = self._read_json()
@@ -89,7 +89,7 @@ class FabtoryxShopAuth(http.Controller):
                 ok = False
         return request.make_json_response({"ok": ok, "db": db, "api": 1})
 
-    @http.route("/fabtoryx/shop/v1/auth/otp/send", type="http", auth="none", csrf=False, methods=["POST"], save_session=False, readonly=False)
+    @http.route("/fabtoryx/shop/v1/auth/otp/send", type="http", auth="none", csrf=False, methods=["POST", "OPTIONS"], save_session=False, readonly=False)
     def otp_send(self, **kw):
         data = self._read_json()
         result = self._run(
@@ -102,7 +102,7 @@ class FabtoryxShopAuth(http.Controller):
         )
         return request.make_json_response(result)
 
-    @http.route("/fabtoryx/shop/v1/auth/otp/verify", type="http", auth="none", csrf=False, methods=["POST"], save_session=False, readonly=False)
+    @http.route("/fabtoryx/shop/v1/auth/otp/verify", type="http", auth="none", csrf=False, methods=["POST", "OPTIONS"], save_session=False, readonly=False)
     def otp_verify(self, **kw):
         data = self._read_json()
         result = self._run(

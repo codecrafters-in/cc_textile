@@ -43,3 +43,10 @@ class ResConfigSettings(models.TransientModel):
         config_parameter="cc_textile_mobile_shop.support_whatsapp",
         help="Shown as 'Chat with us' in the app, e.g. +919876543210.",
     )
+    cc_textile_mobile_cors_origins = fields.Char(
+        string="Browser Testing Origins",
+        config_parameter="cc_textile_mobile_shop.cors_origins",
+        help="Only for trying the app in a web browser (Expo web preview), e.g. "
+        "http://localhost:8081. Leave empty in production: a browser can't block "
+        "screenshots and its location is easy to fake. The phone app never needs this.",
+    )
