@@ -33,18 +33,13 @@
                             <field name="cc_textile_mobile_session_days"/>
                         </div>
                         <div class="row">
-                            <label for="cc_textile_mobile_brand_color" class="col-lg-5 o_light_label"/>
-                            <field name="cc_textile_mobile_brand_color" widget="color"/>
-                        </div>
-                        <div class="row">
-                            <label for="cc_textile_mobile_support_whatsapp" class="col-lg-5 o_light_label"/>
-                            <field name="cc_textile_mobile_support_whatsapp" placeholder="e.g. +91 98765 43210"/>
-                        </div>
-                        <div class="row">
                             <label for="cc_textile_mobile_cors_origins" class="col-lg-5 o_light_label"/>
                             <field name="cc_textile_mobile_cors_origins" placeholder="Empty (phone app only)"/>
                         </div>
                         <div class="mt8">
+                            <button name="action_open_mobile_app" type="object" string="Brand, look &amp; home screen" class="btn-link" icon="oi-arrow-right"/>
+                        </div>
+                        <div>
                             <button name="%(cc_textile_mobile_shop.geo_fence_action)d" type="action" string="Geo Fences" class="btn-link" icon="oi-arrow-right"/>
                         </div>
                     </div>

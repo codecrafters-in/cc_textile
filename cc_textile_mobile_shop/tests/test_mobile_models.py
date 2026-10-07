@@ -235,8 +235,9 @@ class TestMobileShopModels(TransactionCase):
         everyone = Section.create({"name": "Everyone"})
         for_wholesale = Section.create({"name": "Wholesale", "customer_type_ids": [(6, 0, wholesaler.ids)]})
         Section.create({"name": "Retail", "customer_type_ids": [(6, 0, retailer.ids)]})
-        Section.create({"name": "Elsewhere", "website_id": other_website.id})
-        here = Section.create({"name": "Here", "website_id": website.id})
+        # widgets belong to the app of a website, not to the website field
+        Section.create({"name": "Elsewhere", "app_id": self.env["cc.textile.mobile.app"]._get_app(other_website).id})
+        here = Section.create({"name": "Here", "app_id": self.env["cc.textile.mobile.app"]._get_app(website).id})
 
         self.gj_user.partner_id.cc_textile_customer_type_id = wholesaler
         with patch.object(type(website), "_cc_textile_get_current_customer_type", lambda self: wholesaler):

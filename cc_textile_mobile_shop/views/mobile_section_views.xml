@@ -4,13 +4,13 @@
         <field name="name">cc.textile.mobile.section.list</field>
         <field name="model">cc.textile.mobile.section</field>
         <field name="arch" type="xml">
-            <list>
+            <list decoration-muted="status != 'Shows'">
                 <field name="sequence" widget="handle"/>
                 <field name="name"/>
                 <field name="section_type"/>
-                <field name="product_source" invisible="section_type not in ('product_rail', 'product_grid')"/>
+                <field name="product_source" invisible="section_type not in ('product_rail', 'product_grid', 'bundle_spotlight')" optional="show"/>
                 <field name="customer_type_ids" widget="many2many_tags" optional="show"/>
-                <field name="website_id" optional="hide" groups="website.group_multi_website"/>
+                <field name="status" decoration-warning="status != 'Shows'"/>
                 <field name="active" widget="boolean_toggle"/>
             </list>
         </field>
@@ -23,29 +23,38 @@
             <form>
                 <sheet>
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
-                    <field name="image" widget="image" class="oe_avatar" invisible="section_type != 'promo_banner'"/>
+                    <field name="image" widget="image" class="oe_avatar" invisible="section_type not in ('hero', 'promo_banner', 'countdown')"/>
                     <div class="oe_title">
                         <h1><field name="name" placeholder="e.g. New arrivals"/></h1>
                         <field name="subtitle" placeholder="Optional line under the title"/>
                     </div>
+                    <div class="alert alert-warning" role="status" invisible="status == 'Shows'">
+                        <field name="status" readonly="1"/>
+                    </div>
                     <group>
                         <group>
                             <field name="section_type"/>
-                            <field name="product_source" invisible="section_type not in ('product_rail', 'product_grid')"/>
+                            <field name="product_source" invisible="section_type not in ('product_rail', 'product_grid', 'bundle_spotlight')"/>
                             <field name="product_tag_id" invisible="section_type not in ('product_rail', 'product_grid') or product_source != 'tag'" required="section_type in ('product_rail', 'product_grid') and product_source == 'tag'"/>
-                            <field name="category_id" invisible="section_type not in ('product_rail', 'product_grid') or product_source != 'category'" required="section_type in ('product_rail', 'product_grid') and product_source == 'category'"/>
+                            <field name="category_id" invisible="not (section_type in ('category_circles', 'category_grid') or (section_type in ('product_rail', 'product_grid') and product_source == 'category'))" required="section_type in ('product_rail', 'product_grid') and product_source == 'category'"/>
+                            <field name="product_ids" widget="many2many_tags" invisible="product_source != 'manual' or section_type not in ('product_rail', 'product_grid', 'bundle_spotlight')"/>
                             <field name="snippet_filter_id" invisible="section_type not in ('product_rail', 'product_grid') or product_source != 'snippet_filter'"/>
-                            <field name="limit" invisible="section_type not in ('product_rail', 'product_grid')"/>
+                            <field name="product_id" invisible="section_type != 'featured_product'" required="section_type == 'featured_product'"/>
+                            <field name="limit" invisible="section_type not in ('product_rail', 'product_grid', 'bundle_spotlight', 'product_tabs')"/>
                             <field name="price_points" invisible="section_type != 'price_rail'"/>
+                            <field name="ends_at" invisible="section_type != 'countdown'" required="section_type == 'countdown'"/>
+                            <field name="tile_layout" invisible="section_type != 'image_tiles'"/>
+                            <field name="cta_label" invisible="section_type not in ('hero', 'countdown', 'text_banner', 'promo_banner')"/>
+                            <field name="image_product_id" invisible="section_type not in ('hero', 'promo_banner', 'countdown')"/>
                         </group>
                         <group>
                             <field name="customer_type_ids" widget="many2many_tags"/>
-                            <field name="website_id" groups="website.group_multi_website"/>
                             <field name="background_color" widget="color"/>
+                            <field name="app_id" invisible="1"/>
                             <field name="active" invisible="1"/>
                         </group>
                     </group>
-                    <group string="Tap / View all goes to" invisible="section_type not in ('product_rail', 'product_grid', 'promo_banner')">
+                    <group string="Tap / View all goes to" invisible="section_type in ('banner_carousel', 'category_circles', 'category_grid', 'story_circles', 'image_tiles', 'promises', 'testimonials', 'recently_viewed', 'whatsapp_cta', 'price_rail', 'featured_product')">
                         <group>
                             <field name="link_type"/>
                             <field name="link_category_id" invisible="link_type != 'category'"/>
@@ -56,21 +65,28 @@
                             <field name="link_max_price" invisible="link_type != 'price'"/>
                         </group>
                     </group>
-                    <field name="item_ids" invisible="section_type not in ('banner_carousel', 'category_circles')">
+                    <field name="item_ids" invisible="section_type not in ('banner_carousel', 'category_circles', 'story_circles', 'image_tiles', 'product_tabs', 'promises', 'testimonials')">
                         <list>
                             <field name="sequence" widget="handle"/>
-                            <field name="image" widget="image" options="{'size': [64, 64]}"/>
+                            <field name="image" widget="image" options="{'size': [48, 48]}"/>
                             <field name="name"/>
                             <field name="subtitle" optional="show"/>
+                            <field name="icon" optional="hide"/>
+                            <field name="product_source" optional="hide"/>
                             <field name="link_type"/>
                         </list>
                         <form>
                             <group>
                                 <group>
                                     <field name="image" widget="image"/>
+                                    <field name="image_product_id"/>
                                     <field name="name"/>
                                     <field name="subtitle"/>
+                                    <field name="body"/>
                                     <field name="cta_label"/>
+                                    <field name="icon"/>
+                                    <field name="rating"/>
+                                    <field name="product_source"/>
                                     <field name="background_color" widget="color"/>
                                 </group>
                                 <group string="Tap goes to">
@@ -85,7 +101,7 @@
                             </group>
                         </form>
                     </field>
-                    <p class="text-muted" invisible="section_type != 'category_circles'">
+                    <p class="text-muted" invisible="section_type not in ('category_circles', 'story_circles')">
                         Leave the items empty to show the top-level website categories that have products.
                     </p>
                 </sheet>
@@ -94,7 +110,7 @@
     </record>
 
     <record id="mobile_section_action" model="ir.actions.act_window">
-        <field name="name">Mobile App Home</field>
+        <field name="name">Home Widgets</field>
         <field name="res_model">cc.textile.mobile.section</field>
         <field name="view_mode">list,form</field>
         <field name="context">{'active_test': False}</field>

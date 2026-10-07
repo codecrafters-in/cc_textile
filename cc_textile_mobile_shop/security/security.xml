@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="group_app_manager" model="res.groups">
+        <field name="name">Customer App Manager</field>
+        <field name="comment">Can set up the Fabtoryx customer app (brand, look, home widgets), by hand or through the config API Claude uses.</field>
+    </record>
+    <!-- Website designers (and so admins) manage the app out of the box. -->
+    <record id="website.group_website_designer" model="res.groups">
+        <field name="implied_ids" eval="[Command.link(ref('group_app_manager'))]"/>
+    </record>
+</odoo>

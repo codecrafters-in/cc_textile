@@ -28,11 +28,16 @@ controllers.
 Endpoints live under /fabtoryx/shop/v1/. The database is picked with the
 ``X-Odoo-Database`` header (or ``db`` in the login body).
 
+The brand, look, announcement strip and home widgets live on one
+"Customer App" record (Website > Configuration > Customer App > App Setup).
+They can be set by hand, with "Quick start", or by Claude through the config
+API -- see doc/customer_app.md and doc/claude_setup_guide.md.
+
 For local development without Interakt set
 ``cc_textile_mobile_shop.dev_fixed_code`` (e.g. 123456): OTP sends are skipped
 and that code is accepted. Never leave it set in production.
 """,
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Website/eCommerce",
     "license": "LGPL-3",
     "author": "CodeCrafters",
@@ -52,15 +57,17 @@ and that code is accepted. Never leave it set in production.
         "cc_textile_website_watermark",
     ],
     "data": [
+        "security/security.xml",
         "security/ir.model.access.csv",
         "data/geo_fence_data.xml",
-        "data/mobile_section_data.xml",
         "views/geo_fence_views.xml",
         "views/mobile_session_views.xml",
         "views/mobile_section_views.xml",
+        "views/mobile_app_views.xml",
         "views/res_config_settings_views.xml",
         "views/menus.xml",
     ],
+    "post_init_hook": "post_init_hook",
     "installable": True,
     "application": False,
 }

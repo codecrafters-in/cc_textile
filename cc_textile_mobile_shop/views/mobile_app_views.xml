@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="mobile_app_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.mobile.app.form</field>
+        <field name="model">cc.textile.mobile.app</field>
+        <field name="arch" type="xml">
+            <form string="Customer App">
+                <header>
+                    <button name="action_quick_start" type="object" string="Quick start from catalogue" class="btn-primary"
+                            confirm="This replaces the current home widgets (they are archived, not deleted) with a layout built from your catalogue. Continue?"/>
+                    <button name="action_open_sections" type="object" string="All widgets (incl. archived)" class="btn-secondary"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_open_sections" type="object" class="oe_stat_button" icon="fa-exclamation-triangle"
+                                invisible="not attention_count">
+                            <field name="attention_count" widget="statinfo" string="Need attention"/>
+                        </button>
+                    </div>
+                    <field name="logo" widget="image" class="oe_avatar"/>
+                    <div class="oe_title">
+                        <label for="app_name"/>
+                        <h1><field name="app_name" placeholder="Empty: the company name"/></h1>
+                        <field name="tagline" placeholder="e.g. Wholesale kurtis from Surat"/>
+                    </div>
+                    <div class="row">
+                        <div class="col-lg-7">
+                            <notebook>
+                                <page string="Home screen" name="home">
+                                    <field name="section_ids" context="{'default_app_id': id}">
+                                        <list decoration-muted="status != 'Shows'">
+                                            <field name="sequence" widget="handle"/>
+                                            <field name="name"/>
+                                            <field name="section_type"/>
+                                            <field name="customer_type_ids" widget="many2many_tags" optional="hide"/>
+                                            <field name="status" decoration-warning="status != 'Shows'"/>
+                                            <field name="active" widget="boolean_toggle"/>
+                                        </list>
+                                    </field>
+                                    <p class="text-muted">
+                                        Drag to reorder. Open a widget to change what it shows. Pictures are optional:
+                                        without one the app uses a matching product photo, then a clean text card.
+                                    </p>
+                                </page>
+                                <page string="Brand &amp; look" name="look">
+                                    <group>
+                                        <group string="Look">
+                                            <field name="theme_preset"/>
+                                            <field name="accent_color" widget="color"/>
+                                            <field name="card_style"/>
+                                            <field name="corner_radius"/>
+                                            <field name="header_style"/>
+                                        </group>
+                                        <group string="Brand">
+                                            <field name="website_id" groups="website.group_multi_website"/>
+                                            <field name="support_whatsapp" placeholder="+91 98765 43210"/>
+                                        </group>
+                                    </group>
+                                </page>
+                                <page string="Announcements" name="announcements">
+                                    <field name="announcement_ids" context="{'default_app_id': id, 'active_test': False}">
+                                        <list editable="bottom">
+                                            <field name="sequence" widget="handle"/>
+                                            <field name="message"/>
+                                            <field name="date_start"/>
+                                            <field name="date_end"/>
+                                            <field name="active" widget="boolean_toggle"/>
+                                        </list>
+                                    </field>
+                                    <p class="text-muted">A thin strip under the app header. Several messages rotate.</p>
+                                </page>
+                                <page string="Set up with Claude" name="claude">
+                                    <p>
+                                        Give Claude an Odoo API key of a user in <b>Customer App Manager</b> and the guide
+                                        <code>cc_textile_mobile_shop/doc/claude_setup_guide.md</code>, then paste this prompt
+                                        with your brief. Claude reads your catalogue, checks the layout with a dry run and applies it.
+                                    </p>
+                                    <field name="claude_prompt" widget="CopyClipboardText" readonly="1"/>
+                                </page>
+                            </notebook>
+                        </div>
+                        <div class="col-lg-5">
+                            <h5 class="text-muted">Phone preview</h5>
+                            <field name="preview_html" nolabel="1" readonly="1"/>
+                        </div>
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="mobile_app_action" model="ir.actions.server">
+        <field name="name">App Setup</field>
+        <field name="model_id" ref="model_cc_textile_mobile_app"/>
+        <field name="state">code</field>
+        <field name="code">
+app = model._get_app()
+action = {
+    "type": "ir.actions.act_window",
+    "name": "Customer App",
+    "res_model": "cc.textile.mobile.app",
+    "res_id": app.id,
+    "view_mode": "form",
+    "target": "current",
+}
+        </field>
+    </record>
+</odoo>

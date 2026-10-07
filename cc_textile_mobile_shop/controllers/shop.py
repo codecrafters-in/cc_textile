@@ -26,10 +26,13 @@ PAGE_SIZE = 20
 MAX_CANDIDATES = 2000
 IMAGE_SIZES = (128, 256, 512, 1024)
 PRODUCT_IMAGE_MODELS = {"product.template", "product.product", "product.image"}
+# model -> image field; single-size fields are resized on the fly
 PLAIN_IMAGE_MODELS = {
     "product.public.category": "image_{size}",
-    "cc.textile.mobile.section": "image_{size}",
-    "cc.textile.mobile.section.item": "image_{size}",
+    "cc.textile.mobile.section": "image",
+    "cc.textile.mobile.section.item": "image",
+    "cc.textile.mobile.app": "logo",
+    "res.company": "logo",
 }
 SORTS = {
     "featured": "website_sequence asc, id desc",
@@ -272,7 +275,6 @@ class FabtoryxShop(http.Controller):
         commercial = partner.commercial_partner_id
         website = request.website
         access = self._access()
-        ICP = request.env["ir.config_parameter"].sudo()
         fence = request.env["cc.textile.geo.fence"]._fence_for_partner(partner)
         from odoo.addons.cc_textile_customer_approval.controllers.main import _cc_textile_state_message
         cart = request.cart if access["can_order"] else request.env["sale.order"]
@@ -312,13 +314,14 @@ class FabtoryxShop(http.Controller):
                 "name": website.name,
                 "company": website.company_id.name,
                 "currency": self._currency(),
-                "brand_color": ICP.get_param("cc_textile_mobile_shop.brand_color") or "#E11D48",
-                "support_whatsapp": ICP.get_param("cc_textile_mobile_shop.support_whatsapp")
-                or website.cc_textile_trial_contact_phone() or "",
+                "brand_color": self._app().accent_color,
+                "support_whatsapp": self._support_whatsapp(),
                 "order_now": bool(website.cc_textile_order_without_payment),
                 "min_order_amount": website.cc_textile_min_order_amount or 0.0,
                 "prices_include_tax": website.show_line_subtotals_tax_selection == "tax_included",
             },
+            "brand": self._brand(),
+            "announcements": [a.message for a in self._app()._active_announcements()],
             "counts": {
                 "cart": cart.cart_quantity if cart else 0,
                 "wishlist": len(self._wishlist_template_ids()) if access["has_access"] else 0,
@@ -437,23 +440,36 @@ class FabtoryxShop(http.Controller):
         return {"submitted": True, "state": partner.cc_textile_approval_state}
 
     # ── home ──────────────────────────────────────────────────────────────────
+    def _app(self):
+        return request.env["cc.textile.mobile.app"]._get_app(request.website).sudo()
+
     def _listing_domain(self):
         return request.website.sale_product_domain()
 
-    def _section_products(self, section):
+    def _bundle_domain(self, kind="bundle"):
+        # customers cannot read cc.textile.bundle, so resolve the kits first
+        kits = request.env["cc.textile.bundle"].sudo().search([("kind", "=", kind)])
+        return Domain("cc_textile_bundle_id", "in", kits.ids)
+
+    def _products_from(self, source, limit, tag=None, category=None, products=None, snippet_filter=None):
+        """Visible templates for a product source (rails, grids, tabs)."""
         Template = request.env["product.template"]
         domain = Domain(self._listing_domain())
-        limit = max(1, min(section.limit or 12, 40))
-        source = section.product_source or "newest"
-        if source == "tag" and section.product_tag_id:
-            tag = section.product_tag_id.id
+        limit = max(1, min(limit or 12, 40))
+        source = source or "newest"
+        if source == "tag" and tag:
             return Template.search(domain & Domain.OR([
-                [("product_tag_ids", "in", tag)],
-                [("product_variant_ids.additional_product_tag_ids", "in", tag)],
+                [("product_tag_ids", "in", tag.id)],
+                [("product_variant_ids.additional_product_tag_ids", "in", tag.id)],
             ]), order="create_date desc", limit=limit)
-        if source == "category" and section.category_id:
-            return Template.search(domain & Domain("public_categ_ids", "child_of", section.category_id.id),
+        if source == "category" and category:
+            return Template.search(domain & Domain("public_categ_ids", "child_of", category.id),
                                    order=SORTS["featured"], limit=limit)
+        if source == "bundles":
+            return Template.search(domain & self._bundle_domain(), order="create_date desc", limit=limit)
+        if source == "manual" and products:
+            visible = set(Template.search(domain & Domain("id", "in", products.ids)).ids)
+            return Template.browse([tid for tid in products.ids if tid in visible][:limit])
         if source == "best_sellers":
             since = fields.Datetime.now() - timedelta(days=90)
             groups = request.env["sale.order.line"].sudo()._read_group(
@@ -470,8 +486,8 @@ class FabtoryxShop(http.Controller):
             return candidates.filtered(
                 lambda t: prices.get(t.id, {}).get("base_price", 0) > prices.get(t.id, {}).get("price_reduce", 0)
             )[:limit]
-        if source == "snippet_filter" and section.snippet_filter_id.filter_id:
-            filter_sudo = section.snippet_filter_id.filter_id.sudo()
+        if source == "snippet_filter" and snippet_filter and snippet_filter.filter_id:
+            filter_sudo = snippet_filter.filter_id.sudo()
             model = filter_sudo.model_id
             records = request.env[model].with_context(**literal_eval(filter_sudo.context or "{}")).search(
                 filter_sudo._get_eval_domain(),
@@ -485,87 +501,255 @@ class FabtoryxShop(http.Controller):
             return Template.browse([tid for tid in ranked if tid in visible][:limit])
         return Template.search(domain, order="create_date desc", limit=limit)
 
+    def _section_products(self, section):
+        return self._products_from(
+            section.product_source, section.limit, tag=section.product_tag_id, category=section.category_id,
+            products=section.product_ids, snippet_filter=section.snippet_filter_id,
+        )
+
     def _source_link(self, section):
         link = section._link_payload()
         if link["type"] != "none":
             return link
-        if section.product_source == "tag" and section.product_tag_id:
+        source = section.product_source
+        if source == "tag" and section.product_tag_id:
             return {"type": "tag", "tag_id": section.product_tag_id.id, "title": section.product_tag_id.name}
-        if section.product_source == "category" and section.category_id:
+        if source == "category" and section.category_id:
             return {"type": "category", "category_id": section.category_id.id, "title": section.category_id.name}
-        if section.product_source == "newest":
+        if source == "bundles":
+            return {"type": "bundles", "title": section.name}
+        if source == "newest":
             return {"type": "all", "sort": "newest", "title": section.name}
+        if source == "discounted":
+            return {"type": "all", "sort": "discount", "title": section.name}
         return {"type": "none"}
 
-    def _top_categories(self, limit=12):
+    # pictures -- see doc/customer_app.md "Where every image comes from"
+    def _first_product_image(self, extra_domain=None):
+        domain = Domain(self._listing_domain()) & Domain("image_128", "!=", False)
+        if extra_domain is not None:
+            domain &= Domain(extra_domain)
+        template = request.env["product.template"].search(domain, order="create_date desc", limit=1)
+        return self._image_url(template, 1024) if template else False
+
+    def _category_image(self, category, size=256):
+        """``(url, is_fallback)``: the category's own picture, else a product photo from it."""
+        if category.sudo().image_128:
+            return self._image_url(category, size), False
+        url = self._first_product_image(Domain("public_categ_ids", "child_of", category.id))
+        return url, bool(url)
+
+    def _link_picture(self, record):
+        """A product photo that matches where ``record`` links to."""
+        kind = record.link_type
+        if kind == "product" and record.link_product_tmpl_id:
+            template = request.env["product.template"].search(
+                Domain.AND([self._detail_domain(), [("id", "=", record.link_product_tmpl_id.id)]]), limit=1)
+            return self._template_image_url(template, 1024) if template else False
+        if kind == "category" and record.link_category_id:
+            return self._category_image(record.link_category_id, 1024)[0]
+        if kind == "tag" and record.link_tag_id:
+            return self._first_product_image(Domain.OR([
+                [("product_tag_ids", "in", record.link_tag_id.id)],
+                [("product_variant_ids.additional_product_tag_ids", "in", record.link_tag_id.id)],
+            ]))
+        if kind == "bundles":
+            return self._first_product_image(self._bundle_domain())
+        if kind == "price" and record.link_max_price:
+            # list price is close enough to pick a picture for the range
+            return self._first_product_image(Domain.AND([
+                [("list_price", ">=", record.link_min_price or 0)], [("list_price", "<=", record.link_max_price)],
+            ]))
+        if kind == "search" and record.link_query:
+            return self._first_product_image(Domain.OR([
+                [("name", "ilike", record.link_query)], [("public_categ_ids.name", "ilike", record.link_query)],
+            ]))
+        if kind == "all":
+            return self._first_product_image()
+        return False
+
+    def _picture(self, record, size=1024, any_product=False):
+        """``(url, is_fallback)`` for a widget or item picture.
+
+        Own upload -> chosen product photo -> photo matching the link ->
+        (``any_product``) newest product photo -> ``(False, True)``: the app
+        draws a text card instead.
+        """
+        if record.image:
+            return self._image_url(record, size), False
+        chosen = record.image_product_id
+        if chosen:
+            template = request.env["product.template"].search(
+                Domain.AND([self._detail_domain(), [("id", "=", chosen.id)]]), limit=1)
+            if template and self._template_image_url(template):
+                return self._template_image_url(template, size), False
+        url = self._link_picture(record)
+        if not url and record._name == "cc.textile.mobile.section":
+            if record.product_source == "category" and record.category_id:
+                url = self._category_image(record.category_id, size)[0]
+            elif record.product_source == "tag" and record.product_tag_id:
+                url = self._first_product_image([("product_tag_ids", "in", record.product_tag_id.id)])
+        if not url and any_product:
+            url = self._first_product_image()
+        return url or False, True
+
+    def _item_payload(self, item, size=1024, any_product=False):
+        url, fallback = self._picture(item, size, any_product=any_product)
+        return {
+            "title": item.name or "",
+            "subtitle": item.subtitle or "",
+            "body": item.body or "",
+            "cta": item.cta_label or "",
+            "icon": item.icon or "",
+            "rating": item.rating or 0,
+            "image": url,
+            "image_fallback": fallback,
+            "background": item.background_color or "",
+            "link": item._link_payload(),
+        }
+
+    def _top_categories(self, limit=12, parent=None):
         counts = self._category_counts()
+        domain = [("parent_id", "=", parent.id if parent else False)]
         categories = request.env["product.public.category"].search(
-            Domain.AND([request.website.website_domain(), [("parent_id", "=", False)]]), order="sequence, name",
+            Domain.AND([request.website.website_domain(), domain]), order="sequence, name",
         )
-        return [
-            {
+        rows = []
+        for category in categories:
+            if not counts.get(category.id):
+                continue
+            url, fallback = self._category_image(category)
+            rows.append({
                 "title": category.name,
-                "image": self._image_url(category, 256) if category.image_128 else False,
+                "subtitle": "",
+                "count": counts.get(category.id, 0),
+                "image": url,
+                "image_fallback": fallback,
                 "link": {"type": "category", "category_id": category.id, "title": category.name},
-            }
-            for category in categories if counts.get(category.id)
-        ][:limit]
+            })
+        return rows[:limit]
+
+    def _brand(self):
+        app = self._app()
+        company = request.website.company_id.sudo()
+        if app.logo:
+            logo = f"{API}/image/cc.textile.mobile.app/{app.id}/256?v={int(app.write_date.timestamp())}"
+        elif company.logo:
+            stamp = int((company.write_date or fields.Datetime.now()).timestamp())
+            logo = f"{API}/image/res.company/{company.id}/256?v={stamp}"
+        else:
+            logo = False
+        return {
+            "name": app._brand_name(),
+            "tagline": app.tagline or "",
+            "logo": logo,
+            "accent": app.accent_color,
+            "card_style": app.card_style,
+            "radius": app.corner_radius,
+            "header_style": app.header_style,
+        }
+
+    def _support_whatsapp(self):
+        return (
+            self._app().support_whatsapp
+            or request.env["ir.config_parameter"].sudo().get_param("cc_textile_mobile_shop.support_whatsapp")
+            or request.website.cc_textile_trial_contact_phone() or ""
+        )
+
+    def _home_block(self, section, symbol):
+        kind = section.section_type
+        block = {
+            "id": section.id,
+            "type": kind,
+            "title": section.name,
+            "subtitle": section.subtitle or "",
+            "cta": section.cta_label or "",
+            "background": section.background_color or "",
+            "link": section._link_payload(),
+        }
+        if kind in ("hero", "promo_banner", "countdown"):
+            if kind == "countdown":
+                if not section.ends_at or section.ends_at <= fields.Datetime.now():
+                    return None
+                block["ends_at"] = section.ends_at.isoformat() + "Z"
+            url, fallback = self._picture(section, 1024, any_product=kind == "hero")
+            block.update(image=url, image_fallback=fallback)
+        elif kind == "text_banner":
+            pass
+        elif kind == "banner_carousel":
+            block["items"] = [self._item_payload(item) for item in section.item_ids]
+        elif kind in ("category_circles", "category_grid", "story_circles"):
+            items = [self._item_payload(item, 256) for item in section.item_ids]
+            for item, record in zip(items, section.item_ids):
+                if not item["image"] and record.link_type == "category" and record.link_category_id:
+                    item["image"], item["image_fallback"] = self._category_image(record.link_category_id)
+            if not items:
+                items = self._top_categories(16 if kind == "category_grid" else 12, parent=section.category_id or None)
+            block["items"] = items
+        elif kind == "image_tiles":
+            block["layout"] = section.tile_layout or "grid"
+            block["items"] = [self._item_payload(item, 512) for item in section.item_ids]
+        elif kind in ("product_rail", "product_grid", "bundle_spotlight"):
+            if kind == "bundle_spotlight":
+                products = self._products_from(section.product_source if section.product_source in ("bundles", "manual") else "bundles",
+                                               section.limit, products=section.product_ids)
+            else:
+                products = self._section_products(section)
+            block["products"] = self._cards(products)
+            block["link"] = self._source_link(section) if kind != "bundle_spotlight" else (
+                section._link_payload() if section.link_type != "none" else {"type": "bundles", "title": section.name})
+        elif kind == "product_tabs":
+            tabs = []
+            for item in section.item_ids:
+                products = self._products_from(item.product_source, section.limit or 10,
+                                               tag=item.link_tag_id, category=item.link_category_id)
+                if not products:
+                    continue
+                link = item._link_payload()
+                if link["type"] == "none":
+                    link = {"type": "bundles", "title": item.name} if item.product_source == "bundles" else {
+                        "type": "all", "sort": "discount" if item.product_source == "discounted" else "newest", "title": item.name}
+                tabs.append({"title": item.name or "", "products": self._cards(products), "link": link})
+            block["tabs"] = tabs
+        elif kind == "featured_product":
+            product = section.product_id and request.env["product.template"].search(
+                Domain.AND([self._detail_domain(), [("id", "=", section.product_id.id)]]), limit=1)
+            if not product:
+                return None
+            block["product"] = self._cards(product)[0]
+            block["image"] = self._template_image_url(product, 1024)
+        elif kind == "recently_viewed":
+            pass  # the app fills it from what this phone opened
+        elif kind == "price_rail":
+            if not self._access()["show_prices"]:
+                return None
+            points = [_num(point) for point in (section.price_points or "").split(",") if _num(point) > 0]
+            block["items"] = [
+                {"title": _("Under %(symbol)s%(amount)s", symbol=symbol, amount=int(point)),
+                 "link": {"type": "price", "min_price": 0, "max_price": point}}
+                for point in points
+            ]
+        elif kind in ("promises", "testimonials"):
+            block["items"] = [self._item_payload(item, 256) for item in section.item_ids]
+        elif kind == "whatsapp_cta":
+            number = self._support_whatsapp()
+            if not number:
+                return None
+            block["phone"] = number
+        return block
 
     @shop_route("home")
     def home(self, data):
-        website = request.website
-        symbol = website.currency_id.symbol
+        symbol = request.website.currency_id.symbol
         blocks = []
-        for section in request.env["cc.textile.mobile.section"]._for_current_customer(website):
-            block = {
-                "id": section.id,
-                "type": section.section_type,
-                "title": section.name,
-                "subtitle": section.subtitle or "",
-                "background": section.background_color or "",
-            }
-            if section.section_type in ("banner_carousel", "category_circles"):
-                items = [
-                    {
-                        "title": item.name or "",
-                        "subtitle": item.subtitle or "",
-                        "cta": item.cta_label or "",
-                        "image": self._image_url(item, 1024 if section.section_type == "banner_carousel" else 256)
-                        if item.image else False,
-                        "background": item.background_color or "",
-                        "link": item._link_payload(),
-                    }
-                    for item in section.item_ids
-                ]
-                if section.section_type == "banner_carousel":
-                    items = [item for item in items if item["image"]]
-                elif not items:
-                    items = self._top_categories()
-                if not items:
-                    continue
-                block["items"] = items
-            elif section.section_type in ("product_rail", "product_grid"):
-                products = self._section_products(section)
-                if not products:
-                    continue
-                block["products"] = self._cards(products)
-                block["link"] = self._source_link(section)
-            elif section.section_type == "price_rail":
-                if not self._access()["show_prices"]:
-                    continue
-                points = [_num(point) for point in (section.price_points or "").split(",") if _num(point) > 0]
-                block["items"] = [
-                    {"title": _("Under %(symbol)s%(amount)s", symbol=symbol, amount=int(point)),
-                     "link": {"type": "price", "min_price": 0, "max_price": point}}
-                    for point in points
-                ]
-                if not block["items"]:
-                    continue
-            elif section.section_type == "promo_banner":
-                if not section.image:
-                    continue
-                block["image"] = self._image_url(section, 1024)
-                block["link"] = section._link_payload()
+        for section in request.env["cc.textile.mobile.section"]._for_current_customer(request.website):
+            block = self._home_block(section, symbol)
+            if not block:
+                continue
+            if any(key in block for key in ("items", "products", "tabs")) and not (
+                block.get("items") or block.get("products") or block.get("tabs")
+            ):
+                continue
             blocks.append(block)
         return {"sections": blocks}
 
@@ -1260,12 +1444,15 @@ class FabtoryxShop(http.Controller):
                 watermark._cache_set(cache_key, cached)
             payload, content_type = cached
             return request.make_response(payload, headers=headers + [("Content-Type", content_type)])
+        if model == "res.company" and rec_id != request.website.company_id.id:
+            raise NotFound()
         if model in PLAIN_IMAGE_MODELS or (model == "res.partner" and rec_id == request.env.user.partner_id.id):
             field = PLAIN_IMAGE_MODELS.get(model, "image_{size}").format(size=size)
             record = request.env[model].sudo().browse(rec_id).exists()
-            if not record or field not in record._fields:
+            if not record or field not in record._fields or not record[field]:
                 raise NotFound()
-            stream = request.env["ir.binary"]._get_image_stream_from(record, field)
+            resize = {} if "{size}" in PLAIN_IMAGE_MODELS.get(model, "image_{size}") else {"width": size, "height": size}
+            stream = request.env["ir.binary"]._get_image_stream_from(record, field, **resize)
             response = stream.get_response()
             response.headers["Cache-Control"] = "private, max-age=86400"
             return response

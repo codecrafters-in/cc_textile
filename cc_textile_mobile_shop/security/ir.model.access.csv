@@ -7,3 +7,8 @@ access_mobile_event_designer,mobile event designer,model_cc_textile_mobile_event
 access_mobile_event_salesman,mobile event salesman,model_cc_textile_mobile_event,sales_team.group_sale_salesman,1,0,0,0
 access_mobile_section_designer,mobile section designer,model_cc_textile_mobile_section,website.group_website_designer,1,1,1,1
 access_mobile_section_item_designer,mobile section item designer,model_cc_textile_mobile_section_item,website.group_website_designer,1,1,1,1
+access_mobile_app_manager,mobile app manager,model_cc_textile_mobile_app,group_app_manager,1,1,1,0
+access_mobile_app_user,mobile app user,model_cc_textile_mobile_app,base.group_user,1,0,0,0
+access_mobile_announcement_manager,mobile announcement manager,model_cc_textile_mobile_announcement,group_app_manager,1,1,1,1
+access_mobile_section_manager,mobile section manager,model_cc_textile_mobile_section,group_app_manager,1,1,1,1
+access_mobile_section_item_manager,mobile section item manager,model_cc_textile_mobile_section_item,group_app_manager,1,1,1,1

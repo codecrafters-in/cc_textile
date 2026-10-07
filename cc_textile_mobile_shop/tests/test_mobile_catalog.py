@@ -140,13 +140,17 @@ class TestMobileShopCatalog(MobileShopCase):
             (0, 0, {"name": "No image"}),
         ]})
         sections = {block["title"]: block for block in self._call("home", token=self.token)["sections"]}
-        self.assertCountEqual(sections, ["ZQ Rail", "ZQ Prices", "ZQ Banner", "ZQ Carousel"])
+        # a promo banner without any picture becomes a text card instead of disappearing
+        self.assertCountEqual(sections, ["ZQ Rail", "ZQ Prices", "ZQ Empty Banner", "ZQ Banner", "ZQ Carousel"])
+        self.assertFalse(sections["ZQ Empty Banner"]["image"])
         rail = sections["ZQ Rail"]
         self.assertNotIn(self.retail_only.id, self._ids(rail["products"]))
         self.assertEqual(rail["link"], {"type": "category", "category_id": self.category.id, "title": self.category.name})
         self.assertEqual([item["link"]["max_price"] for item in sections["ZQ Prices"]["items"]], [199, 999])
         self.assertEqual(sections["ZQ Banner"]["link"]["category_id"], self.category.id)
-        self.assertEqual([item["title"] for item in sections["ZQ Carousel"]["items"]], ["With image"])
+        # slides without a picture stay, drawn as text slides
+        self.assertEqual([item["title"] for item in sections["ZQ Carousel"]["items"]], ["With image", "No image"])
+        self.assertFalse(sections["ZQ Carousel"]["items"][1]["image"])
         self.assertEqual(sections["ZQ Carousel"]["items"][0]["link"], {"type": "search", "query": "kurti"})
         mh_token = self._login(MH_PHONE, geo=MUMBAI)
         titles = [block["title"] for block in self._call("home", token=mh_token)["sections"]]

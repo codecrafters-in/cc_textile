@@ -39,7 +39,8 @@ class MobileShopCase(HttpCase):
         ICP.set_param("cc_textile_whatsapp_login.enabled", "True")
         ICP.set_param("cc_textile_whatsapp_login.resend_cooldown_seconds", "0")
         ICP.set_param("cc_textile_mobile_shop.dev_fixed_code", DEV_CODE)
-        for key in ("require_location_for_all", "single_device", "block_mock_location", "geo_max_age_minutes"):
+        for key in ("require_location_for_all", "single_device", "block_mock_location", "geo_max_age_minutes",
+                    "cors_origins"):
             ICP.set_param("cc_textile_mobile_shop.%s" % key, False)
 
         cls.website = env["website"].get_current_website()
