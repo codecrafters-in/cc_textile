@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_fabtoryx_app" name="Customer App" parent="website.menu_website_configuration" sequence="60"/>
+    <menuitem id="menu_fabtoryx_app_home" name="App Home Screen" parent="menu_fabtoryx_app" action="mobile_section_action" sequence="10"/>
+    <menuitem id="menu_fabtoryx_app_fences" name="Geo Fences" parent="menu_fabtoryx_app" action="geo_fence_action" sequence="20"/>
+    <menuitem id="menu_fabtoryx_app_sessions" name="App Sessions" parent="menu_fabtoryx_app" action="mobile_session_action" sequence="30"/>
+    <menuitem id="menu_fabtoryx_app_events" name="Security Log" parent="menu_fabtoryx_app" action="mobile_event_action" sequence="40"/>
+</odoo>

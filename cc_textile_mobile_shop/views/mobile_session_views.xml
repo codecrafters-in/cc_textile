@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="mobile_session_view_list" model="ir.ui.view">
+        <field name="name">cc.textile.mobile.session.list</field>
+        <field name="model">cc.textile.mobile.session</field>
+        <field name="arch" type="xml">
+            <list create="0" decoration-muted="not active" decoration-danger="geo_status in ('geo_outside', 'geo_mocked')">
+                <field name="partner_id"/>
+                <field name="state_id"/>
+                <field name="device_name"/>
+                <field name="platform"/>
+                <field name="app_version" optional="hide"/>
+                <field name="last_seen_at"/>
+                <field name="geo_status"/>
+                <field name="geo_region" optional="show"/>
+                <field name="geo_checked_at" optional="hide"/>
+                <field name="active" column_invisible="1"/>
+                <button name="action_revoke" type="object" string="Revoke" icon="fa-ban" invisible="not active"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mobile_session_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.mobile.session.form</field>
+        <field name="model">cc.textile.mobile.session</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0">
+                <header>
+                    <button name="action_revoke" type="object" string="Revoke (sign out)" class="btn-danger" invisible="not active"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Signed out" bg_color="text-bg-secondary" invisible="active"/>
+                    <group>
+                        <group string="Customer">
+                            <field name="partner_id"/>
+                            <field name="user_id"/>
+                            <field name="state_id"/>
+                            <field name="active" invisible="1"/>
+                            <field name="revoked_reason" invisible="active"/>
+                        </group>
+                        <group string="Device">
+                            <field name="device_name"/>
+                            <field name="platform"/>
+                            <field name="app_version"/>
+                            <field name="ip_address"/>
+                            <field name="last_seen_at"/>
+                            <field name="expires_at"/>
+                        </group>
+                        <group string="Last Location">
+                            <field name="geo_status"/>
+                            <field name="geo_checked_at"/>
+                            <field name="geo_region"/>
+                            <field name="geo_city"/>
+                            <field name="geo_accuracy"/>
+                            <field name="geo_map_url" widget="url" text="Open in Maps" invisible="not geo_map_url"/>
+                        </group>
+                    </group>
+                    <field name="event_ids">
+                        <list>
+                            <field name="create_date" string="When"/>
+                            <field name="event_type"/>
+                            <field name="screen"/>
+                            <field name="geo_region"/>
+                            <field name="distance_km"/>
+                            <field name="geo_map_url" widget="url" text="Map"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="mobile_session_view_search" model="ir.ui.view">
+        <field name="name">cc.textile.mobile.session.search</field>
+        <field name="model">cc.textile.mobile.session</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="partner_id"/>
+                <field name="device_name"/>
+                <filter name="signed_in" string="Signed In" domain="[('active', '=', True)]"/>
+                <filter name="signed_out" string="Signed Out" domain="[('active', '=', False)]"/>
+                <separator/>
+                <filter name="blocked" string="Location Blocked" domain="[('geo_status', 'in', ('geo_outside', 'geo_mocked'))]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="mobile_session_action" model="ir.actions.act_window">
+        <field name="name">App Sessions</field>
+        <field name="res_model">cc.textile.mobile.session</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False, 'search_default_signed_in': 1}</field>
+    </record>
+
+    <record id="mobile_event_view_list" model="ir.ui.view">
+        <field name="name">cc.textile.mobile.event.list</field>
+        <field name="model">cc.textile.mobile.event</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" decoration-danger="event_type in ('login_blocked', 'geo_blocked', 'screenshot', 'screen_record')">
+                <field name="create_date" string="When"/>
+                <field name="event_type"/>
+                <field name="partner_id"/>
+                <field name="phone" optional="show"/>
+                <field name="screen" optional="show"/>
+                <field name="geo_region" optional="show"/>
+                <field name="distance_km" optional="show"/>
+                <field name="note" optional="hide"/>
+                <field name="geo_map_url" widget="url" text="Map"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mobile_event_view_search" model="ir.ui.view">
+        <field name="name">cc.textile.mobile.event.search</field>
+        <field name="model">cc.textile.mobile.event</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="partner_id"/>
+                <field name="phone"/>
+                <filter name="security" string="Location &amp; Capture" domain="[('event_type', 'in', ('login_blocked', 'geo_blocked', 'screenshot', 'screen_record'))]"/>
+                <filter name="screenshots" string="Screenshots" domain="[('event_type', 'in', ('screenshot', 'screen_record'))]"/>
+                <filter name="location" string="Location Blocks" domain="[('event_type', 'in', ('login_blocked', 'geo_blocked'))]"/>
+                <group>
+                    <filter name="group_type" string="Event" context="{'group_by': 'event_type'}"/>
+                    <filter name="group_partner" string="Customer" context="{'group_by': 'partner_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="mobile_event_action" model="ir.actions.act_window">
+        <field name="name">App Security Log</field>
+        <field name="res_model">cc.textile.mobile.event</field>
+        <field name="view_mode">list</field>
+        <field name="context">{'search_default_security': 1}</field>
+    </record>
+</odoo>

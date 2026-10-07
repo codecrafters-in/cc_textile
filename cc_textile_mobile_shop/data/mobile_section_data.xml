@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- A sensible first home screen; edit, reorder or add more under
+         Website > Configuration > Mobile App Home. -->
+    <record id="section_categories" model="cc.textile.mobile.section">
+        <field name="name">Shop by category</field>
+        <field name="sequence">10</field>
+        <field name="section_type">category_circles</field>
+    </record>
+    <record id="section_banners" model="cc.textile.mobile.section">
+        <field name="name">Highlights</field>
+        <field name="sequence">20</field>
+        <field name="section_type">banner_carousel</field>
+    </record>
+    <record id="section_new" model="cc.textile.mobile.section">
+        <field name="name">New arrivals</field>
+        <field name="subtitle">Fresh designs this week</field>
+        <field name="sequence">30</field>
+        <field name="section_type">product_rail</field>
+        <field name="product_source">newest</field>
+        <field name="limit">12</field>
+    </record>
+    <record id="section_design_of_day" model="cc.textile.mobile.section">
+        <field name="name">Design of the day</field>
+        <field name="sequence">40</field>
+        <field name="section_type">product_grid</field>
+        <field name="product_source">tag</field>
+        <field name="product_tag_id" ref="cc_textile_theme.product_tag_design_of_day"/>
+        <field name="limit">8</field>
+    </record>
+    <record id="section_price" model="cc.textile.mobile.section">
+        <field name="name">Shop by price</field>
+        <field name="sequence">50</field>
+        <field name="section_type">price_rail</field>
+        <field name="price_points">199,299,499,999</field>
+    </record>
+    <record id="section_best" model="cc.textile.mobile.section">
+        <field name="name">Best sellers</field>
+        <field name="sequence">60</field>
+        <field name="section_type">product_rail</field>
+        <field name="product_source">best_sellers</field>
+        <field name="limit">12</field>
+    </record>
+    <record id="section_offers" model="cc.textile.mobile.section">
+        <field name="name">On offer</field>
+        <field name="sequence">70</field>
+        <field name="section_type">product_grid</field>
+        <field name="product_source">discounted</field>
+        <field name="limit">8</field>
+    </record>
+</odoo>

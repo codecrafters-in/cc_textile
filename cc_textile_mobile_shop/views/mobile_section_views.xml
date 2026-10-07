@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="mobile_section_view_list" model="ir.ui.view">
+        <field name="name">cc.textile.mobile.section.list</field>
+        <field name="model">cc.textile.mobile.section</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="section_type"/>
+                <field name="product_source" invisible="section_type not in ('product_rail', 'product_grid')"/>
+                <field name="customer_type_ids" widget="many2many_tags" optional="show"/>
+                <field name="website_id" optional="hide" groups="website.group_multi_website"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mobile_section_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.mobile.section.form</field>
+        <field name="model">cc.textile.mobile.section</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="image" widget="image" class="oe_avatar" invisible="section_type != 'promo_banner'"/>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="e.g. New arrivals"/></h1>
+                        <field name="subtitle" placeholder="Optional line under the title"/>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="section_type"/>
+                            <field name="product_source" invisible="section_type not in ('product_rail', 'product_grid')"/>
+                            <field name="product_tag_id" invisible="section_type not in ('product_rail', 'product_grid') or product_source != 'tag'" required="section_type in ('product_rail', 'product_grid') and product_source == 'tag'"/>
+                            <field name="category_id" invisible="section_type not in ('product_rail', 'product_grid') or product_source != 'category'" required="section_type in ('product_rail', 'product_grid') and product_source == 'category'"/>
+                            <field name="snippet_filter_id" invisible="section_type not in ('product_rail', 'product_grid') or product_source != 'snippet_filter'"/>
+                            <field name="limit" invisible="section_type not in ('product_rail', 'product_grid')"/>
+                            <field name="price_points" invisible="section_type != 'price_rail'"/>
+                        </group>
+                        <group>
+                            <field name="customer_type_ids" widget="many2many_tags"/>
+                            <field name="website_id" groups="website.group_multi_website"/>
+                            <field name="background_color" widget="color"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                    </group>
+                    <group string="Tap / View all goes to" invisible="section_type not in ('product_rail', 'product_grid', 'promo_banner')">
+                        <group>
+                            <field name="link_type"/>
+                            <field name="link_category_id" invisible="link_type != 'category'"/>
+                            <field name="link_tag_id" invisible="link_type != 'tag'"/>
+                            <field name="link_query" invisible="link_type != 'search'"/>
+                            <field name="link_product_tmpl_id" invisible="link_type != 'product'"/>
+                            <field name="link_min_price" invisible="link_type != 'price'"/>
+                            <field name="link_max_price" invisible="link_type != 'price'"/>
+                        </group>
+                    </group>
+                    <field name="item_ids" invisible="section_type not in ('banner_carousel', 'category_circles')">
+                        <list>
+                            <field name="sequence" widget="handle"/>
+                            <field name="image" widget="image" options="{'size': [64, 64]}"/>
+                            <field name="name"/>
+                            <field name="subtitle" optional="show"/>
+                            <field name="link_type"/>
+                        </list>
+                        <form>
+                            <group>
+                                <group>
+                                    <field name="image" widget="image"/>
+                                    <field name="name"/>
+                                    <field name="subtitle"/>
+                                    <field name="cta_label"/>
+                                    <field name="background_color" widget="color"/>
+                                </group>
+                                <group string="Tap goes to">
+                                    <field name="link_type"/>
+                                    <field name="link_category_id" invisible="link_type != 'category'"/>
+                                    <field name="link_tag_id" invisible="link_type != 'tag'"/>
+                                    <field name="link_query" invisible="link_type != 'search'"/>
+                                    <field name="link_product_tmpl_id" invisible="link_type != 'product'"/>
+                                    <field name="link_min_price" invisible="link_type != 'price'"/>
+                                    <field name="link_max_price" invisible="link_type != 'price'"/>
+                                </group>
+                            </group>
+                        </form>
+                    </field>
+                    <p class="text-muted" invisible="section_type != 'category_circles'">
+                        Leave the items empty to show the top-level website categories that have products.
+                    </p>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="mobile_section_action" model="ir.actions.act_window">
+        <field name="name">Mobile App Home</field>
+        <field name="res_model">cc.textile.mobile.section</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+    </record>
+</odoo>

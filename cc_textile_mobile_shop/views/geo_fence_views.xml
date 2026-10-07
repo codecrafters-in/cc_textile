@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="geo_fence_view_list" model="ir.ui.view">
+        <field name="name">cc.textile.geo.fence.list</field>
+        <field name="model">cc.textile.geo.fence</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="state_id"/>
+                <field name="tolerance_km"/>
+                <field name="vertex_count" string="Points"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="geo_fence_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.geo.fence.form</field>
+        <field name="model">cc.textile.geo.fence</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="e.g. Gujarat"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="state_id" options="{'no_create': True}"/>
+                            <field name="country_id"/>
+                            <field name="tolerance_km"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="blocked_message" placeholder="Your account is registered in Gujarat. You can only use the shop from inside Gujarat."/>
+                            <field name="vertex_count" string="Boundary Points"/>
+                        </group>
+                    </group>
+                    <label for="polygon_geojson"/>
+                    <field name="polygon_geojson" widget="text" class="font-monospace"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="geo_fence_action" model="ir.actions.act_window">
+        <field name="name">Geo Fences</field>
+        <field name="res_model">cc.textile.geo.fence</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Restrict a state's customers to that state</p>
+            <p>Customers whose contact is in a fenced state can only sign in to and browse the Fabtoryx app from inside the boundary.</p>
+        </field>
+    </record>
+</odoo>

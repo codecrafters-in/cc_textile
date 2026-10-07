@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_geo_fence_designer,geo fence designer,model_cc_textile_geo_fence,website.group_website_designer,1,1,1,1
+access_geo_fence_user,geo fence user,model_cc_textile_geo_fence,base.group_user,1,0,0,0
+access_mobile_session_designer,mobile session designer,model_cc_textile_mobile_session,website.group_website_designer,1,1,0,1
+access_mobile_session_salesman,mobile session salesman,model_cc_textile_mobile_session,sales_team.group_sale_salesman,1,0,0,0
+access_mobile_event_designer,mobile event designer,model_cc_textile_mobile_event,website.group_website_designer,1,0,0,1
+access_mobile_event_salesman,mobile event salesman,model_cc_textile_mobile_event,sales_team.group_sale_salesman,1,0,0,0
+access_mobile_section_designer,mobile section designer,model_cc_textile_mobile_section,website.group_website_designer,1,1,1,1
+access_mobile_section_item_designer,mobile section item designer,model_cc_textile_mobile_section_item,website.group_website_designer,1,1,1,1

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Approximate outline of Gujarat (includes coastal waters). Good to a few
+         km; replace it with an official GeoJSON boundary for exact borders. -->
+    <record id="geo_fence_gujarat" model="cc.textile.geo.fence">
+        <field name="name">Gujarat</field>
+        <field name="state_id" ref="base.state_in_gj"/>
+        <field name="tolerance_km">5</field>
+        <field name="polygon_geojson">{"type": "Polygon", "coordinates": [[[68.1, 23.7], [68.7, 24.05], [69.1, 24.3], [69.6, 24.28], [70.0, 24.3], [70.6, 24.4], [71.05, 24.55], [71.3, 24.7], [72.0, 24.62], [72.55, 24.45], [72.8, 24.3], [73.1, 24.1], [73.4, 24.0], [73.55, 23.75], [73.85, 23.5], [74.25, 23.3], [74.48, 22.95], [74.3, 22.6], [74.15, 22.3], [73.95, 21.95], [73.9, 21.6], [73.85, 21.3], [73.75, 21.1], [73.7, 20.75], [73.8, 20.55], [73.45, 20.4], [73.1, 20.25], [72.75, 20.05], [72.6, 20.0], [71.2, 20.55], [70.4, 20.65], [69.4, 21.3], [68.8, 22.0], [68.8, 22.6], [68.4, 23.2], [68.1, 23.7]]]}</field>
+    </record>
+
+    <record id="param_geo_max_age" model="ir.config_parameter">
+        <field name="key">cc_textile_mobile_shop.geo_max_age_minutes</field>
+        <field name="value">15</field>
+    </record>
+    <record id="param_block_mock" model="ir.config_parameter">
+        <field name="key">cc_textile_mobile_shop.block_mock_location</field>
+        <field name="value">True</field>
+    </record>
+    <record id="param_single_device" model="ir.config_parameter">
+        <field name="key">cc_textile_mobile_shop.single_device</field>
+        <field name="value">True</field>
+    </record>
+</odoo>
