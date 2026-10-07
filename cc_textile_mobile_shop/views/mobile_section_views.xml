@@ -8,7 +8,7 @@
                 <field name="sequence" widget="handle"/>
                 <field name="name"/>
                 <field name="section_type"/>
-                <field name="product_source" invisible="section_type not in ('product_rail', 'product_grid', 'bundle_spotlight')" optional="show"/>
+                <field name="product_source" invisible="section_type not in ('product_rail', 'product_grid', 'bundle_spotlight', 'product_carousel')" optional="show"/>
                 <field name="customer_type_ids" widget="many2many_tags" optional="show"/>
                 <field name="status" decoration-warning="status != 'Shows'"/>
                 <field name="active" widget="boolean_toggle"/>
@@ -34,13 +34,13 @@
                     <group>
                         <group>
                             <field name="section_type"/>
-                            <field name="product_source" invisible="section_type not in ('product_rail', 'product_grid', 'bundle_spotlight')"/>
-                            <field name="product_tag_id" invisible="section_type not in ('product_rail', 'product_grid') or product_source != 'tag'" required="section_type in ('product_rail', 'product_grid') and product_source == 'tag'"/>
-                            <field name="category_id" invisible="not (section_type in ('category_circles', 'category_grid') or (section_type in ('product_rail', 'product_grid') and product_source == 'category'))" required="section_type in ('product_rail', 'product_grid') and product_source == 'category'"/>
-                            <field name="product_ids" widget="many2many_tags" invisible="product_source != 'manual' or section_type not in ('product_rail', 'product_grid', 'bundle_spotlight')"/>
+                            <field name="product_source" invisible="section_type not in ('product_rail', 'product_grid', 'bundle_spotlight', 'product_carousel')"/>
+                            <field name="product_tag_id" invisible="section_type not in ('product_rail', 'product_grid', 'product_carousel') or product_source != 'tag'" required="section_type in ('product_rail', 'product_grid', 'product_carousel') and product_source == 'tag'"/>
+                            <field name="category_id" invisible="not (section_type in ('category_circles', 'category_grid') or (section_type in ('product_rail', 'product_grid', 'product_carousel') and product_source == 'category'))" required="section_type in ('product_rail', 'product_grid', 'product_carousel') and product_source == 'category'"/>
+                            <field name="product_ids" widget="many2many_tags" invisible="product_source != 'manual' or section_type not in ('product_rail', 'product_grid', 'bundle_spotlight', 'product_carousel')"/>
                             <field name="snippet_filter_id" invisible="section_type not in ('product_rail', 'product_grid') or product_source != 'snippet_filter'"/>
                             <field name="product_id" invisible="section_type != 'featured_product'" required="section_type == 'featured_product'"/>
-                            <field name="limit" invisible="section_type not in ('product_rail', 'product_grid', 'bundle_spotlight', 'product_tabs')"/>
+                            <field name="limit" invisible="section_type not in ('product_rail', 'product_grid', 'bundle_spotlight', 'product_carousel', 'product_tabs')"/>
                             <field name="price_points" invisible="section_type != 'price_rail'"/>
                             <field name="ends_at" invisible="section_type != 'countdown'" required="section_type == 'countdown'"/>
                             <field name="tile_layout" invisible="section_type != 'image_tiles'"/>

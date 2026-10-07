@@ -103,6 +103,14 @@ class TestMobileShopWidgets(MobileShopCase):
         self.assertEqual(spotlight["link"]["type"], "bundles")
         self.assertTrue(tabs.exists())
 
+    def test_product_carousel(self):
+        self.Section.create({"name": "ZQ Spotlight", "section_type": "product_carousel", "product_source": "category",
+                             "category_id": self.category.id, "limit": 3})
+        block = self._home()["ZQ Spotlight"]
+        self.assertEqual(len(block["products"]), 3)
+        self.assertNotIn(self.retail_only.id, [c["id"] for c in block["products"]])
+        self.assertEqual(block["link"]["category_id"], self.category.id)
+
     def test_bundles_link_lists_bundles(self):
         data = self._call("products", {"kind": "bundle", "category_id": self.category.id}, self.token)
         self.assertEqual([c["id"] for c in data["items"]], [self.bundle.id])
@@ -154,3 +162,89 @@ class TestMobileShopWidgets(MobileShopCase):
                              "customer_type_ids": [(6, 0, self.type_retailer.ids)]})
         self.assertNotIn("ZQ Retail Only", self._home())
         self.assertIn("ZQ Retail Only", self._home(self._login(MH_PHONE, geo=MUMBAI)))
+
+    # ── design families / variants on cards ───────────────────────────────────
+    def _family(self):
+        Template = self.env["product.template"]
+        common = {"sale_ok": True, "is_published": True, "type": "consu", "list_price": 900,
+                  "public_categ_ids": [(6, 0, self.category.ids)], "image_1920": picture("#0F766E"),
+                  "cc_textile_visible_customer_type_ids": [(6, 0, self.env["cc.textile.customer.type"].search([]).ids)]}
+        xl = Template.create({**common, "name": "ZQ Design 9 — XL"})
+        xxl = Template.create({**common, "name": "ZQ Design 9 — XXL"})
+        family = self.env["cc.textile.design.family"].create({})
+        self.env["cc.textile.design.member"].create([
+            {"family_id": family.id, "product_tmpl_id": xl.id, "kind": "size", "value_label": "XL", "sequence": 1},
+            {"family_id": family.id, "product_tmpl_id": xxl.id, "kind": "size", "value_label": "XXL", "sequence": 2},
+        ])
+        return xl, xxl
+
+    def test_family_listing_shows_cover_with_size_chips(self):
+        xl, xxl = self._family()
+        items = {c["id"]: c for c in self._call("products", {"category_id": self.category.id}, self.token)["items"]}
+        self.assertIn(xl.id, items)
+        self.assertNotIn(xxl.id, items)  # one card per design, like the website
+        sizes = items[xl.id]["options"][0]
+        self.assertEqual([(v["label"], v["current"]) for v in sizes["values"]], [("XL", True), ("XXL", False)])
+        page = self._call("product", {"product_tmpl_id": xl.id}, self.token)
+        self.assertEqual([m["label"] for m in page["family"][0]["members"]], ["XL", "XXL"])
+        # the sibling's page still opens from the size row
+        self.assertEqual(self._call("product", {"product_tmpl_id": xxl.id}, self.token)["card"]["id"], xxl.id)
+
+    def test_family_hides_siblings_the_customer_cannot_see(self):
+        xl, xxl = self._family()
+        xxl.cc_textile_visible_customer_type_ids = [(6, 0, self.type_retailer.ids)]
+        card = next(c for c in self._call("products", {"category_id": self.category.id}, self.token)["items"] if c["id"] == xl.id)
+        self.assertEqual(card["options"], [])  # a one-option row is not shown
+
+    def test_variant_card_shows_colour_swatches(self):
+        card = next(c for c in self._call("products", {"category_id": self.category.id}, self.token)["items"] if c["id"] == self.kurti.id)
+        colour = next(o for o in card["options"] if o["name"] == "ZQ Colour")
+        self.assertEqual([v["swatch"] for v in colour["values"]], ["#B7410E", "#0F766E"])
+        sizes = next(o for o in card["options"] if o["name"] == "ZQ Size")
+        self.assertEqual([v["label"] for v in sizes["values"]], ["M", "L"])
+        simple = next(c for c in self._call("products", {"category_id": self.category.id}, self.token)["items"] if c["id"] == self.dupatta.id)
+        self.assertEqual(simple["options"], [])
+
+    # ── lazy home ─────────────────────────────────────────────────────────────
+    def test_lazy_home_and_section_endpoint(self):
+        made = [
+            self.Section.create({"name": f"ZQ Lazy {i}", "section_type": "product_rail", "product_source": "category",
+                                 "category_id": self.category.id, "sequence": i})
+            for i in range(5)
+        ]
+        self.Section.create({"name": "ZQ Cheap", "section_type": "text_banner", "sequence": 9})
+        blocks = self._call("home", {"eager": 2}, self.token)["sections"]
+        by_title = {b["title"]: b for b in blocks}
+        self.assertTrue(by_title["ZQ Lazy 0"]["products"])
+        self.assertNotIn("lazy", by_title["ZQ Lazy 1"])
+        shell = by_title["ZQ Lazy 3"]
+        self.assertTrue(shell["lazy"])
+        self.assertNotIn("products", shell)
+        self.assertNotIn("lazy", by_title["ZQ Cheap"])  # nothing to look up: always sent in full
+        filled = self._call("home/section", {"section_id": made[3].id}, self.token)["section"]
+        self.assertEqual(filled["title"], "ZQ Lazy 3")
+        self.assertTrue(filled["products"])
+        # eager 0 (older apps) still gets everything built
+        self.assertFalse(any(b.get("lazy") for b in self._call("home", token=self.token)["sections"]))
+
+    def test_section_endpoint_respects_targeting(self):
+        retail = self.Section.create({"name": "ZQ Retail Lazy", "section_type": "product_rail", "product_source": "newest",
+                                      "customer_type_ids": [(6, 0, self.type_retailer.ids)]})
+        self.assertIsNone(self._call("home/section", {"section_id": retail.id}, self.token)["section"])
+        self.assertIsNone(self._call("home/section", {"section_id": 999999}, self.token)["section"])
+
+    # ── watermark everywhere ──────────────────────────────────────────────────
+    def test_category_and_banner_pictures_are_watermarked(self):
+        self.category.image_1920 = picture("#FBF7F2", (600, 800))
+        hero = self.Section.create({"name": "ZQ WM Hero", "section_type": "hero", "image": picture("#FBF7F2", (900, 900))})
+        other = self._login(MH_PHONE, geo=MUMBAI)
+        for path in (f"image/product.public.category/{self.category.id}/512", f"image/cc.textile.mobile.section/{hero.id}/512"):
+            mine, theirs = self._image(path, self.token), self._image(path, other)
+            self.assertEqual((mine.status_code, theirs.status_code), (200, 200), path)
+            self.assertNotEqual(mine.content, theirs.content, path)  # stamped per customer
+
+    def test_logo_is_not_watermarked(self):
+        self.app.logo = picture("#000000")
+        token_a, token_b = self.token, self._login(MH_PHONE, geo=MUMBAI)
+        path = f"image/cc.textile.mobile.app/{self.app.id}/256"
+        self.assertEqual(self._image(path, token_a).content, self._image(path, token_b).content)

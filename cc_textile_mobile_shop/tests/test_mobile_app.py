@@ -57,6 +57,7 @@ class TestMobileAppConfig(TransactionCase):
                 {"type": "testimonials", "items": [{"title": "Asha", "subtitle": "Pune", "body": "Great quality", "rating": 5}]},
                 {"type": "product_rail", "title": "Picked", "product_source": "manual", "product_ids": [self.kurti.id]},
                 {"type": "whatsapp_cta", "title": "Need help?"},
+                {"type": "product_carousel", "product_source": "tag", "tag_id": self.tag.id},
             ],
         }
 

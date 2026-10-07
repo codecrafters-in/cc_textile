@@ -10,6 +10,7 @@ SECTION_TYPES = [
     ("category_grid", "Category Grid"),
     ("story_circles", "Story Circles"),
     ("image_tiles", "Image Tiles"),
+    ("product_carousel", "Product Carousel (sliding)"),
     ("product_rail", "Product Rail (sideways)"),
     ("product_grid", "Product Grid"),
     ("product_tabs", "Product Tabs"),
@@ -23,7 +24,7 @@ SECTION_TYPES = [
 ]
 
 # Widgets whose products come from a product source.
-PRODUCT_SECTION_TYPES = ("product_rail", "product_grid", "bundle_spotlight")
+PRODUCT_SECTION_TYPES = ("product_rail", "product_grid", "bundle_spotlight", "product_carousel")
 # Widgets configured with items (tiles, slides, tabs, quotes...).
 ITEM_SECTION_TYPES = (
     "banner_carousel", "category_circles", "story_circles", "image_tiles",

@@ -118,7 +118,8 @@ class CCTextileMobileSession(models.Model):
             session._revoke(_("Expired"))
             return self.browse()
         user = session.user_id
-        if not user.active or user._is_internal():
+        # ``share`` is stored (False for staff): no group lookup on every app call.
+        if not user.active or not user.share:
             session._revoke(_("User no longer allowed"))
             return self.browse()
         partner = session.partner_id

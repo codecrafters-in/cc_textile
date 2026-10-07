@@ -126,6 +126,7 @@ whose `has_image` is true for heroes.
 | `story_circles` | — | 0–12 | Each item needs `title` + `link` (tags, collections, searches). Omit = categories. |
 | `category_grid` | — | — | Square tiles of top categories, or sub-categories of `category_id`. |
 | `image_tiles` | — | 2–4 | Each item needs `title` + `link`; `image` optional. `tile_layout`: `grid` or `one_two` (3 items). |
+| `product_carousel` | `product_source` | — | Big auto-sliding product slides. Keep `limit` 4–8. Good near the top or mid-page; max one or two. |
 | `product_rail` | `product_source` | — | Sideways. `limit` 2–40 (default 12). `link` = "View all". |
 | `product_grid` | `product_source` | — | 2–3 columns. Keep `limit` ≤ 8 on the home screen. |
 | `product_tabs` | — | 2–4 | Each item: `title` + `product_source` (`newest`, `best_sellers`, `discounted`, `bundles`, `tag`+`link{tag}`, `category`+`link{category}`). |

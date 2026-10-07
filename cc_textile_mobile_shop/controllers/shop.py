@@ -19,6 +19,8 @@ from odoo.tools import html2plaintext
 
 from odoo.addons.cc_textile_website_watermark.controllers import main as watermark
 
+from . import watermark as app_watermark
+
 _logger = logging.getLogger(__name__)
 
 API = "/fabtoryx/shop/v1"
@@ -34,6 +36,8 @@ PLAIN_IMAGE_MODELS = {
     "cc.textile.mobile.app": "logo",
     "res.company": "logo",
 }
+# Brand marks and the customer's own avatar are not catalogue pictures.
+UNMARKED_IMAGE_MODELS = {"cc.textile.mobile.app", "res.company", "res.partner"}
 SORTS = {
     "featured": "website_sequence asc, id desc",
     "newest": "create_date desc, id desc",
@@ -168,7 +172,8 @@ class FabtoryxShop(http.Controller):
         if not record:
             return False
         stamp = int((record.write_date or record.create_date or fields.Datetime.now()).timestamp())
-        return f"{API}/image/{record._name}/{record.id}/{size}?v={stamp}"
+        # the watermark version is in the address so phones refetch when the stamp changes
+        return f"{API}/image/{record._name}/{record.id}/{size}?v={stamp}-{app_watermark.VERSION}"
 
     def _template_image_url(self, template, size=512):
         template = template.sudo()
@@ -218,6 +223,14 @@ class FabtoryxShop(http.Controller):
         return templates._get_sales_prices(request.website)
 
     def _wishlist_template_ids(self):
+        cached = getattr(request, "_fabtoryx_wishlist_ids", None)
+        if cached is not None:
+            return cached
+        ids = self._wishlist_template_ids_uncached()
+        request._fabtoryx_wishlist_ids = ids
+        return ids
+
+    def _wishlist_template_ids_uncached(self):
         partner = request.env.user.partner_id
         lines = request.env["product.wishlist"].sudo().search([
             ("partner_id", "=", partner.id), ("website_id", "=", request.website.id),
@@ -229,6 +242,40 @@ class FabtoryxShop(http.Controller):
         if not template.is_storable or getattr(template, "allow_out_of_stock_order", False):
             return True
         return template.qty_available > 0
+
+    def _card_options(self, template):
+        """What else this design comes in, for chips on the product card.
+
+        Design-family siblings first (the website's Colour / Size row: same
+        visibility, no prices), else the template's own variant attributes.
+        ``[{"name": "Size", "values": [{"label", "swatch", "current"}]}]``.
+        """
+        sudo = template.sudo()
+        if sudo.cc_textile_design_family_id and hasattr(template, "_cc_textile_get_design_family_rows"):
+            return [
+                {
+                    "name": str(row["heading"]),
+                    "values": [
+                        {"label": member["label"] or "", "swatch": member["swatch"] or "", "current": member["is_current"]}
+                        for member in row["members"]
+                    ],
+                }
+                for row in template._cc_textile_get_design_family_rows()
+            ]
+        if sudo.product_variant_count < 2:
+            return []
+        options = []
+        for line in sudo.valid_product_template_attribute_line_ids:
+            if line.attribute_id.create_variant == "no_variant" or len(line.value_ids) < 2:
+                continue
+            options.append({
+                "name": line.attribute_id.name,
+                "values": [
+                    {"label": value.name, "swatch": value.html_color or "", "current": False}
+                    for value in line.value_ids
+                ][:8],
+            })
+        return options[:2]
 
     def _cards(self, templates, prices=None):
         templates = templates.exists()
@@ -263,6 +310,7 @@ class FabtoryxShop(http.Controller):
                 } if ribbon else None,
                 "in_stock": self._in_stock(template),
                 "in_wishlist": template.id in wishlist,
+                "options": self._card_options(template),
             })
         return cards
 
@@ -689,7 +737,7 @@ class FabtoryxShop(http.Controller):
         elif kind == "image_tiles":
             block["layout"] = section.tile_layout or "grid"
             block["items"] = [self._item_payload(item, 512) for item in section.item_ids]
-        elif kind in ("product_rail", "product_grid", "bundle_spotlight"):
+        elif kind in ("product_rail", "product_grid", "bundle_spotlight", "product_carousel"):
             if kind == "bundle_spotlight":
                 products = self._products_from(section.product_source if section.product_source in ("bundles", "manual") else "bundles",
                                                section.limit, products=section.product_ids)
@@ -738,24 +786,69 @@ class FabtoryxShop(http.Controller):
             block["phone"] = number
         return block
 
+    # Widgets with nothing to look up are always sent in full.
+    CHEAP_WIDGETS = ("text_banner", "promises", "testimonials", "price_rail", "whatsapp_cta", "recently_viewed")
+
+    def _shell(self, section):
+        """A placeholder the app fills with ``home/section`` when it scrolls near."""
+        return {
+            "id": section.id,
+            "type": section.section_type,
+            "title": section.name,
+            "subtitle": section.subtitle or "",
+            "cta": section.cta_label or "",
+            "background": section.background_color or "",
+            "link": section._link_payload(),
+            "lazy": True,
+        }
+
+    @staticmethod
+    def _is_empty(block):
+        return any(key in block for key in ("items", "products", "tabs")) and not (
+            block.get("items") or block.get("products") or block.get("tabs")
+        )
+
     @shop_route("home")
     def home(self, data):
+        """The home widgets; only the first ``eager`` are built now (fast first
+        screen), the rest come back as lazy shells. ``eager: 0`` = all."""
         symbol = request.website.currency_id.symbol
+        eager = _int(data.get("eager"), 0)
         blocks = []
-        for section in request.env["cc.textile.mobile.section"]._for_current_customer(request.website):
+        for index, section in enumerate(
+            request.env["cc.textile.mobile.section"]._for_current_customer(request.website)
+        ):
+            if eager and index >= eager and section.section_type not in self.CHEAP_WIDGETS:
+                blocks.append(self._shell(section))
+                continue
             block = self._home_block(section, symbol)
-            if not block:
-                continue
-            if any(key in block for key in ("items", "products", "tabs")) and not (
-                block.get("items") or block.get("products") or block.get("tabs")
-            ):
-                continue
-            blocks.append(block)
+            if block and not self._is_empty(block):
+                blocks.append(block)
         return {"sections": blocks}
+
+    @shop_route("home/section")
+    def home_section(self, data):
+        """One home widget, for the lazy shells. ``null`` = nothing to show."""
+        section = request.env["cc.textile.mobile.section"]._for_current_customer(request.website).filtered(
+            lambda s: s.id == _int(data.get("section_id"))
+        )
+        if not section:
+            return {"section": None}
+        block = self._home_block(section, request.website.currency_id.symbol)
+        return {"section": None if not block or self._is_empty(block) else block}
 
     # ── categories ────────────────────────────────────────────────────────────
     def _category_counts(self):
-        """Product count per public category, rolled up to the ancestors."""
+        """Product count per public category, rolled up to the ancestors
+        (memoised for the request: several widgets ask)."""
+        cached = getattr(request, "_fabtoryx_category_counts", None)
+        if cached is not None:
+            return cached
+        counts = self._category_counts_uncached()
+        request._fabtoryx_category_counts = counts
+        return counts
+
+    def _category_counts_uncached(self):
         templates = request.env["product.template"].search(self._listing_domain())
         counts = {}
         for template in templates.sudo():
@@ -1382,6 +1475,7 @@ class FabtoryxShop(http.Controller):
             ("partner_id", "=", partner.id), ("website_id", "=", request.website.id),
             ("product_id.product_tmpl_id", "=", template.id),
         ])
+        request._fabtoryx_wishlist_ids = None
         if existing:
             existing.unlink()
             return {"in_wishlist": False, "count": len(self._wishlist_template_ids())}
@@ -1407,53 +1501,68 @@ class FabtoryxShop(http.Controller):
         published = template.is_published or template.cc_textile_set_option_id or template.cc_textile_bundle_id
         return bool(published) and template.with_env(request.env)._cc_textile_is_visible_for_current_website_customer()
 
+    def _watermarked_response(self, record, field, size, resize):
+        """Every catalogue / marketing picture, stamped for this customer."""
+        partner = request.env.user.partner_id.sudo()
+        website = request.website
+        cache_key = ("fabtoryx", app_watermark.VERSION, request.env.cr.dbname, record._name, record.id, field, size,
+                     watermark._fields_to_string(record.write_date), partner.id,
+                     watermark._fields_to_string(partner.write_date))
+        etag = '"%s"' % hashlib.sha1(repr(cache_key).encode()).hexdigest()
+        headers = [("ETag", etag), ("Cache-Control", "private, max-age=86400")]
+        if request.httprequest.headers.get("If-None-Match") == etag:
+            return request.make_response("", status=304, headers=headers)
+        cached = watermark._cache_get(cache_key)
+        if cached is None:
+            if resize:
+                stream = request.env["ir.binary"]._get_image_stream_from(record, field, width=size, height=size)
+            else:
+                stream = watermark._get_odoo_image_stream(record, field, width=size, height=size)
+            image_bytes = watermark._stream_to_bytes(stream)
+            if not image_bytes:
+                raise NotFound()
+            cached = app_watermark.render(request.env, image_bytes, partner, website)
+            watermark._cache_set(cache_key, cached)
+        payload, content_type = cached
+        return request.make_response(payload, headers=headers + [("Content-Type", content_type)])
+
     @http.route(
         f"{API}/image/<string:model>/<int:rec_id>/<int:size>",
         type="http", auth="fabtoryx_shop", website=True, multilang=False, sitemap=False,
         csrf=False, save_session=False, methods=["GET", "OPTIONS"], readonly=True,
     )
     def image(self, model, rec_id, size, **kwargs):
-        """Watermarked product imagery for the signed-in customer only.
+        """Pictures for the signed-in customer only, watermarked.
 
-        Product pictures always carry the customer's name + id baked into the
-        pixels (the same stamp as the website watermark), so a picture that
-        leaves the app -- by any means -- points back to whoever let it out.
+        Every product, category and banner picture carries the customer's
+        name + id baked into the pixels (controllers/watermark.py), so a
+        picture that leaves the app -- by any means -- points back to whoever
+        let it out. Only the shop's own logo and the customer's avatar are
+        served as they are.
         """
         session = request.cc_mobile_session
         if session._geo_gate():
             raise Forbidden()
         size = min(IMAGE_SIZES, key=lambda candidate: abs(candidate - size))
         if model in PRODUCT_IMAGE_MODELS:
-            field = "image_%s" % size
             record = request.env[model].sudo().browse(rec_id).exists()
             if not record or not self._image_allowed(record):
                 raise NotFound()
-            partner = request.env.user.partner_id.sudo()
-            website = request.website
-            cache_key = ("fabtoryx", request.env.cr.dbname, model, rec_id, field,
-                         watermark._fields_to_string(record.write_date), partner.id,
-                         watermark._fields_to_string(partner.write_date))
-            etag = '"%s"' % hashlib.sha1(repr(cache_key).encode()).hexdigest()
-            headers = [("ETag", etag), ("Cache-Control", "private, max-age=86400")]
-            if request.httprequest.headers.get("If-None-Match") == etag:
-                return request.make_response("", status=304, headers=headers)
-            cached = watermark._cache_get(cache_key)
-            if cached is None:
-                stream = watermark._get_odoo_image_stream(record, field, width=size, height=size)
-                cached = watermark._render_watermarked_stream(stream, partner, website)
-                watermark._cache_set(cache_key, cached)
-            payload, content_type = cached
-            return request.make_response(payload, headers=headers + [("Content-Type", content_type)])
+            return self._watermarked_response(record, "image_%s" % size, size, resize=False)
         if model == "res.company" and rec_id != request.website.company_id.id:
             raise NotFound()
         if model in PLAIN_IMAGE_MODELS or (model == "res.partner" and rec_id == request.env.user.partner_id.id):
-            field = PLAIN_IMAGE_MODELS.get(model, "image_{size}").format(size=size)
+            pattern = PLAIN_IMAGE_MODELS.get(model, "image_{size}")
+            field = pattern.format(size=size)
             record = request.env[model].sudo().browse(rec_id).exists()
             if not record or field not in record._fields or not record[field]:
                 raise NotFound()
-            resize = {} if "{size}" in PLAIN_IMAGE_MODELS.get(model, "image_{size}") else {"width": size, "height": size}
-            stream = request.env["ir.binary"]._get_image_stream_from(record, field, **resize)
-            response = stream.get_response()
-            response.headers["Cache-Control"] = "private, max-age=86400"
-            return response
+            resize = "{size}" not in pattern
+            if model in UNMARKED_IMAGE_MODELS:
+                stream = request.env["ir.binary"]._get_image_stream_from(
+                    record, field, **({"width": size, "height": size} if resize else {}))
+                response = stream.get_response()
+                response.headers["Cache-Control"] = "private, max-age=86400"
+                return response
+            return self._watermarked_response(record, field, size, resize=resize)
         raise NotFound()

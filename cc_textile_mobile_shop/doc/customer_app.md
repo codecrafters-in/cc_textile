@@ -72,6 +72,7 @@ Products are always filtered by what each customer may see on the website, so a 
 | **Story Circles** | Instagram-style ringed circles for collections, festivals, tags | Items with link (or nothing = categories) |
 | **Category Grid** | Square category tiles with product counts | Nothing (top categories) or a parent category |
 | **Image Tiles** | 2 × 2 tiles, or one large + two small | 2–4 items, each with title and link, picture optional |
+| **Product Carousel** | Big product slides (photo, name, price, sizes/colours) that advance on their own every few seconds; pause while touched | Product source, limit |
 | **Product Rail** | Sideways product cards, snapping, with a "View all" card | Product source, limit, link for View all |
 | **Product Grid** | Product cards in 2 columns (3 on big screens) | Product source, limit |
 | **Product Tabs** | One block with tabs (New / Best sellers / On offer…) the customer switches between | 2–4 tabs, each with its own product source |
@@ -104,16 +105,20 @@ Nothing in the app shows an empty grey box. Every picture follows a chain and st
 | **Hero / Single banner / Countdown** | Picture uploaded on the widget | "Picture from product" chosen on the widget | Photo of a product matching where the widget links (that category / tag / product / bundles) | Hero: newest product photo. Then a clean **text card** on a soft accent tint |
 | **Carousel slide / Image tile / Story** | Picture uploaded on the item | "Picture from product" on the item | Photo matching the item's link: category picture (else a product photo from it), tag / bundles / price range / search → a product photo from those, all products → newest product | Text slide / tinted tile with the title |
 | **Category circle / grid tile** | The website category's image (Website → eCommerce → Categories) | Newest product photo from that category | — | Tinted placeholder with the first letter |
+| **Product carousel slide** | Product image (as product card) | | | Placeholder |
 | **Product card / product page** | Product image | Extra product images | Variant image | Tinted placeholder with the first letter |
 | **Featured product** | Picture uploaded on the widget | The product's image | — | Placeholder |
 | **Testimonial / promise** | Icons and text only | | | |
 
 Rules that always hold:
 
-- **Product photos are always watermarked per customer.** When a banner borrows a product photo ("Picture from
-  product", or a fallback), it is fetched through the watermarked product route — never copied into the banner.
-- **Pictures you upload on widgets, categories and the logo are shown as they are** (no watermark): they are
-  marketing pictures, not catalogue pictures.
+- **Every picture is watermarked per customer** — product photos, category pictures and banner / tile pictures you
+  upload — with the customer's shop and name + id: a tiled stamp (white with a dark outline, readable on light and
+  dark cloth) plus a small solid name tag in the corner that stays legible on thumbnails. Only the shop logo is shown
+  as it is. The drawing lives in `controllers/watermark.py`; its `VERSION` is part of every picture address, so
+  phones fetch fresh copies whenever the stamp changes.
+- When a banner borrows a product photo ("Picture from product", or a fallback), it is fetched through the same
+  watermarked route — never copied into the banner.
 - Pictures are only ever loaded by a signed-in customer; there is no public URL to share.
 - Upload banners at least 1200 px wide; hero pictures look best portrait-ish (about 1:1), carousel slides wide
   (about 16:9), tiles about 5:4.
@@ -125,7 +130,15 @@ Rules that always hold:
 - **Bottom tab bar** — Home, Categories, Wishlist, Bag, Profile — stays on every screen (product list, product page,
   orders, business details, search). It hides only during checkout and the order-placed screen, and while typing on
   Android. Tapping the current tab again scrolls Home back to the top.
+- **Product cards** show what else a design comes in: size chips (XL · XXL) from your design families, or colour
+  dots from variant colours — only options the customer may see.
+- **Product page** of a bundle lists what's inside as colour pills (dot, name, pieces), grouped by size, with the price
+  per piece; the quantity stepper shows the total pieces. Colours without a swatch in Odoo get a dot from the colour
+  name (navy blue, rama, gajri, mehendi…).
 - **Header** on every screen: back (or the brand on Home), then search, wishlist and bag with counts.
+- **Fast first screen**: the server builds only the first 3 home widgets; the rest arrive as placeholders that load
+  (with a shimmer) as the customer scrolls to them. Product rails load their first cards only until swiped, so only
+  pictures on or near the screen are downloaded.
 - **Back**: iOS swipe from the edge, Android back button. From a tab other than Home, back goes to Home; from Home it
   leaves the app. Sort and filter sheets close first.
 - Works from small (320 px) to large phones and tablets: grids go to 3 columns on wide screens, pictures keep their
