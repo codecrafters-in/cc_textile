@@ -44,9 +44,9 @@
             .cc-as .muted { color: #6b7280; }
             .cc-as .small { font-size: 10.5px; }
 
-            .cc-as table.meta { margin-bottom: 16px; }
-            .cc-as table.meta td { padding: 0 !important; vertical-align: bottom; }
-            .cc-as table.meta td.meta-right { text-align: right; }
+            .cc-as .meta { border: 1px solid #d1d5db; padding: 14px 16px; margin-bottom: 16px; }
+            .cc-as .meta-left { float: left; width: 60%; }
+            .cc-as .meta-right { float: right; width: 38%; text-align: right; padding-top: 34px; }
             .cc-as .title { font-size: 21px; font-weight: 600; color: #111827; margin: 0 0 10px 0; }
             .cc-as .label { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7280; }
             .cc-as .agent-name { font-size: 15px; font-weight: 600; color: #111827; }
@@ -147,26 +147,26 @@
                     <t t-call="cc_textile_agent_statement.agent_statement_styles"/>
                     <div class="page cc-as">
                         <!-- Title + agent / date -->
-                        <table class="meta">
-                            <tr>
-                                <td style="width: 60%">
-                                    <div class="title">Agent Outstanding Statement</div>
-                                    <div class="label">Agent</div>
-                                    <div class="agent-name" t-out="agent.partner_id.name or agent.name"/>
-                                    <div t-if="agent.partner_id.phone" class="muted small" t-out="agent.partner_id.phone"/>
-                                </td>
-                                <td class="meta-right" style="width: 40%;">
-                                    <div class="label">Statement date</div>
-                                    <div style="font-weight: 600;"><span t-out="datetime.date.today()" t-options="{'widget': 'date'}"/></div>
-                                    <div class="muted small" style="margin-top: 4px;">
-                                        Pending bills:
-                                        <t t-if="include_invoices">Invoices</t>
-                                        <t t-if="include_invoices and include_small_bills"> + </t>
-                                        <t t-if="include_small_bills">Order Form</t>
-                                    </div>
-                                </td>
-                            </tr>
-                        </table>
+                        <!-- Divs, not a table: the company layout forces borders on tables. -->
+                        <div class="meta">
+                            <div class="meta-left">
+                                <div class="title">Agent Outstanding Statement</div>
+                                <div class="label">Agent</div>
+                                <div class="agent-name" t-out="agent.partner_id.name or agent.name"/>
+                                <div t-if="agent.partner_id.phone" class="muted small" t-out="agent.partner_id.phone"/>
+                            </div>
+                            <div class="meta-right">
+                                <div class="label">Statement date</div>
+                                <div style="font-weight: 600;"><span t-out="datetime.date.today()" t-options="{'widget': 'date'}"/></div>
+                                <div class="muted small" style="margin-top: 4px;">
+                                    Pending bills:
+                                    <t t-if="include_invoices">Invoices</t>
+                                    <t t-if="include_invoices and include_small_bills"> + </t>
+                                    <t t-if="include_small_bills">Order Form</t>
+                                </div>
+                            </div>
+                            <div style="clear: both;"/>
+                        </div>
 
                         <!-- Summary -->
                         <table class="summary">
