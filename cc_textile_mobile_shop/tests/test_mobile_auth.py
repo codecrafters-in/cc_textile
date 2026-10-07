@@ -219,6 +219,14 @@ class TestMobileShopAuth(MobileShopCase):
         res = self.url_open("/fabtoryx/shop/v1/products", data="{}", headers={**self._headers(token), **origin})
         self.assertTrue(res.json()["ok"])
         self.assertEqual(res.headers["Access-Control-Allow-Origin"], "http://localhost:8081")
+        # pictures carry the header too (they are sent from memory, never as
+        # an nginx X-Accel redirect that would drop it) and have real bytes
+        res = self.url_open(f"/fabtoryx/shop/v1/image/product.template/{self.kurti.id}/512",
+                            headers={**self._headers(token), **origin})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.headers["Access-Control-Allow-Origin"], "http://localhost:8081")
+        self.assertGreater(len(res.content), 100)
+        self.assertNotIn("X-Accel-Redirect", res.headers)
         # an expired token must still reach the app as a 401 it can read
         res = self.url_open("/fabtoryx/shop/v1/products", data="{}", headers={**self._headers("fbx_nope"), **origin})
         self.assertEqual(res.status_code, 401)

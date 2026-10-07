@@ -180,9 +180,24 @@ class FabtoryxShop(http.Controller):
         tag = f"{app_watermark.VERSION}-{mode}" if mode == "image" else mode
         return f"{API}/image/{record._name}/{record.id}/{size}?v={stamp}-{tag}"
 
+    def _templates_with_image(self, templates):
+        """Ids of templates that have a main picture -- one query instead of
+        reading every image binary (memoised for the request)."""
+        known = getattr(request, "_fabtoryx_has_image", None)
+        if known is None:
+            known = request._fabtoryx_has_image = {}
+        missing = [tid for tid in templates.ids if tid not in known]
+        if missing:
+            with_image = set(request.env["ir.attachment"].sudo().search([
+                ("res_model", "=", "product.template"), ("res_field", "=", "image_128"),
+                ("res_id", "in", missing),
+            ]).mapped("res_id"))
+            known.update({tid: tid in with_image for tid in missing})
+        return {tid for tid in templates.ids if known.get(tid)}
+
     def _template_image_url(self, template, size=512):
         template = template.sudo()
-        if template.image_128:
+        if template.id in self._templates_with_image(template):
             return self._image_url(template, size)
         image = template.product_template_image_ids.filtered("image_128")[:1]
         return self._image_url(image, size) if image else False
@@ -299,6 +314,10 @@ class FabtoryxShop(http.Controller):
         templates = templates.exists()
         prices = self._prices(templates) if prices is None else prices
         wishlist = self._wishlist_template_ids()
+        # batch what every card reads: one picture lookup, one stock computation
+        self._templates_with_image(templates)
+        storable = templates.sudo().filtered("is_storable")
+        storable.mapped("qty_available")
         show_prices = self._access()["show_prices"]
         cards = []
         for template in templates:
@@ -1528,13 +1547,24 @@ class FabtoryxShop(http.Controller):
         return bool(published) and template.with_env(request.env)._cc_textile_is_visible_for_current_website_customer()
 
     def _plain_response(self, record, field, size=None):
-        """The picture as Odoo stores it (pre-resized image_* fields, cached by
-        the phone via ETag) -- the label is painted over it by the app."""
-        resize = {"width": size, "height": size} if size else {}
-        stream = request.env["ir.binary"]._get_image_stream_from(record, field, **resize)
-        response = stream.get_response()
-        response.headers["Cache-Control"] = "private, max-age=86400"
-        return response
+        """The picture as Odoo stores it (pre-resized image_* fields).
+
+        Built from memory rather than handed to Odoo's file sender: behind
+        nginx that becomes an X-Accel-Redirect, which drops our CORS / cache
+        headers (pictures then fail in the browser preview). These are small,
+        already-resized copies, so reading them is cheap.
+        """
+        stream = request.env["ir.binary"]._get_image_stream_from(
+            record, field, **({"width": size, "height": size} if size else {}))
+        etag = '"%s"' % (stream.etag or hashlib.sha1(
+            f"{record._name}:{record.id}:{field}:{size}:{record.write_date}".encode()).hexdigest()).strip('"')
+        headers = [("ETag", etag), ("Cache-Control", "private, max-age=86400")]
+        if request.httprequest.headers.get("If-None-Match") == etag:
+            return request.make_response("", status=304, headers=headers)
+        payload = watermark._stream_to_bytes(stream)
+        if not payload:
+            raise NotFound()
+        return request.make_response(payload, headers=headers + [("Content-Type", stream.mimetype or "image/jpeg")])
 
     def _watermarked_response(self, record, field, size, resize):
         """Every catalogue / marketing picture, stamped for this customer."""

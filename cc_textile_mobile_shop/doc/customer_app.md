@@ -115,9 +115,9 @@ Rules that always hold:
 - **Every picture carries the customer watermark, following the website setting** (Website → Settings → Textile
   Website Watermark → *Watermark Mode*, *Opacity*):
   - **CSS Style (faster, default)** — the app gets the normal, cached picture and paints a see-through tiled label
-    over it, the same label as the website: `#<customer id>-<design number>` (e.g. `#42-5046`; a product without a
-    design number shows `#42 · name`). Banners, tiles and categories show the customer's `#42`. Nothing is
-    re-rendered on the server, so pictures load as fast as plain images.
+    over product pictures, the same label as the website: `#<customer id>-<design number>` (e.g. `#42-5046`; a
+    product without a design number shows `#42 · name`) — on product lists, search, the product page, bag and
+    orders; not on the home screen. Nothing is re-rendered on the server, so pictures load as fast as plain images.
   - **Image (baked in)** — the server draws the customer's name + id into the pixels of every picture (heavier; only
     worth it if the picture *file* itself must carry the mark).
   Screenshots and screen recording are blocked in the app either way; the shop logo is never marked.
@@ -140,9 +140,9 @@ Rules that always hold:
   per piece; the quantity stepper shows the total pieces. Colours without a swatch in Odoo get a dot from the colour
   name (navy blue, rama, gajri, mehendi…).
 - **Header** on every screen: back (or the brand on Home), then search, wishlist and bag with counts.
-- **Fast first screen**: the server builds only the first 3 home widgets; the rest arrive as placeholders that load
-  (with a shimmer) as the customer scrolls to them. Product rails load their first cards only until swiped, so only
-  pictures on or near the screen are downloaded.
+- **Fast home screen**: one request brings every widget; the list only builds widgets near the screen and product
+  rails only their first cards, so pictures download as the customer scrolls — each picture once. There is no
+  watermark on the home screen (product lists, search, the product page, bag and orders keep it).
 - **Back**: iOS swipe from the edge, Android back button. From a tab other than Home, back goes to Home; from Home it
   leaves the app. Sort and filter sheets close first.
 - Works from small (320 px) to large phones and tablets: grids go to 3 columns on wide screens, pictures keep their
