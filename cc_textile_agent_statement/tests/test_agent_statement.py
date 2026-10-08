@@ -1,7 +1,10 @@
+import io
+import zipfile
+from datetime import timedelta
 from unittest.mock import patch
 
 from odoo import Command, fields
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
 
@@ -39,11 +42,12 @@ class TestAgentStatement(TransactionCase):
             "taxes_id": [Command.clear()],
         })
 
-    def _invoice(self, partner, amount, paid=0.0):
+    def _invoice(self, partner, amount, paid=0.0, invoice_date="2026-09-01", term=False):
         move = self.env["account.move"].create({
             "move_type": "out_invoice",
             "partner_id": partner.id,
-            "invoice_date": fields.Date.to_date("2026-09-01"),
+            "invoice_date": fields.Date.to_date(invoice_date),
+            "invoice_payment_term_id": term and term.id,
             "invoice_line_ids": [Command.create({
                 "product_id": self.product.id,
                 "quantity": 1,
@@ -210,3 +214,80 @@ class TestAgentStatement(TransactionCase):
             self.agent.with_user(user)._cc_textile_ensure_statement_access()
         with self.assertRaises(AccessError):
             self.env["cc.textile.agent.statement.wizard"].with_user(user).default_get(["agent_ids"])
+
+    def test_overdue_days_from_payment_terms(self):
+        today = fields.Date.context_today(self.agent)
+        term = self.env.ref("account.account_payment_term_30days")
+        old = self._invoice(self.customer, 1000.0, invoice_date=today - timedelta(days=95), term=term)
+        recent = self._invoice(self.customer, 300.0, invoice_date=today - timedelta(days=40), term=term)
+        fresh = self._invoice(self.paid_customer, 200.0, invoice_date=today - timedelta(days=5), term=term)
+
+        def rows(data):
+            return {r["number"]: r for c in data["customers"] for r in c["invoices"]}
+
+        every = rows(self.agent._cc_textile_statement_data(True, False))
+        self.assertEqual(every[old.name]["due_date"], today - timedelta(days=65))
+        self.assertEqual((every[old.name]["days"], every[old.name]["not_due"]), (65, False))
+        self.assertEqual((every[recent.name]["days"], every[recent.name]["not_due"]), (10, False))
+        self.assertTrue(every[fresh.name]["not_due"], "due in 25 days: not due yet")
+
+        data = self.agent._cc_textile_statement_data(True, False, min_days=30)
+        self.assertEqual(list(rows(data)), [old.name])
+        self.assertEqual([c["partner"] for c in data["customers"]], [self.customer])
+        self.assertEqual(data["grand_totals"]["pending"], 1000.0)
+        self.assertEqual(data["days_label"], "Overdue 30 days or more")
+        self.assertEqual(list(rows(self.agent._cc_textile_statement_data(True, False, 5, 30))), [recent.name])
+        self.assertEqual(set(rows(self.agent._cc_textile_statement_data(True, False, 0, 30))),
+                         {recent.name, fresh.name}, "0 to 30 keeps bills not due yet")
+
+        html, _fmt = self.env["ir.actions.report"].with_context(
+            cc_agent_stmt_include_invoices=True,
+        )._render_qweb_html("cc_textile_agent_statement.action_report_agent_statement", self.agent.ids)
+        html = html.decode()
+        self.assertIn("Due Date", html)
+        self.assertIn("Not due", html)
+        html, _fmt = self.env["ir.actions.report"].with_context(
+            cc_agent_stmt_include_invoices=True, cc_agent_stmt_min_days=30,
+        )._render_qweb_html("cc_textile_agent_statement.action_report_agent_statement", self.agent.ids)
+        html = html.decode()
+        self.assertIn("Overdue 30 days or more", html)
+        self.assertIn(old.name, html)
+        self.assertNotIn(recent.name, html)
+        self.assertNotIn("Paid Customer", html)
+
+        wizard = self.env["cc.textile.agent.statement.wizard"].create({
+            "agent_ids": [Command.set(self.agent.ids)], "overdue_from": 200,
+        })
+        with self.assertRaises(UserError):
+            wizard.action_print()
+        with self.assertRaises(ValidationError):
+            wizard.write({"overdue_from": 30, "overdue_to": 5})
+        wizard.write({"overdue_from": 30, "overdue_to": 0})
+        action = wizard.action_print()
+        report_action = action.get("context", {}).get("report_action", action)
+        self.assertEqual(report_action["context"]["cc_agent_stmt_min_days"], 30)
+        self.assertEqual(report_action["context"]["cc_agent_stmt_max_days"], 0)
+
+    def test_excel_export(self):
+        today = fields.Date.context_today(self.agent)
+        term = self.env.ref("account.account_payment_term_30days")
+        move = self._invoice(self.customer, 1000.0, paid=400.0, invoice_date=today - timedelta(days=75), term=term)
+        self._invoice(self.foreign_customer, 700.0, invoice_date=today - timedelta(days=90), term=term)
+        wizard = self.env["cc.textile.agent.statement.wizard"].create({
+            "agent_ids": [Command.set((self.agent | self.other_agent).ids)],
+            "overdue_from": 30,
+        })
+        action = wizard.action_export_xlsx()
+        self.assertEqual(action["type"], "ir.actions.act_url")
+        attachment = self.env["ir.attachment"].browse(int(action["url"].split("/")[3].split("?")[0]))
+        self.assertTrue(attachment.name.endswith(".xlsx"))
+        with zipfile.ZipFile(io.BytesIO(attachment.raw)) as book:
+            workbook = book.read("xl/workbook.xml").decode()
+            strings = book.read("xl/sharedStrings.xml").decode()
+        for name in ("Summary", "Statement Agent", "Other Agent"):
+            self.assertIn(name, workbook)
+        for text in (move.name, "Agent Customer", "Foreign Customer", "Due Date", "Overdue (days)",
+                     "Overdue 30 days or more"):
+            self.assertIn(text, strings)
+        self.assertIn("exported to Excel", self.agent.message_ids[:1].body)
+        self.assertFalse(self.agent.message_ids[:1].attachment_ids)

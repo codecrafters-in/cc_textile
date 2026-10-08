@@ -13,6 +13,14 @@
                         <field name="include_invoices"/>
                         <field name="include_small_bills" groups="cc_textile_small_bills.group_small_bills_enabled"/>
                     </group>
+                    <group string="Overdue days (from payment terms)">
+                        <field name="overdue_from"/>
+                        <field name="overdue_to"/>
+                        <div colspan="2" class="text-muted small">
+                            Days past the due date. Leave both at 0 to list every pending bill,
+                            including bills not due yet.
+                        </div>
+                    </group>
                     <group string="Send (optional)">
                         <field name="send_whatsapp"/>
                         <field name="send_email"/>
@@ -36,6 +44,7 @@
                             invisible="send_whatsapp or send_email"/>
                     <button name="action_print" type="object" string="Download PDF" class="btn-secondary"
                             invisible="not send_whatsapp and not send_email"/>
+                    <button name="action_export_xlsx" type="object" string="Download Excel" class="btn-secondary"/>
                     <button string="Cancel" class="btn-secondary" special="cancel"/>
                 </footer>
             </form>

@@ -1,4 +1,4 @@
-from odoo import _, models
+from odoo import _, fields, models
 from odoo.exceptions import AccessError
 
 
@@ -40,14 +40,41 @@ class CcTextileAgent(models.Model):
         dates = bill.payment_ids.filtered(lambda payment: payment.state == "active").mapped("date")
         return max(dates) if dates else False
 
-    def _cc_textile_statement_data(self, include_invoices=True, include_small_bills=False):
+    def _cc_textile_overdue_label(self, min_days, max_days):
+        """Human text of the overdue filter, '' when every pending bill is listed."""
+        if min_days and max_days:
+            return _("Overdue %(low)s to %(high)s days", low=min_days, high=max_days)
+        if min_days:
+            return _("Overdue %(days)s days or more", days=min_days)
+        if max_days:
+            return _("Not due, or overdue up to %(days)s days", days=max_days)
+        return ""
+
+    def _cc_textile_statement_data(self, include_invoices=True, include_small_bills=False, min_days=0, max_days=0):
         """Pending bills of every customer of this agent.
 
         Only bills with an amount still due are listed. "Received" is everything that
         settled part of the bill: money plus discount / aadat / hamali / credit notes,
         so Total = Received + Pending.
+
+        "Days" is how many days the bill is past its due date (from the payment terms);
+        a bill whose due date has not passed is "not due" (days 0). ``min_days`` /
+        ``max_days`` keep only bills overdue that many days (0 = no limit); bills not
+        yet due stay in only while ``min_days`` is 0.
         """
         self.ensure_one()
+        today = fields.Date.context_today(self)
+        min_days = max(0, min_days or 0)
+        max_days = max(0, max_days or 0)
+
+        def overdue(due_date):
+            days = (today - due_date).days if due_date else 0
+            return {"due_date": due_date, "days": max(days, 0), "not_due": days <= 0}
+
+        def in_range(row):
+            if row["not_due"]:
+                return not min_days
+            return row["days"] >= min_days and (not max_days or row["days"] <= max_days)
         Move = self.env["account.move"]
         SmallInvoice = self.env["cc.textile.small.invoice"]
         empty_totals = {"total": 0.0, "received": 0.0, "pending": 0.0}
@@ -60,6 +87,10 @@ class CcTextileAgent(models.Model):
             "grand_totals": dict(empty_totals),
             "invoice_count": 0,
             "small_bill_count": 0,
+            "min_days": min_days,
+            "max_days": max_days,
+            "days_label": self._cc_textile_overdue_label(min_days, max_days),
+            "today": today,
         }
         for partner in self._cc_textile_statement_customers():
             invoices = partner._cc_textile_statement_open_invoices() if include_invoices else Move
@@ -74,6 +105,7 @@ class CcTextileAgent(models.Model):
                     "number": move.name,
                     "ref": move.ref or "",
                     "date": move.invoice_date,
+                    **overdue(move.invoice_date_due or move.invoice_date),
                     "payment_date": self._cc_textile_invoice_last_payment_date(move),
                     "total": total,
                     "received": total - pending,
@@ -87,11 +119,18 @@ class CcTextileAgent(models.Model):
                     "number": bill.name,
                     "ref": bill.account_move_id.name or bill.sale_order_id.name or "",
                     "date": bill.invoice_date,
+                    # Order forms have no payment terms: use the linked invoice's due date.
+                    **overdue(bill.account_move_id.invoice_date_due or bill.invoice_date),
                     "payment_date": self._cc_textile_small_bill_last_payment_date(bill),
                     "total": total,
                     "received": total - pending,
                     "pending": pending,
                 })
+            if min_days or max_days:
+                invoice_rows = [row for row in invoice_rows if in_range(row)]
+                bill_rows = [row for row in bill_rows if in_range(row)]
+                if not invoice_rows and not bill_rows:
+                    continue
             customer = {
                 "partner": partner,
                 "invoices": invoice_rows,

@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo auto_sequence="1">
+    <!-- Same columns and figures as cc_textile_small_bills.small_bill_receivable_report,
+         grouped Agent > Customer > Bill. A separate record: the original is untouched. -->
+    <record id="agent_receivable_report" model="account.report">
+        <field name="name">CH Receivable by Agent</field>
+        <field name="filter_date_range" eval="False"/>
+        <field name="filter_unfold_all" eval="True"/>
+        <field name="filter_partner" eval="True"/>
+        <field name="filter_period_comparison" eval="False"/>
+        <field name="filter_account_type">receivable</field>
+        <field name="filter_hierarchy">never</field>
+        <field name="filter_show_draft" eval="True"/>
+        <field name="filter_multi_company">selector</field>
+        <field name="default_opening_date_filter">today</field>
+        <field name="custom_handler_model_id" ref="model_cc_textile_agent_receivable_report_handler"/>
+        <field name="column_ids">
+            <record id="agent_receivable_report_invoice_date" model="account.report.column">
+                <field name="name">Invoice Date</field>
+                <field name="expression_label">invoice_date</field>
+                <field name="figure_type">date</field>
+                <field name="sortable" eval="True"/>
+            </record>
+            <record id="agent_receivable_report_due_date" model="account.report.column">
+                <field name="name">Due Date</field>
+                <field name="expression_label">due_date</field>
+                <field name="figure_type">date</field>
+                <field name="sortable" eval="True"/>
+            </record>
+            <record id="agent_receivable_report_untaxed_amount" model="account.report.column">
+                <field name="name">Without Tax</field>
+                <field name="expression_label">untaxed_amount</field>
+                <field name="sortable" eval="True"/>
+            </record>
+            <record id="agent_receivable_report_tax_amount" model="account.report.column">
+                <field name="name">Tax</field>
+                <field name="expression_label">tax_amount</field>
+                <field name="sortable" eval="True"/>
+            </record>
+            <record id="agent_receivable_report_original_due" model="account.report.column">
+                <field name="name">WT Due</field>
+                <field name="expression_label">original_due</field>
+                <field name="sortable" eval="True"/>
+            </record>
+            <record id="agent_receivable_report_small_bill_due" model="account.report.column">
+                <field name="name">CH Due</field>
+                <field name="expression_label">small_bill_due</field>
+                <field name="sortable" eval="True"/>
+            </record>
+            <record id="agent_receivable_report_total_due" model="account.report.column">
+                <field name="name">Total Due</field>
+                <field name="expression_label">total_due</field>
+                <field name="sortable" eval="True"/>
+            </record>
+            <record id="agent_receivable_report_period0" model="account.report.column">
+                <field name="name">At Date</field>
+                <field name="expression_label">period0</field>
+                <field name="sortable" eval="True"/>
+            </record>
+            <record id="agent_receivable_report_period1" model="account.report.column">
+                <field name="name">Period 1</field>
+                <field name="expression_label">period1</field>
+                <field name="sortable" eval="True"/>
+            </record>
+            <record id="agent_receivable_report_period2" model="account.report.column">
+                <field name="name">Period 2</field>
+                <field name="expression_label">period2</field>
+                <field name="sortable" eval="True"/>
+            </record>
+            <record id="agent_receivable_report_period3" model="account.report.column">
+                <field name="name">Period 3</field>
+                <field name="expression_label">period3</field>
+                <field name="sortable" eval="True"/>
+            </record>
+            <record id="agent_receivable_report_period4" model="account.report.column">
+                <field name="name">Period 4</field>
+                <field name="expression_label">period4</field>
+                <field name="sortable" eval="True"/>
+            </record>
+            <record id="agent_receivable_report_period5" model="account.report.column">
+                <field name="name">Older</field>
+                <field name="expression_label">period5</field>
+                <field name="sortable" eval="True"/>
+            </record>
+        </field>
+        <field name="line_ids">
+            <record id="agent_receivable_line" model="account.report.line">
+                <field name="name">CH Receivable by Agent</field>
+                <field name="groupby">cc_agent_id, partner_id, move_id</field>
+                <field name="expression_ids">
+                    <record id="agent_receivable_line_invoice_date" model="account.report.expression">
+                        <field name="label">invoice_date</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_small_bill_receivable</field>
+                        <field name="subformula">invoice_date</field>
+                        <field name="auditable" eval="False"/>
+                    </record>
+                    <record id="agent_receivable_line_due_date" model="account.report.expression">
+                        <field name="label">due_date</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_small_bill_receivable</field>
+                        <field name="subformula">due_date</field>
+                        <field name="auditable" eval="False"/>
+                    </record>
+                    <record id="agent_receivable_line_untaxed_amount" model="account.report.expression">
+                        <field name="label">untaxed_amount</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_small_bill_receivable</field>
+                        <field name="subformula">untaxed_amount</field>
+                        <field name="auditable" eval="False"/>
+                    </record>
+                    <record id="agent_receivable_line_tax_amount" model="account.report.expression">
+                        <field name="label">tax_amount</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_small_bill_receivable</field>
+                        <field name="subformula">tax_amount</field>
+                        <field name="auditable" eval="False"/>
+                    </record>
+                    <record id="agent_receivable_line_original_due" model="account.report.expression">
+                        <field name="label">original_due</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_small_bill_receivable</field>
+                        <field name="subformula">original_due</field>
+                        <field name="auditable" eval="False"/>
+                    </record>
+                    <record id="agent_receivable_line_small_bill_due" model="account.report.expression">
+                        <field name="label">small_bill_due</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_small_bill_receivable</field>
+                        <field name="subformula">small_bill_due</field>
+                        <field name="auditable" eval="False"/>
+                    </record>
+                    <record id="agent_receivable_line_total_due" model="account.report.expression">
+                        <field name="label">total_due</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_small_bill_receivable</field>
+                        <field name="subformula">total_due</field>
+                        <field name="auditable" eval="False"/>
+                    </record>
+                    <record id="agent_receivable_line_period0" model="account.report.expression">
+                        <field name="label">period0</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_small_bill_receivable</field>
+                        <field name="subformula">period0</field>
+                        <field name="auditable" eval="False"/>
+                    </record>
+                    <record id="agent_receivable_line_period1" model="account.report.expression">
+                        <field name="label">period1</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_small_bill_receivable</field>
+                        <field name="subformula">period1</field>
+                        <field name="auditable" eval="False"/>
+                    </record>
+                    <record id="agent_receivable_line_period2" model="account.report.expression">
+                        <field name="label">period2</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_small_bill_receivable</field>
+                        <field name="subformula">period2</field>
+                        <field name="auditable" eval="False"/>
+                    </record>
+                    <record id="agent_receivable_line_period3" model="account.report.expression">
+                        <field name="label">period3</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_small_bill_receivable</field>
+                        <field name="subformula">period3</field>
+                        <field name="auditable" eval="False"/>
+                    </record>
+                    <record id="agent_receivable_line_period4" model="account.report.expression">
+                        <field name="label">period4</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_small_bill_receivable</field>
+                        <field name="subformula">period4</field>
+                        <field name="auditable" eval="False"/>
+                    </record>
+                    <record id="agent_receivable_line_period5" model="account.report.expression">
+                        <field name="label">period5</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_small_bill_receivable</field>
+                        <field name="subformula">period5</field>
+                        <field name="auditable" eval="False"/>
+                    </record>
+                </field>
+            </record>
+        </field>
+    </record>
+
+    <record id="action_agent_receivable_report" model="ir.actions.client">
+        <field name="name">CH Receivable by Agent</field>
+        <field name="tag">account_report</field>
+        <field name="path">ch-receivable-by-agent</field>
+        <field name="context" eval="{'report_id': ref('cc_textile_agent_receivable.agent_receivable_report')}"/>
+    </record>
+
+    <menuitem
+        id="menu_agent_receivable_report"
+        name="CH Receivable by Agent"
+        parent="cc_textile_small_bills.menu_cc_textile_ch_reports"
+        action="action_agent_receivable_report"
+        groups="cc_textile_agent_commission.group_agent_commission_enabled"
+        sequence="11"/>
+</odoo>

@@ -79,6 +79,7 @@
                                                 border-bottom: 0 none !important;
                                                 border-top: 1px solid #d1d5db !important; }
             .cc-as .pending { font-weight: 700; color: #b42318; }
+            .cc-as .not-due { color: #15803d; white-space: nowrap; }
             .cc-as table.customer-total td { font-weight: 700; padding-top: 8px !important;
                                              border-top: 1.5px solid #374151 !important; }
 
@@ -89,12 +90,14 @@
     <!-- Fixed grid shared by every bills table so all columns line up down the page. -->
     <template id="agent_statement_colgroup">
         <colgroup>
+            <col style="width: 11%"/>
+            <col style="width: 17%"/>
+            <col style="width: 11%"/>
+            <col style="width: 11%"/>
+            <col style="width: 8%"/>
             <col style="width: 14%"/>
-            <col style="width: 23%"/>
             <col style="width: 14%"/>
-            <col style="width: 16.33%"/>
-            <col style="width: 16.33%"/>
-            <col style="width: 16.34%"/>
+            <col style="width: 14%"/>
         </colgroup>
     </template>
 
@@ -107,7 +110,9 @@
                 <tr>
                     <th>Bill Date</th>
                     <th>Bill No.</th>
+                    <th>Due Date</th>
                     <th>Last Payment</th>
+                    <th class="num">Overdue Days</th>
                     <th class="num">Total</th>
                     <th class="num">Received</th>
                     <th class="num">Pending</th>
@@ -121,15 +126,22 @@
                         <span t-if="row['ref']" class="ref" t-out="row['ref']"/>
                     </td>
                     <td>
+                        <span t-if="row['due_date']" t-out="row['due_date']" t-options="{'widget': 'date'}"/>
+                    </td>
+                    <td>
                         <span t-if="row['payment_date']" t-out="row['payment_date']" t-options="{'widget': 'date'}"/>
                         <span t-else="" class="muted">—</span>
+                    </td>
+                    <td class="num">
+                        <span t-if="row['not_due']" class="not-due">Not due</span>
+                        <t t-else="" t-out="row['days']"/>
                     </td>
                     <td class="num"><span t-out="row['total']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
                     <td class="num"><span t-out="row['received']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
                     <td class="num pending"><span t-out="row['pending']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
                 </tr>
                 <tr class="subtotal">
-                    <td colspan="3"><t t-out="label"/> subtotal</td>
+                    <td colspan="5"><t t-out="label"/> subtotal</td>
                     <td class="num"><span t-out="totals['total']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
                     <td class="num"><span t-out="totals['received']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
                     <td class="num pending"><span t-out="totals['pending']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
@@ -164,6 +176,7 @@
                                     <t t-if="include_invoices and include_small_bills"> + </t>
                                     <t t-if="include_small_bills">Order Form</t>
                                 </div>
+                                <div t-if="stmt['days_label']" class="muted small" t-out="stmt['days_label']"/>
                             </div>
                             <div style="clear: both;"/>
                         </div>
@@ -240,7 +253,7 @@
                             <table t-if="customer['invoices'] and customer['small_bills']" class="customer-total">
                                 <t t-call="cc_textile_agent_statement.agent_statement_colgroup"/>
                                 <tr>
-                                    <td colspan="3">Customer total</td>
+                                    <td colspan="5">Customer total</td>
                                     <td class="num"><span t-out="customer['totals']['total']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
                                     <td class="num"><span t-out="customer['totals']['received']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
                                     <td class="num pending"><span t-out="customer['totals']['pending']" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
@@ -250,7 +263,7 @@
 
                         <p class="note">
                             Received includes payments and any discount, aadat or hamali allowed on the bill.
-                            Compare Bill Date and Last Payment to see how long a bill has been pending.
+                            Overdue Days counts from the Due Date set by the payment terms to the statement date.
                         </p>
                     </div>
                 </t>
