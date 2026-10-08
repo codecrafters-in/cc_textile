@@ -1152,3 +1152,47 @@ class TestSmallBills(TransactionCase):
             self.assertIn("cc_textile_full_cash", action.domain or "")
         ch_action = self.env.ref("cc_textile_small_bills.action_cc_textile_cash_orders")
         self.assertIn("cc_textile_full_cash", ch_action.domain)
+
+    def test_receivable_report_splits_multi_customer_entry(self):
+        """An opening-balance entry holds many customers: each keeps its own amount."""
+        other = self.env["res.partner"].create({"name": "Second Opening Customer"})
+        receivable = self.partner.property_account_receivable_id
+        equity = self.env["account.account"].search([
+            ("account_type", "=", "equity_unaffected"), ("company_ids", "in", self.env.company.id),
+        ], limit=1)
+        journal = self.env["account.journal"].search([
+            ("type", "=", "general"), ("company_id", "=", self.env.company.id),
+        ], limit=1)
+        opening = self.env["account.move"].create({
+            "move_type": "entry",
+            "journal_id": journal.id,
+            "date": fields.Date.context_today(self.env.user),
+            "line_ids": [
+                Command.create({"account_id": receivable.id, "partner_id": self.partner.id, "debit": 1000.0}),
+                Command.create({"account_id": receivable.id, "partner_id": other.id, "debit": 2500.0}),
+                Command.create({"account_id": equity.id, "credit": 3500.0}),
+            ],
+        })
+        opening.action_post()
+        self.env.flush_all()
+
+        report = self.env.ref("cc_textile_small_bills.small_bill_receivable_report")
+        options = report.get_options({
+            "date": {
+                "date_from": False,
+                "date_to": fields.Date.to_string(fields.Date.context_today(self.env.user)),
+                "filter": "custom",
+                "mode": "single",
+            },
+        })
+        handler = self.env[report.custom_handler_model_name]
+        by_partner = {row["grouping_key"]: row["total_due"]
+                      for row in handler._get_small_bill_receivable_rows(report, options, "partner_id")}
+        self.assertEqual(by_partner.get(self.partner.id), 1000.0)
+        self.assertEqual(by_partner.get(other.id), 2500.0)
+
+        # "Unfold all" batches entry rows per customer and must not fail.
+        lines = report._get_lines({**options, "unfold_all": True})
+        names = [line["name"] for line in lines]
+        self.assertIn("Second Opening Customer", names)
+        self.assertEqual(names.count(opening.name), 2, "the entry shows once under each customer")

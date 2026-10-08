@@ -284,10 +284,10 @@ class TestAgentStatement(TransactionCase):
         with zipfile.ZipFile(io.BytesIO(attachment.raw)) as book:
             workbook = book.read("xl/workbook.xml").decode()
             strings = book.read("xl/sharedStrings.xml").decode()
-        for name in ("Summary", "Statement Agent", "Other Agent"):
+        for name in ("Summary", "Statement Agent", "Other Agent", "All Bills"):
             self.assertIn(name, workbook)
         for text in (move.name, "Agent Customer", "Foreign Customer", "Due Date", "Overdue (days)",
-                     "Overdue 30 days or more"):
+                     "Overdue 30 days or more", "Invoice Pending", "INVOICES", "Invoices subtotal"):
             self.assertIn(text, strings)
         self.assertIn("exported to Excel", self.agent.message_ids[:1].body)
         self.assertFalse(self.agent.message_ids[:1].attachment_ids)
