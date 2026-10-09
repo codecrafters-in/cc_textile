@@ -117,14 +117,18 @@
                 <field name="agent_id"/>
                 <field name="partner_id"/>
                 <field name="sale_order_id" optional="hide"/>
-                <field name="source_type" widget="badge" optional="hide"/>
+                <field name="source_type" widget="badge" optional="show"/>
                 <field name="account_move_id"/>
-                <field name="small_invoice_id" optional="hide"/>
+                <field name="small_invoice_id" optional="show"/>
                 <field name="product_id"/>
                 <field name="currency_id" column_invisible="True"/>
                 <field name="base_amount" widget="monetary" sum="Base"/>
-                <field name="base_amount_received" widget="monetary" sum="Received Base" optional="show"/>
-                <field name="base_amount_taxed" widget="monetary" sum="Base With Tax" optional="hide"/>
+                <field name="base_amount_taxed" widget="monetary" sum="Base With Tax" optional="show"/>
+                <field name="amount_received" widget="monetary" sum="Received (with tax)" optional="show"/>
+                <field name="discount_amount" widget="monetary" sum="Discount" optional="show"/>
+                <field name="discount_percent" optional="show"/>
+                <field name="base_amount_received" widget="monetary" sum="Commission Base" optional="show"/>
+                <field name="payment_completed" widget="boolean" optional="show"/>
                 <field name="commission_percent"/>
                 <field name="commission_amount" widget="monetary" sum="Commission"/>
                 <field name="commission_payable" widget="monetary" sum="Payable"/>
@@ -136,7 +140,6 @@
                 <field name="invoice_date_due" optional="show"/>
                 <field name="last_payment_date" optional="hide"/>
                 <field name="days_overdue" optional="show"/>
-                <field name="payment_completed" column_invisible="True"/>
                 <field name="payout_status" widget="badge" decoration-success="payout_status == 'paid'" decoration-info="payout_status in ('partial', 'allocated')"/>
             </list>
         </field>
@@ -157,6 +160,8 @@
                 <field name="amount_in_payout" type="measure"/>
                 <field name="base_amount" type="measure"/>
                 <field name="base_amount_received" type="measure"/>
+                <field name="discount_amount" type="measure"/>
+                <field name="amount_received" type="measure"/>
                 <field name="base_amount_taxed" type="measure"/>
             </pivot>
         </field>
@@ -195,8 +200,11 @@
                         <group string="Commission">
                             <field name="currency_id" invisible="1"/>
                             <field name="base_amount" widget="monetary" readonly="payout_status != 'none'"/>
-                            <field name="base_amount_received" widget="monetary" readonly="1"/>
                             <field name="base_amount_taxed" widget="monetary" readonly="1"/>
+                            <field name="amount_received" widget="monetary" readonly="1"/>
+                            <field name="discount_amount" widget="monetary" readonly="1"/>
+                            <field name="discount_percent" readonly="1"/>
+                            <field name="base_amount_received" widget="monetary" readonly="1"/>
                             <field name="commission_percent" readonly="payout_status != 'none'"/>
                             <field name="commission_amount" widget="monetary"/>
                             <field name="commission_payable" widget="monetary"/>
@@ -271,10 +279,12 @@
                 <filter name="pending" string="Pending" domain="[('amount_pending', '&gt;', 0)]"/>
                 <separator/>
                 <filter name="overdue" string="Overdue Invoices" domain="[('payment_completed', '=', False), ('invoice_date_due', '&lt;', context_today().strftime('%Y-%m-%d'))]"/>
-                <filter name="fully_paid" string="Fully Paid Invoices" domain="[('payment_completed', '=', True)]"/>
+                <filter name="fully_paid" string="Settled" domain="[('payment_completed', '=', True)]"/>
+                <filter name="not_settled" string="Not Settled" domain="[('payment_completed', '=', False)]"/>
+                <filter name="with_discount" string="With Discount" domain="[('discount_amount', '&gt;', 0)]"/>
                 <separator/>
                 <filter name="invoice_source" string="Invoices" domain="[('source_type', '=', 'invoice')]"/>
-                <filter name="small_invoice_source" string="Small Invoices" domain="[('source_type', '=', 'small_invoice')]"/>
+                <filter name="small_invoice_source" string="Cash Bills" domain="[('source_type', '=', 'small_invoice')]"/>
                 <separator/>
                 <filter name="group_agent" string="Agent" context="{'group_by': 'agent_id'}"/>
                 <filter name="group_invoice" string="Invoice" context="{'group_by': 'account_move_id'}"/>

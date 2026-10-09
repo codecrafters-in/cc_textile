@@ -16,18 +16,13 @@ class CcTextileSmallInvoice(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         invoices = super().create(vals_list)
-        # Standalone cash bills (full cash orders) earn commission the moment
-        # they are issued — move-backed small invoices keep earning it through
-        # the invoice posting flow instead.
-        standalone = invoices.filtered(lambda invoice: not invoice.account_move_id)
-        if standalone:
-            standalone._cc_textile_sync_agent_commissions()
+        # Every cash bill earns its own commission, settled and paid on its own.
+        # One linked to an invoice waits until that invoice is posted.
+        invoices._cc_textile_sync_agent_commissions()
         return invoices
 
     def write(self, vals):
         result = super().write(vals)
         if "state" in vals:
-            standalone = self.filtered(lambda invoice: not invoice.account_move_id)
-            if standalone:
-                standalone._cc_textile_sync_agent_commissions()
+            self._cc_textile_sync_agent_commissions()
         return result

@@ -80,7 +80,21 @@ class TestAgentCommission(TransactionCase):
     def _commission_lines(self, invoice):
         return self.env["cc.textile.agent.commission.line"].search([
             ("account_move_id", "=", invoice.id),
+            ("source_type", "=", "invoice"),
         ])
+
+    def _cash_bill_lines(self, small_invoice):
+        return self.env["cc.textile.agent.commission.line"].search([
+            ("small_invoice_id", "=", small_invoice.id),
+            ("source_type", "=", "small_invoice"),
+        ])
+
+    def _pay_cash_bill(self, small_invoice, amount, deduction=0.0):
+        values = {"small_invoice_id": small_invoice.id, "amount": amount, "method": "cash"}
+        if deduction:
+            deduction_type = self.env["cc.textile.small.bill.deduction.type"].search([], limit=1)
+            values["deduction_ids"] = [Command.create({"type_id": deduction_type.id, "amount": deduction})]
+        return self.env["cc.textile.small.invoice.payment"].create(values)
 
     def _snapshots(self, invoice):
         return self.env["cc.textile.agent.commission.line.payment"].search([
@@ -209,6 +223,9 @@ class TestAgentCommission(TransactionCase):
         self.assertAlmostEqual(line.invoice_paid_ratio, 500.0 / 600.0)
         self.assertEqual(line.base_amount_received, 500.0)
         self.assertEqual(line.commission_payable, 10.0)  # 2% of 500, not of 600
+        self.assertEqual(line.commission_amount, 10.0)
+        self.assertEqual(line.discount_amount, 100.0)
+        self.assertAlmostEqual(line.discount_percent, 100.0 / 6.0, places=2)
         self.assertTrue(line.payment_completed)
 
     def test_kasar_on_taxed_invoice_never_eats_into_the_tax(self):
@@ -244,8 +261,64 @@ class TestAgentCommission(TransactionCase):
         self.assertAlmostEqual(line.invoice_paid_ratio, 0.9)
         self.assertEqual(line.base_amount_received, 900.0)
         self.assertEqual(line.commission_payable, 18.0)  # 2% of 900
+        self.assertEqual(line.discount_amount, 100.0)
+        self.assertAlmostEqual(line.discount_percent, 10.0)
 
-    def test_kasar_with_partial_cash_is_prorated(self):
+    def test_credit_note_discount_takes_only_its_untaxed_part(self):
+        # 10,000 + 5% tax = 10,500. A 5% discount is given as a credit note
+        # (500 + 25 tax = 525) and 9,975 is received. Commission base = 9,500.
+        tax = self.env["account.tax"].create({
+            "name": "Commission GST 5% Credit Note",
+            "amount": 5.0,
+            "type_tax_use": "sale",
+        })
+        order = self.env["sale.order"].create({
+            "partner_id": self.customer.id,
+            "order_line": [Command.create({
+                "product_id": self.product.id,
+                "product_uom_qty": 1.0,
+                "price_unit": 10000.0,
+                "tax_ids": [Command.set(tax.ids)],
+            })],
+        })
+        order.action_confirm()
+        invoice = order._create_invoices()
+        invoice.action_post()
+        self.assertEqual(invoice.amount_total, 10500.0)
+        line = self._commission_lines(invoice)
+
+        refund = self.env["account.move"].create({
+            "move_type": "out_refund",
+            "partner_id": self.customer.id,
+            "invoice_date": invoice.invoice_date,
+            "invoice_line_ids": [Command.create({
+                "product_id": self.product.id,
+                "name": "5% discount",
+                "quantity": 1.0,
+                "price_unit": 500.0,
+                "tax_ids": [Command.set(tax.ids)],
+            })],
+        })
+        refund.action_post()
+        self.assertEqual(refund.amount_total, 525.0)
+        (invoice.line_ids | refund.line_ids).filtered(
+            lambda row: row.account_id.account_type == "asset_receivable"
+        ).reconcile()
+        self.assertFalse(line.payment_completed)
+        self.assertEqual(line.commission_payable, 0.0)
+
+        self._pay_invoice(invoice)
+        self.assertEqual(invoice.payment_state, "paid")
+        self.assertTrue(line.payment_completed)
+        self.assertEqual(line.base_amount_taxed, 10500.0)
+        self.assertEqual(line.amount_received, 9975.0)
+        self.assertEqual(line.discount_amount, 500.0)
+        self.assertAlmostEqual(line.discount_percent, 5.0)
+        self.assertEqual(line.base_amount_received, 9500.0)
+        self.assertEqual(line.commission_amount, 190.0)  # 2% of 9,500
+        self.assertEqual(line.commission_payable, 190.0)
+
+    def test_kasar_with_partial_cash_earns_nothing_yet(self):
         # 600 billed, 100 kasar, only 250 of the remaining 500 collected.
         order = self._create_order()
         invoice = order._create_invoices()
@@ -257,8 +330,39 @@ class TestAgentCommission(TransactionCase):
 
         self.assertAlmostEqual(line.invoice_paid_ratio, 500.0 / 600.0 * 0.5)
         self.assertEqual(line.base_amount_received, 250.0)
-        self.assertEqual(line.commission_payable, 5.0)
+        self.assertEqual(line.discount_amount, 100.0)
+        self.assertEqual(line.commission_payable, 0.0)
+        self.assertEqual(line.commission_amount, 12.0, "still the expected commission until settled")
         self.assertFalse(line.payment_completed)
+
+    def test_commission_only_on_settled_bill(self):
+        # 10,000 billed. 9,000 received: not settled, no commission.
+        # The last 1,000 is given as kasar: settled, 10% discount, commission on 9,000.
+        order = self._create_order(qty=1.0, price=10000.0)
+        invoice = order._create_invoices()
+        invoice.action_post()
+        line = self._commission_lines(invoice)
+
+        self._pay_invoice(invoice, amount=9000.0)
+        self.assertFalse(line.payment_completed)
+        self.assertEqual(line.base_amount_received, 9000.0)
+        self.assertEqual(line.discount_amount, 0.0)
+        self.assertEqual(line.commission_payable, 0.0)
+        self.assertEqual(line.amount_payable_remaining, 0.0)
+        payout = self.env["cc.textile.agent.commission.payout"].create({"agent_id": self.agent.id})
+        self.assertFalse(payout.allocation_ids, "an unsettled bill cannot be paid out")
+
+        self._book_kasar(invoice, 1000.0)
+        self.assertEqual(invoice.payment_state, "paid")
+        self.assertTrue(line.payment_completed)
+        self.assertEqual(line.discount_amount, 1000.0)
+        self.assertAlmostEqual(line.discount_percent, 10.0)
+        self.assertEqual(line.base_amount_received, 9000.0)
+        self.assertEqual(line.amount_received, 9000.0)
+        self.assertEqual(line.commission_amount, 180.0)  # 2% of 9,000
+        self.assertEqual(line.commission_payable, 180.0)
+        payout.action_load_available_lines()
+        self.assertEqual(payout.total_amount, 180.0)
 
     def test_payment_write_off_is_excluded_from_commission_base(self):
         # "Mark as fully paid": 480 cash, 120 written off inside the payment entry.
@@ -289,33 +393,31 @@ class TestAgentCommission(TransactionCase):
         self.assertEqual(snapshot.amount_matched, 480.0)
         self.assertEqual(snapshot.amount_deduction, 120.0)
 
-    def test_small_bill_deduction_lowers_the_invoice_line_commission(self):
+    def test_cash_bill_deduction_is_its_own_discount(self):
         # WT invoice 360 + CH cash bill 240; the cash bill is settled with 200
-        # cash and 40 deducted, so only 200 of the 240 earns commission.
+        # cash and 40 deducted. The invoice line is untouched by the deduction.
         order = self._create_order()
         invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
         invoice.action_post()
         small_invoice = invoice.cc_textile_small_invoice_ids
-        line = self._commission_lines(invoice)
+        invoice_line = self._commission_lines(invoice)
+        cash_line = self._cash_bill_lines(small_invoice)
 
         self._pay_invoice(invoice)
-        deduction_type = self.env["cc.textile.small.bill.deduction.type"].search([], limit=1)
-        self.env["cc.textile.small.invoice.payment"].create({
-            "small_invoice_id": small_invoice.id,
-            "amount": 200.0,
-            "method": "cash",
-            "deduction_ids": [
-                Command.create({"type_id": deduction_type.id, "amount": 40.0}),
-            ],
-        })
+        self._pay_cash_bill(small_invoice, 200.0, deduction=40.0)
 
         self.assertEqual(small_invoice.payment_state, "paid")
-        self.assertEqual(line.invoice_paid_ratio, 1.0)
-        self.assertAlmostEqual(line.small_paid_ratio, 200.0 / 240.0)
-        self.assertEqual(line.base_amount_received, 560.0)  # 360 + 200
-        self.assertEqual(line.commission_payable, 11.2)  # 2% of 560
+        self.assertEqual(invoice_line.base_amount, 360.0)
+        self.assertEqual(invoice_line.discount_amount, 0.0)
+        self.assertEqual(invoice_line.commission_payable, 7.2)  # 2% of 360
+        self.assertEqual(cash_line.base_amount, 240.0)
+        self.assertEqual(cash_line.base_amount_received, 200.0)
+        self.assertEqual(cash_line.amount_received, 200.0)
+        self.assertEqual(cash_line.discount_amount, 40.0)
+        self.assertAlmostEqual(cash_line.discount_percent, 40.0 / 2.4, places=2)
+        self.assertEqual(cash_line.commission_payable, 4.0)  # 2% of 200
 
-    def test_partial_payment_grows_payable_and_snapshots(self):
+    def test_partial_payment_waits_for_settlement_and_snapshots(self):
         order = self._create_order()
         invoice = order._create_invoices()
         invoice.action_post()
@@ -324,8 +426,9 @@ class TestAgentCommission(TransactionCase):
         self._pay_invoice(invoice, amount=240.0)
 
         self.assertEqual(line.invoice_paid_ratio, 0.4)
-        self.assertEqual(line.commission_payable, 4.8)
-        self.assertEqual(line.amount_payable_remaining, 4.8)
+        self.assertEqual(line.base_amount_received, 240.0)
+        self.assertEqual(line.commission_payable, 0.0)
+        self.assertEqual(line.amount_payable_remaining, 0.0)
         self.assertFalse(line.payment_completed)
         snapshots = self._snapshots(invoice)
         self.assertEqual(len(snapshots), 1)
@@ -363,67 +466,82 @@ class TestAgentCommission(TransactionCase):
         self.assertTrue(line.payment_completed)
         self.assertEqual(line.days_overdue, (line.last_payment_date - due_date).days)
 
-    def test_small_invoice_combines_amount_and_partial_ratio(self):
+    def test_invoice_and_cash_bill_are_separate_lines(self):
+        order = self._create_order()
+        invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        small_invoice = invoice.cc_textile_small_invoice_ids
+        self.assertFalse(self._cash_bill_lines(small_invoice), "nothing before the invoice is posted")
+        invoice.action_post()
+
+        invoice_line = self._commission_lines(invoice)
+        cash_line = self._cash_bill_lines(small_invoice)
+        self.assertEqual(len(invoice_line), 1)
+        self.assertEqual(len(cash_line), 1)
+        self.assertEqual(invoice_line.base_amount, 360.0)
+        self.assertEqual(invoice_line.base_amount_small, 0.0)
+        self.assertEqual(invoice_line.commission_amount, 7.2)
+        self.assertEqual(cash_line.source_type, "small_invoice")
+        self.assertEqual(cash_line.account_move_id, invoice, "the cash bill line still shows its invoice")
+        self.assertEqual(cash_line.agent_id, self.agent)
+        self.assertEqual(cash_line.partner_id, self.customer)
+        self.assertEqual(cash_line.sale_order_id, order)
+        self.assertEqual(cash_line.base_amount, 240.0)
+        self.assertEqual(cash_line.commission_amount, 4.8)
+        self.assertEqual(invoice.cc_textile_commission_expected, 12.0)
+        self.assertEqual(invoice.cc_textile_commission_line_count, 2)
+
+        # Invoice settled: its commission is payable; the open cash bill earns nothing yet.
+        self._pay_invoice(invoice)
+        self.assertTrue(invoice_line.payment_completed)
+        self.assertEqual(invoice_line.commission_payable, 7.2)
+        self.assertFalse(cash_line.payment_completed)
+        self.assertEqual(cash_line.commission_payable, 0.0)
+        self.assertEqual(invoice_line.payment_snapshot_ids.payment_source, "invoice")
+        payout = self.env["cc.textile.agent.commission.payout"].create({"agent_id": self.agent.id})
+        self.assertEqual(payout.allocation_ids.commission_line_id, invoice_line)
+        self.assertEqual(payout.total_amount, 7.2)
+        payout.action_confirm()
+
+        # Half the cash bill: still not settled.
+        self._pay_cash_bill(small_invoice, small_invoice.total_amount / 2.0)
+        self.assertEqual(cash_line.base_amount_received, 120.0)
+        self.assertEqual(cash_line.commission_payable, 0.0)
+
+        # Cash bill settled: its own commission becomes payable in a new payout.
+        self._pay_cash_bill(small_invoice, small_invoice.total_amount - small_invoice.paid_amount)
+        self.assertTrue(cash_line.payment_completed)
+        self.assertEqual(cash_line.commission_payable, 4.8)
+        self.assertTrue(cash_line.last_payment_date)
+        self.assertEqual(len(cash_line.payment_snapshot_ids), 2)
+        self.assertEqual(set(cash_line.payment_snapshot_ids.mapped("payment_source")), {"small_invoice"})
+        self.assertEqual(invoice_line.commission_payable, 7.2)
+        second = self.env["cc.textile.agent.commission.payout"].create({"agent_id": self.agent.id})
+        self.assertEqual(second.allocation_ids.commission_line_id, cash_line)
+        self.assertEqual(second.total_amount, 4.8)
+
+    def test_cash_bill_settled_before_invoice(self):
         order = self._create_order()
         invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
         invoice.action_post()
         small_invoice = invoice.cc_textile_small_invoice_ids
 
-        line = self._commission_lines(invoice)
-        self.assertEqual(len(line), 1)
-        self.assertEqual(line.source_type, "invoice")
-        self.assertEqual(line.base_amount, 600.0)
-        self.assertEqual(line.base_amount_invoice, 360.0)
-        self.assertEqual(line.base_amount_small, 240.0)
-        self.assertEqual(line.commission_amount, 12.0)
-        self.assertEqual(line.commission_payable, 0.0)
+        self._pay_cash_bill(small_invoice, small_invoice.total_amount)
+        self.assertEqual(self._cash_bill_lines(small_invoice).commission_payable, 4.8)
+        self.assertEqual(self._commission_lines(invoice).commission_payable, 0.0)
 
-        # Paying only the real invoice releases the invoice part of the base.
         self._pay_invoice(invoice)
-        self.assertEqual(line.invoice_paid_ratio, 1.0)
-        self.assertEqual(line.small_paid_ratio, 0.0)
-        self.assertEqual(line.commission_payable, 7.2)
-        self.assertFalse(line.payment_completed)
+        self.assertEqual(self._commission_lines(invoice).commission_payable, 7.2)
 
-        # Half the small bill: payable base = 360 + 120.
-        self.env["cc.textile.small.invoice.payment"].create({
-            "small_invoice_id": small_invoice.id,
-            "amount": small_invoice.total_amount / 2.0,
-            "method": "cash",
-        })
-        self.assertEqual(line.small_paid_ratio, 0.5)
-        self.assertEqual(line.commission_payable, 9.6)
-        self.assertFalse(line.payment_completed)
-
-        self.env["cc.textile.small.invoice.payment"].create({
-            "small_invoice_id": small_invoice.id,
-            "amount": small_invoice.total_amount - small_invoice.paid_amount,
-            "method": "cash",
-        })
-        self.assertEqual(line.commission_payable, 12.0)
-        self.assertTrue(line.payment_completed)
-        small_snapshots = self._snapshots(invoice).filtered(lambda row: row.payment_source == "small_invoice")
-        self.assertEqual(len(small_snapshots), 2)
-
-    def test_small_invoice_payment_before_real_invoice_payment(self):
+    def test_invoice_reset_to_draft_drops_cash_bill_lines(self):
         order = self._create_order()
         invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
         invoice.action_post()
         small_invoice = invoice.cc_textile_small_invoice_ids
+        self.assertTrue(self._cash_bill_lines(small_invoice))
 
-        self.env["cc.textile.small.invoice.payment"].create({
-            "small_invoice_id": small_invoice.id,
-            "amount": small_invoice.total_amount,
-            "method": "cash",
-        })
-        line = self._commission_lines(invoice)
-        self.assertEqual(line.small_paid_ratio, 1.0)
-        self.assertEqual(line.invoice_paid_ratio, 0.0)
-        self.assertEqual(line.commission_payable, 4.8)
-
-        self._pay_invoice(invoice)
-        self.assertEqual(line.commission_payable, 12.0)
-        self.assertTrue(line.payment_completed)
+        invoice.button_draft()
+        self.assertFalse(self._commission_lines(invoice))
+        self.assertFalse(self._cash_bill_lines(small_invoice))
 
     def test_payout_batches_lines_without_accounting_move(self):
         order = self._create_order()
@@ -478,22 +596,20 @@ class TestAgentCommission(TransactionCase):
         invoice.action_post()
         line = self._commission_lines(invoice)
 
-        self._pay_invoice(invoice, amount=300.0)
-        self.assertEqual(line.commission_payable, 6.0)
+        self._pay_invoice(invoice)
+        self.assertEqual(line.commission_payable, 12.0)
 
         payout_a = self.env["cc.textile.agent.commission.payout"].create({
             "agent_id": self.agent.id,
         })
+        payout_a.allocation_ids.amount = 6.0
         self.assertEqual(payout_a.total_amount, 6.0)
-        self.assertEqual(line.amount_payable_remaining, 0.0)
+        self.assertEqual(line.amount_payable_remaining, 6.0)
         self.assertEqual(line.payout_status, "partial")
         payout_a.action_confirm()
         payout_a._register_payment({"amount": 6.0, "method": "cash"})
         self.assertEqual(payout_a.state, "paid")
         self.assertEqual(line.amount_paid, 6.0)
-
-        self._pay_invoice(invoice, amount=300.0)
-        self.assertEqual(line.commission_payable, 12.0)
         self.assertEqual(line.amount_payable_remaining, 6.0)
 
         payout_b = self.env["cc.textile.agent.commission.payout"].create({
@@ -514,12 +630,12 @@ class TestAgentCommission(TransactionCase):
         invoice.action_post()
         line = self._commission_lines(invoice)
 
-        self._pay_invoice(invoice, amount=300.0)
+        self._pay_invoice(invoice)
         payout = self.env["cc.textile.agent.commission.payout"].create({
             "agent_id": self.agent.id,
         })
         payout.action_confirm()
-        self.assertEqual(line.amount_allocated, 6.0)
+        self.assertEqual(line.amount_allocated, 12.0)
 
         receivable_lines = invoice.line_ids.filtered(
             lambda move_line: move_line.account_id.account_type == "asset_receivable"
@@ -527,12 +643,13 @@ class TestAgentCommission(TransactionCase):
         receivable_lines.remove_move_reconcile()
 
         self.assertEqual(line.invoice_paid_ratio, 0.0)
+        self.assertFalse(line.payment_completed)
         self.assertEqual(line.commission_payable, 0.0)
-        self.assertEqual(line.amount_payable_remaining, -6.0)
+        self.assertEqual(line.amount_payable_remaining, -12.0)
         self.assertFalse(self._snapshots(invoice))
-        self.assertEqual(self.agent.amount_to_pay, -6.0)
+        self.assertEqual(self.agent.amount_to_pay, -12.0)
         # Nothing is blocked: the payout keeps its allocation and can be paid.
-        payout._register_payment({"amount": 6.0, "method": "cash"})
+        payout._register_payment({"amount": 12.0, "method": "cash"})
         self.assertEqual(payout.state, "paid")
 
     def test_confirm_blocks_allocation_above_payable(self):
@@ -540,17 +657,24 @@ class TestAgentCommission(TransactionCase):
         invoice = order._create_invoices()
         invoice.action_post()
         line = self._commission_lines(invoice)
-        self._pay_invoice(invoice, amount=300.0)
+        self._pay_invoice(invoice)
 
         payout = self.env["cc.textile.agent.commission.payout"].create({
             "agent_id": self.agent.id,
         })
-        payout.allocation_ids.amount = 10.0
-        self.assertEqual(line.commission_payable, 6.0)
+        self.assertEqual(payout.allocation_ids.amount, 12.0)
+        # The customer payment is removed before the payout is confirmed: the bill
+        # is no longer settled, so nothing is payable and confirming is blocked.
+        receivable_lines = invoice.line_ids.filtered(
+            lambda move_line: move_line.account_id.account_type == "asset_receivable"
+        )
+        receivable_lines.remove_move_reconcile()
+        self.assertEqual(line.commission_payable, 0.0)
         with self.assertRaises(UserError):
             payout.action_confirm()
 
-        payout.allocation_ids.amount = 6.0
+        self._pay_invoice(invoice)
+        self.assertEqual(line.commission_payable, 12.0)
         payout.action_confirm()
         self.assertEqual(payout.state, "confirmed")
 
@@ -570,7 +694,7 @@ class TestAgentCommission(TransactionCase):
         invoice = order._create_invoices()
         invoice.action_post()
         line = self._commission_lines(invoice)
-        self._pay_invoice(invoice, amount=300.0)
+        self._pay_invoice(invoice)
         payout = self.env["cc.textile.agent.commission.payout"].create({
             "agent_id": self.agent.id,
         })
@@ -585,7 +709,7 @@ class TestAgentCommission(TransactionCase):
         self.assertTrue(line.exists())
         self.assertEqual(line.invoice_paid_ratio, 0.0)
         self.assertEqual(line.commission_payable, 0.0)
-        self.assertEqual(line.amount_allocated, 6.0)
+        self.assertEqual(line.amount_allocated, 12.0)
 
     def test_full_refund_zeroes_payable(self):
         order = self._create_order()
@@ -612,7 +736,9 @@ class TestAgentCommission(TransactionCase):
         self.assertEqual(invoice.cc_textile_commission_line_count, 1)
 
         self._pay_invoice(invoice, amount=240.0)
-        self.assertEqual(invoice.cc_textile_commission_payable, 4.8)
+        self.assertEqual(invoice.cc_textile_commission_payable, 0.0)
+        self._pay_invoice(invoice)
+        self.assertEqual(invoice.cc_textile_commission_payable, 12.0)
 
         action = invoice.action_view_cc_textile_commission_lines()
         self.assertEqual(action["domain"], [("account_move_id", "=", invoice.id)])
@@ -787,7 +913,7 @@ class TestAgentCommission(TransactionCase):
             "method": "cash",
         })
         self.assertEqual(line.small_paid_ratio, 0.5)
-        self.assertEqual(line.commission_payable, 6.0)
+        self.assertEqual(line.commission_payable, 0.0, "half paid: not settled yet")
         self.assertFalse(line.payment_completed)
         self.assertEqual(len(line.payment_snapshot_ids), 1)
 
@@ -806,6 +932,9 @@ class TestAgentCommission(TransactionCase):
         self.assertAlmostEqual(line.small_paid_ratio, 550.0 / 600.0)
         self.assertEqual(line.base_amount_received, 550.0)
         self.assertEqual(line.commission_payable, 11.0)
+        self.assertEqual(line.commission_amount, 11.0)
+        self.assertEqual(line.discount_amount, 50.0)
+        self.assertAlmostEqual(line.discount_percent, 50.0 / 6.0, places=2)
         self.assertTrue(line.payment_completed)
         self.assertTrue(line.last_payment_date)
         self.assertEqual(len(line.payment_snapshot_ids), 2)
@@ -875,3 +1004,33 @@ class TestAgentCommission(TransactionCase):
         rebuilt = self._standalone_commission_lines(cash_invoice)
         self.assertEqual(len(rebuilt), 1)
         self.assertEqual(rebuilt.base_amount, 600.0)
+
+    def test_full_cash_commission_only_on_settled_bill(self):
+        # Cash bill 10,000: 9,000 received is not settled; the last 1,000 deducted
+        # settles it with a 10% discount and commission on 9,000.
+        order = self._create_full_cash_order(qty=1.0, price=10000.0)
+        cash_invoice = self._create_cash_bill(order)
+        line = self._standalone_commission_lines(cash_invoice)
+
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": cash_invoice.id,
+            "amount": 9000.0,
+            "method": "cash",
+        })
+        self.assertFalse(line.payment_completed)
+        self.assertEqual(line.commission_payable, 0.0)
+        self.assertEqual(line.discount_amount, 0.0)
+
+        deduction_type = self.env["cc.textile.small.bill.deduction.type"].search([], limit=1)
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": cash_invoice.id,
+            "amount": 0.0,
+            "method": "cash",
+            "deduction_ids": [Command.create({"type_id": deduction_type.id, "amount": 1000.0})],
+        })
+        self.assertEqual(cash_invoice.payment_state, "paid")
+        self.assertTrue(line.payment_completed)
+        self.assertEqual(line.discount_amount, 1000.0)
+        self.assertAlmostEqual(line.discount_percent, 10.0)
+        self.assertEqual(line.commission_amount, 180.0)  # 2% of 9,000
+        self.assertEqual(line.commission_payable, 180.0)

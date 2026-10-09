@@ -185,14 +185,14 @@ class CcTextileAgentCommissionLine(models.Model):
     source_type = fields.Selection(
         [
             ("invoice", "Invoice"),
-            ("small_invoice", "Small Invoice"),
+            ("small_invoice", "Cash Bill"),
         ],
         required=True,
         index=True,
     )
     account_move_id = fields.Many2one("account.move", string="Invoice", ondelete="set null", index=True)
     account_move_line_id = fields.Many2one("account.move.line", string="Invoice Line", ondelete="set null", index=True)
-    small_invoice_id = fields.Many2one("cc.textile.small.invoice", string="Small Invoice", ondelete="set null", index=True)
+    small_invoice_id = fields.Many2one("cc.textile.small.invoice", string="Cash Bill", ondelete="set null", index=True)
     small_invoice_line_id = fields.Many2one(
         "cc.textile.small.invoice.line",
         string="Small Invoice Line",
@@ -205,29 +205,60 @@ class CcTextileAgentCommissionLine(models.Model):
     base_amount_small = fields.Monetary(string="Small Bill Base", currency_field="currency_id")
     base_amount_taxed = fields.Monetary(string="Base With Tax", currency_field="currency_id")
     base_amount_received = fields.Monetary(
-        compute="_compute_commission_payable",
+        compute="_compute_commission_amounts",
         store=True,
         currency_field="currency_id",
-        string="Received Base",
+        string="Commission Base",
         help="Untaxed base actually collected: the billed base minus what the customer "
         "never paid (Discount / Kasar, payment write-offs, credit notes, cash-bill "
-        "deductions), prorated by how much has come in. Commission is earned on this.",
+        "deductions), prorated by how much has come in. Once the bill is settled, "
+        "commission is earned on this.",
+    )
+    amount_received = fields.Monetary(
+        compute="_compute_commission_amounts",
+        store=True,
+        currency_field="currency_id",
+        string="Received (with tax)",
+        help="Money actually received for this line, tax included.",
+    )
+    invoice_received_ratio = fields.Float(string="Invoice Received Ratio", default=0.0)
+    discount_amount = fields.Monetary(
+        compute="_compute_commission_amounts",
+        store=True,
+        currency_field="currency_id",
+        string="Discount",
+        help="Part of the untaxed base the customer will never pay: Discount / Kasar, "
+        "payment write-offs, credit notes and cash-bill deductions given at settlement.",
+    )
+    discount_percent = fields.Float(
+        compute="_compute_commission_amounts",
+        store=True,
+        string="Discount (%)",
+        digits=(16, 2),
+        aggregator="avg",
     )
     commission_percent = fields.Float(string="Commission (%)", required=True)
     commission_rule_id = fields.Many2one("cc.textile.agent.commission.rule", string="Applied Rule", readonly=True)
     commission_amount = fields.Monetary(
-        compute="_compute_commission_amount",
+        compute="_compute_commission_amounts",
         store=True,
         currency_field="currency_id",
         string="Commission",
+        help="Before settlement: the expected commission on the full billed base. "
+        "Once the bill is fully settled: the final commission on the received base "
+        "(the billed base minus the discount).",
     )
     invoice_paid_ratio = fields.Float(string="Invoice Paid Ratio", default=0.0)
     small_paid_ratio = fields.Float(string="Small Bill Paid Ratio", default=0.0)
+    invoice_discount_ratio = fields.Float(string="Invoice Discount Ratio", default=0.0)
+    small_discount_ratio = fields.Float(string="Small Bill Discount Ratio", default=0.0)
     commission_payable = fields.Monetary(
-        compute="_compute_commission_payable",
+        compute="_compute_commission_amounts",
         store=True,
         currency_field="currency_id",
         string="Payable Commission",
+        help="Commission can only be paid out once the invoice and its cash bill are "
+        "fully settled. Partly paid bills earn nothing yet.",
     )
     allocation_ids = fields.One2many(
         "cc.textile.agent.commission.payout.line",
@@ -277,7 +308,11 @@ class CcTextileAgentCommissionLine(models.Model):
     )
     invoice_date_due = fields.Date(related="account_move_id.invoice_date_due", store=True, string="Due Date")
     last_payment_date = fields.Date(string="Last Payment Date")
-    payment_completed = fields.Boolean(string="Fully Paid Invoice")
+    payment_completed = fields.Boolean(
+        string="Settled",
+        help="The invoice and its cash bill are fully settled (paid, or closed with a "
+        "discount). Commission is only payable from then on.",
+    )
     days_overdue = fields.Integer(
         compute="_compute_days_overdue",
         search="_search_days_overdue",
@@ -298,33 +333,59 @@ class CcTextileAgentCommissionLine(models.Model):
         "A commission line already exists for this small invoice line.",
     )
 
-    @api.depends("base_amount", "commission_percent")
-    def _compute_commission_amount(self):
-        for line in self:
-            line.commission_amount = line.currency_id.round(line.base_amount * line.commission_percent / 100.0)
-
     @api.depends(
         "base_amount",
         "base_amount_invoice",
         "base_amount_small",
         "invoice_paid_ratio",
         "small_paid_ratio",
+        "invoice_discount_ratio",
+        "small_discount_ratio",
+        "invoice_received_ratio",
+        "base_amount_taxed",
         "commission_percent",
-        "commission_amount",
+        "payment_completed",
     )
-    def _compute_commission_payable(self):
+    def _compute_commission_amounts(self):
+        """Commission is earned only once a bill is fully settled, and then on the
+        money actually received.
+
+        Example: 10,000 billed, 9,000 received. While 1,000 is still open nothing is
+        payable. Once the 1,000 is settled as Discount / Kasar, the discount shows
+        1,000 (10%) and commission is paid on 9,000.
+        """
         for line in self:
-            payable_base = (
-                line.base_amount_invoice * line.invoice_paid_ratio
-                + line.base_amount_small * line.small_paid_ratio
-            )
-            if not line.base_amount_invoice and not line.base_amount_small and line.base_amount:
+            currency = line.currency_id
+            split = line.base_amount_invoice or line.base_amount_small
+            if split:
+                received = (
+                    line.base_amount_invoice * line.invoice_paid_ratio
+                    + line.base_amount_small * line.small_paid_ratio
+                )
+                discount = (
+                    line.base_amount_invoice * line.invoice_discount_ratio
+                    + line.base_amount_small * line.small_discount_ratio
+                )
+            else:
                 # Lines predating the base split (or created manually) only carry base_amount.
-                payable_base = line.base_amount * line.invoice_paid_ratio
-            payable_base = min(line.currency_id.round(payable_base), line.base_amount)
-            line.base_amount_received = payable_base
-            payable = line.currency_id.round(payable_base * line.commission_percent / 100.0)
-            line.commission_payable = min(payable, line.commission_amount)
+                received = line.base_amount * line.invoice_paid_ratio
+                discount = line.base_amount * line.invoice_discount_ratio
+            received = min(currency.round(received), line.base_amount)
+            discount = min(max(currency.round(discount), 0.0), line.base_amount)
+            line.base_amount_received = received
+            if line.source_type == "small_invoice":
+                # Cash bills carry no tax: received with tax = received base.
+                line.amount_received = currency.round(line.base_amount_small * line.small_paid_ratio)
+            else:
+                line.amount_received = currency.round(line.base_amount_taxed * line.invoice_received_ratio)
+            line.discount_amount = discount
+            line.discount_percent = discount / line.base_amount * 100.0 if line.base_amount else 0.0
+            if line.payment_completed:
+                line.commission_amount = currency.round(received * line.commission_percent / 100.0)
+                line.commission_payable = line.commission_amount
+            else:
+                line.commission_amount = currency.round(line.base_amount * line.commission_percent / 100.0)
+                line.commission_payable = 0.0
 
     @api.depends(
         "commission_amount",
@@ -382,19 +443,43 @@ class CcTextileAgentCommissionLine(models.Model):
     def _compute_payment_snapshot_ids(self):
         snapshot_model = self.env["cc.textile.agent.commission.line.payment"]
         for line in self:
-            if line.account_move_id:
-                line.payment_snapshot_ids = snapshot_model.search(
-                    [("account_move_id", "=", line.account_move_id.id)]
-                )
-            elif line.small_invoice_id:
-                # Standalone cash bill (full cash order) — snapshots are keyed
-                # on the small invoice, there is no account_move.
+            if line.source_type == "small_invoice" and line.small_invoice_id:
                 line.payment_snapshot_ids = snapshot_model.search([
                     ("small_invoice_id", "=", line.small_invoice_id.id),
-                    ("account_move_id", "=", False),
+                    ("payment_source", "=", "small_invoice"),
+                ])
+            elif line.account_move_id:
+                line.payment_snapshot_ids = snapshot_model.search([
+                    ("account_move_id", "=", line.account_move_id.id),
+                    ("payment_source", "=", "invoice"),
                 ])
             else:
                 line.payment_snapshot_ids = snapshot_model
+
+    @api.model
+    def _cc_textile_drop_or_freeze(self, lines):
+        """Delete lines whose source went away; keep (with nothing payable) the
+        ones already in a payout, so the payout history stays intact."""
+        deletable = lines.filtered(lambda line: not line._cc_textile_has_active_allocations())
+        deletable.unlink()
+        survivors = lines - deletable
+        if survivors:
+            survivors.write({
+                **self._cc_textile_zero_ratios(),
+                "last_payment_date": False,
+                "payment_completed": False,
+            })
+
+    @api.model
+    def _cc_textile_upsert(self, existing, values):
+        if existing and existing._cc_textile_has_active_allocations():
+            existing.with_context(cc_textile_commission_sync=True).write(
+                self._cc_textile_payment_driven_values(existing, values)
+            )
+        elif existing:
+            existing.write(values)
+        else:
+            self.sudo().create(values)
 
     def _cc_textile_has_active_allocations(self):
         self.ensure_one()
@@ -453,69 +538,57 @@ class CcTextileAgentCommissionLine(models.Model):
 
     @api.model
     def _sync_from_account_moves(self, moves):
+        """Invoice commission lines: the invoice (WT) part only. Each linked cash
+        bill gets its own lines and is settled and paid out on its own."""
         snapshot_model = self.env["cc.textile.agent.commission.line.payment"].sudo()
         for move in moves:
-            existing = self.sudo().search([("account_move_id", "=", move.id)])
-            invoice_existing = existing.filtered(lambda line: line.source_type == "invoice")
+            existing = self.sudo().search([
+                ("account_move_id", "=", move.id),
+                ("source_type", "=", "invoice"),
+            ])
             if not self._cc_textile_commission_sources_ready(move):
-                deletable = existing.filtered(lambda line: not line._cc_textile_has_active_allocations())
-                deletable.unlink()
-                survivors = existing - deletable
-                if survivors:
-                    survivors.write({
-                        "invoice_paid_ratio": 0.0,
-                        "small_paid_ratio": 0.0,
-                        "last_payment_date": False,
-                        "payment_completed": False,
-                    })
+                self._cc_textile_drop_or_freeze(existing)
                 snapshot_model.search([("account_move_id", "=", move.id)]).unlink()
                 continue
 
-            invoice_ratio = self._cc_textile_invoice_paid_ratio(move)
+            values_common = {
+                "invoice_paid_ratio": self._cc_textile_invoice_paid_ratio(move),
+                "invoice_discount_ratio": self._cc_textile_invoice_discount_ratio(move),
+                "invoice_received_ratio": self._cc_textile_invoice_received_ratio(move),
+            }
             valid_source_ids = set()
             invoice_lines = move.invoice_line_ids.filtered(
                 lambda line: line.display_type in (False, "product")
                 and line.product_id
             )
             for invoice_line in invoice_lines:
-                values = self._prepare_account_move_line_values(invoice_line, invoice_ratio)
+                values = self._prepare_account_move_line_values(invoice_line, values_common["invoice_paid_ratio"])
                 if not values:
                     continue
+                values.update(values_common)
                 valid_source_ids.add(invoice_line.id)
-                line = invoice_existing.filtered(lambda row: row.account_move_line_id == invoice_line)[:1]
-                if line and line._cc_textile_has_active_allocations():
-                    line.with_context(cc_textile_commission_sync=True).write(
-                        self._cc_textile_payment_driven_values(line, values)
-                    )
-                elif line:
-                    line.write(values)
-                else:
-                    self.sudo().create(values)
+                line = existing.filtered(lambda row: row.account_move_line_id == invoice_line)[:1]
+                self._cc_textile_upsert(line, values)
 
-            stale_lines = invoice_existing.filtered(
-                lambda line: line.account_move_line_id.id not in valid_source_ids
-            ) | existing.filtered(lambda line: line.source_type == "small_invoice")
-            stale_deletable = stale_lines.filtered(lambda line: not line._cc_textile_has_active_allocations())
-            stale_deletable.unlink()
-            stale_survivors = stale_lines - stale_deletable
-            if stale_survivors:
-                stale_survivors.write({"invoice_paid_ratio": 0.0, "small_paid_ratio": 0.0})
+            self._cc_textile_drop_or_freeze(
+                existing.filtered(lambda line: line.account_move_line_id.id not in valid_source_ids).exists()
+            )
 
             snapshots = self._cc_textile_rebuild_payment_snapshot(move)
             payment_dates = [
                 row.date for row in snapshots
-                if row.date and not row.is_refund and not row.is_deduction
+                if row.payment_source == "invoice" and row.date and not row.is_refund and not row.is_deduction
             ]
-            small_invoices = self._cc_textile_active_small_invoices(move)
-            payment_completed = move.payment_state in self._cc_textile_commission_invoice_payment_states() and all(
-                invoice.payment_state == "paid" for invoice in small_invoices
-            )
-            move_lines = self.sudo().search([("account_move_id", "=", move.id)])
+            move_lines = self.sudo().search([
+                ("account_move_id", "=", move.id),
+                ("source_type", "=", "invoice"),
+            ])
             if move_lines:
                 move_lines.write({
                     "last_payment_date": max(payment_dates) if payment_dates else False,
-                    "payment_completed": payment_completed,
+                    "payment_completed": move.payment_state in self._cc_textile_commission_invoice_payment_states(),
                 })
+        self._cc_textile_sync_small_invoice_lines(moves.cc_textile_small_invoice_ids)
 
     @api.model
     def _cc_textile_payment_driven_values(self, line, values):
@@ -524,7 +597,7 @@ class CcTextileAgentCommissionLine(models.Model):
         # line predates it and the recomputed parts still match the frozen base.
         payment_values = {
             key: values[key]
-            for key in ("invoice_paid_ratio", "small_paid_ratio")
+            for key in self._cc_textile_zero_ratios()
             if key in values
         }
         if (
@@ -642,26 +715,53 @@ class CcTextileAgentCommissionLine(models.Model):
 
     @api.model
     def _cc_textile_invoice_settlement(self, move):
-        """``(cash_received, deducted)`` for a customer invoice, both in move currency.
+        """``(cash_received, deducted, deducted_base)`` for a customer invoice, in
+        move currency.
 
         ``deducted`` is everything that settled the invoice without money changing
-        hands — Discount / Kasar, payment write-offs, credit notes.
+        hands — Discount / Kasar, payment write-offs, credit notes. ``deducted_base``
+        is the part of it that comes off the untaxed base: a credit note also
+        reverses its tax, so only its untaxed share counts; a Kasar or write-off
+        leaves the tax owed in full, so all of it comes off the base.
+
+        Example: 10,000 + 5% tax = 10,500; a 5% credit note of 525 (500 + 25 tax)
+        and 9,975 received. deducted = 525, deducted_base = 500.
         """
         cash = 0.0
         deducted = 0.0
+        deducted_base = 0.0
         for partial_data in move._get_all_reconciled_invoice_partials():
             if partial_data.get("is_exchange"):
                 continue
             amount = partial_data["amount"]
-            cash_share = self._cc_textile_counterpart_cash_share(partial_data["aml"])
+            aml = partial_data["aml"]
+            cash_share = self._cc_textile_counterpart_cash_share(aml)
             cash += amount * cash_share
-            deducted += amount * (1.0 - cash_share)
+            deduction = amount * (1.0 - cash_share)
+            deducted += deduction
+            deducted_base += deduction * self._cc_textile_counterpart_base_share(aml)
         # Payments matched without a journal entry never create partial reconciles.
         for payment in move.matched_payment_ids.filtered(
             lambda payment: not payment.move_id and payment.state in ("in_process", "paid")
         ):
             cash += payment.amount
-        return cash, deducted
+        return cash, deducted, deducted_base
+
+    @api.model
+    def _cc_textile_counterpart_base_share(self, aml):
+        """Untaxed share of a deduction: a credit note's untaxed / total, else all of it."""
+        refund = aml.move_id
+        if refund.move_type == "out_refund" and not refund.currency_id.is_zero(refund.amount_total):
+            return min(max(refund.amount_untaxed / refund.amount_total, 0.0), 1.0)
+        return 1.0
+
+    @api.model
+    def _cc_textile_invoice_received_ratio(self, move):
+        """Money received / invoice total (with tax)."""
+        if move.payment_state == "reversed" or move.currency_id.is_zero(move.amount_total):
+            return 0.0
+        cash = self._cc_textile_invoice_settlement(move)[0]
+        return min(max(cash / move.amount_total, 0.0), 1.0)
 
     @api.model
     def _cc_textile_invoice_paid_ratio(self, move):
@@ -674,6 +774,9 @@ class CcTextileAgentCommissionLine(models.Model):
 
         Example: 1000 goods + 50 tax = 1050 billed, 100 kasar given, 950 received.
         The commission base is 1000 - 100 = 900 (ratio 0.9); the 50 tax never counts.
+
+        Credit note example: 10,000 + 5% tax = 10,500; a 5% credit note (500 + 25
+        tax), 9,975 received. The commission base is 10,000 - 500 = 9,500.
         """
         if move.payment_state == "reversed":
             return 0.0
@@ -684,8 +787,8 @@ class CcTextileAgentCommissionLine(models.Model):
             return 1.0
         if currency.is_zero(untaxed):
             return 0.0
-        cash, deducted = self._cc_textile_invoice_settlement(move)
-        deduction = min(max(deducted, 0.0), untaxed)
+        cash, deducted, deducted_base = self._cc_textile_invoice_settlement(move)
+        deduction = min(max(deducted_base, 0.0), untaxed)
         # Cash still expected once the deduction is granted; reaching it means the
         # customer has paid everything they will ever pay on this bill.
         cash_target = total - deducted
@@ -698,23 +801,33 @@ class CcTextileAgentCommissionLine(models.Model):
         return min(max((untaxed - deduction) / untaxed * cash_ratio, 0.0), 1.0)
 
     @api.model
-    def _cc_textile_small_amount_for_invoice_line(self, invoice_line):
-        small_invoices = self._cc_textile_active_small_invoices(invoice_line.move_id)
-        small_lines = small_invoices.line_ids.filtered(lambda line: line.account_move_line_id == invoice_line)
-        return sum(small_lines.mapped("small_bill_amount"))
+    def _cc_textile_zero_ratios(self):
+        return {
+            "invoice_paid_ratio": 0.0,
+            "small_paid_ratio": 0.0,
+            "invoice_discount_ratio": 0.0,
+            "small_discount_ratio": 0.0,
+            "invoice_received_ratio": 0.0,
+        }
 
     @api.model
-    def _cc_textile_small_ratio_for_invoice_line(self, invoice_line):
-        small_invoices = self._cc_textile_active_small_invoices(invoice_line.move_id)
-        small_lines = small_invoices.line_ids.filtered(lambda line: line.account_move_line_id == invoice_line)
-        total = sum(small_lines.mapped("small_bill_amount"))
-        if float_is_zero(total, precision_rounding=invoice_line.currency_id.rounding):
-            return 1.0
-        paid_weighted = 0.0
-        for small_line in small_lines:
-            small_invoice = small_line.small_invoice_id
-            paid_weighted += small_line.small_bill_amount * self._cc_textile_small_cash_ratio(small_invoice)
-        return min(max(paid_weighted / total, 0.0), 1.0)
+    def _cc_textile_invoice_discount_ratio(self, move):
+        """Share of the invoice's untaxed base settled without money: Discount /
+        Kasar, payment write-offs, credit notes. Same carve-out as the paid ratio."""
+        if move.payment_state == "reversed":
+            return 0.0
+        untaxed = move.amount_untaxed
+        if move.currency_id.is_zero(untaxed):
+            return 0.0
+        deducted_base = self._cc_textile_invoice_settlement(move)[2]
+        return min(max(deducted_base, 0.0), untaxed) / untaxed
+
+    @api.model
+    def _cc_textile_small_discount_ratio(self, small_invoice):
+        """Share of a cash bill closed by deductions (aadat, hamali, discount...)."""
+        if not small_invoice.total_amount:
+            return 0.0
+        return min(max(small_invoice.deduction_amount / small_invoice.total_amount, 0.0), 1.0)
 
     @api.model
     def _cc_textile_small_cash_ratio(self, small_invoice):
@@ -758,9 +871,7 @@ class CcTextileAgentCommissionLine(models.Model):
         if float_is_zero(rate, precision_digits=2):
             return False
         base_amount_invoice = invoice_line.price_subtotal
-        base_amount_small = self._cc_textile_small_amount_for_invoice_line(invoice_line)
-        base_amount = base_amount_invoice + base_amount_small
-        if float_is_zero(base_amount, precision_rounding=invoice_line.currency_id.rounding):
+        if float_is_zero(base_amount_invoice, precision_rounding=invoice_line.currency_id.rounding):
             return False
         sale_line = invoice_line.sale_line_ids[:1]
         return {
@@ -775,13 +886,16 @@ class CcTextileAgentCommissionLine(models.Model):
             "source_type": "invoice",
             "account_move_id": move.id,
             "account_move_line_id": invoice_line.id,
+            "small_invoice_id": False,
+            "small_invoice_line_id": False,
             "source_date": move.invoice_date or move.date,
-            "base_amount": base_amount,
+            "base_amount": base_amount_invoice,
             "base_amount_invoice": base_amount_invoice,
-            "base_amount_small": base_amount_small,
-            "base_amount_taxed": invoice_line.price_total + base_amount_small,
+            "base_amount_small": 0.0,
+            "base_amount_taxed": invoice_line.price_total,
             "invoice_paid_ratio": invoice_paid_ratio,
-            "small_paid_ratio": self._cc_textile_small_ratio_for_invoice_line(invoice_line),
+            "small_paid_ratio": 0.0,
+            "small_discount_ratio": 0.0,
             "commission_percent": rate,
             "commission_rule_id": rule.id or False,
         }
@@ -790,29 +904,40 @@ class CcTextileAgentCommissionLine(models.Model):
     def _sync_from_small_invoices(self, invoices):
         move_backed = invoices.filtered("account_move_id")
         if move_backed:
+            # Also refreshes the invoice's payment snapshot, which lists the cash
+            # bill payments; the invoice sync then syncs these cash bills.
             self._sync_from_account_moves(move_backed.account_move_id)
-        self._sync_from_standalone_small_invoices(invoices - move_backed)
+        self._cc_textile_sync_small_invoice_lines(invoices - move_backed)
 
     # ------------------------------------------------------------------
-    # Standalone cash bills (full cash orders — no account.move behind them)
+    # Cash bills (small invoices): their own commission lines, whether they
+    # belong to an invoice (WT + CH) or stand alone (full cash orders).
     # ------------------------------------------------------------------
     @api.model
-    def _cc_textile_standalone_small_invoice_ready(self, small_invoice):
-        return not small_invoice.account_move_id and small_invoice.state in ("confirmed", "done")
-
-    @api.model
-    def _cc_textile_standalone_paid_ratio(self, small_invoice):
-        """Cash-received ratio of a standalone cash bill — the same measure the
-        WT flow uses for its small part: deductions settle the bill but never
-        earn commission."""
-        return self._cc_textile_small_cash_ratio(small_invoice)
+    def _cc_textile_small_invoice_ready(self, small_invoice):
+        if small_invoice.state not in ("confirmed", "done"):
+            return False
+        move = small_invoice.account_move_id
+        return not move or self._cc_textile_commission_sources_ready(move)
 
     @api.model
     def _prepare_small_invoice_line_values(self, small_line, small_paid_ratio):
         small_invoice = small_line.small_invoice_id
-        partner = small_invoice.partner_id.commercial_partner_id or small_invoice.partner_id
-        order = small_invoice.sale_order_id
-        agent, commission_partner = self._cc_textile_commission_agent_and_partner_for_order(order, partner)
+        move = small_invoice.account_move_id
+        partner = (
+            move.commercial_partner_id
+            or small_invoice.partner_id.commercial_partner_id
+            or small_invoice.partner_id
+        )
+        if small_line.account_move_line_id:
+            # Same agent and scope as the invoice line this cash bill splits from.
+            agent, commission_partner = self._cc_textile_commission_agent_and_partner(
+                small_line.account_move_line_id, partner
+            )
+        else:
+            agent, commission_partner = self._cc_textile_commission_agent_and_partner_for_order(
+                small_invoice.sale_order_id, partner
+            )
         if not agent:
             return False
         rate, rule = agent._cc_textile_rule_rate(commission_partner, small_line.product_id)
@@ -822,18 +947,19 @@ class CcTextileAgentCommissionLine(models.Model):
         rounding = small_invoice.currency_id.rounding or 0.01
         if float_is_zero(base_amount_small, precision_rounding=rounding):
             return False
-        sale_line = small_line.sale_order_line_id
+        sale_line = small_line.sale_order_line_id or small_line.account_move_line_id.sale_line_ids[:1]
         return {
             "agent_id": agent.id,
             "partner_id": commission_partner.id,
             "customer_type_id": commission_partner.cc_textile_customer_type_id.id,
-            "sale_order_id": order.id,
+            "sale_order_id": small_invoice.sale_order_id.id or sale_line.order_id.id,
             "sale_order_line_id": sale_line.id,
             "product_id": small_line.product_id.id,
             "company_id": small_invoice.company_id.id,
             "currency_id": small_invoice.currency_id.id,
             "source_type": "small_invoice",
-            "account_move_id": False,
+            # Kept for reference only (the invoice this cash bill belongs to).
+            "account_move_id": move.id,
             "account_move_line_id": False,
             "small_invoice_id": small_invoice.id,
             "small_invoice_line_id": small_line.id,
@@ -843,37 +969,27 @@ class CcTextileAgentCommissionLine(models.Model):
             "base_amount_small": base_amount_small,
             "base_amount_taxed": base_amount_small,
             "invoice_paid_ratio": 0.0,
+            "invoice_discount_ratio": 0.0,
             "small_paid_ratio": small_paid_ratio,
+            "small_discount_ratio": self._cc_textile_small_discount_ratio(small_invoice),
             "commission_percent": rate,
             "commission_rule_id": rule.id or False,
         }
 
     @api.model
-    def _sync_from_standalone_small_invoices(self, invoices):
-        snapshot_model = self.env["cc.textile.agent.commission.line.payment"].sudo()
-        for small_invoice in invoices.filtered(lambda invoice: not invoice.account_move_id):
+    def _cc_textile_sync_small_invoice_lines(self, invoices):
+        for small_invoice in invoices:
             existing = self.sudo().search([
                 ("small_invoice_id", "=", small_invoice.id),
-                ("account_move_id", "=", False),
+                ("source_type", "=", "small_invoice"),
             ])
-            if not self._cc_textile_standalone_small_invoice_ready(small_invoice):
-                deletable = existing.filtered(lambda line: not line._cc_textile_has_active_allocations())
-                deletable.unlink()
-                survivors = existing - deletable
-                if survivors:
-                    survivors.write({
-                        "invoice_paid_ratio": 0.0,
-                        "small_paid_ratio": 0.0,
-                        "last_payment_date": False,
-                        "payment_completed": False,
-                    })
-                snapshot_model.search([
-                    ("small_invoice_id", "=", small_invoice.id),
-                    ("account_move_id", "=", False),
-                ]).unlink()
+            if not self._cc_textile_small_invoice_ready(small_invoice):
+                self._cc_textile_drop_or_freeze(existing)
+                if not small_invoice.account_move_id:
+                    self._cc_textile_standalone_snapshots(small_invoice).unlink()
                 continue
 
-            small_paid_ratio = self._cc_textile_standalone_paid_ratio(small_invoice)
+            small_paid_ratio = self._cc_textile_small_cash_ratio(small_invoice)
             valid_source_ids = set()
             for small_line in small_invoice.line_ids.filtered("product_id"):
                 values = self._prepare_small_invoice_line_values(small_line, small_paid_ratio)
@@ -881,43 +997,42 @@ class CcTextileAgentCommissionLine(models.Model):
                     continue
                 valid_source_ids.add(small_line.id)
                 line = existing.filtered(lambda row: row.small_invoice_line_id == small_line)[:1]
-                if line and line._cc_textile_has_active_allocations():
-                    line.with_context(cc_textile_commission_sync=True).write(
-                        self._cc_textile_payment_driven_values(line, values)
-                    )
-                elif line:
-                    line.write(values)
-                else:
-                    self.sudo().create(values)
+                self._cc_textile_upsert(line, values)
 
-            stale_lines = existing.filtered(
-                lambda line: line.small_invoice_line_id.id not in valid_source_ids
+            self._cc_textile_drop_or_freeze(
+                existing.filtered(lambda line: line.small_invoice_line_id.id not in valid_source_ids).exists()
             )
-            stale_deletable = stale_lines.filtered(lambda line: not line._cc_textile_has_active_allocations())
-            stale_deletable.unlink()
-            stale_survivors = stale_lines - stale_deletable
-            if stale_survivors:
-                stale_survivors.write({"invoice_paid_ratio": 0.0, "small_paid_ratio": 0.0})
 
-            snapshots = self._cc_textile_rebuild_standalone_payment_snapshot(small_invoice)
-            payment_dates = [row.date for row in snapshots if row.date and not row.is_deduction]
-            invoice_lines = self.sudo().search([
+            if not small_invoice.account_move_id:
+                # Invoice-backed cash bills are listed in the invoice's snapshot.
+                self._cc_textile_rebuild_standalone_payment_snapshot(small_invoice)
+            payment_dates = [
+                payment.date
+                for payment in small_invoice.payment_ids
+                if payment.state == "active" and payment.date
+                and not float_is_zero(payment.amount, precision_rounding=small_invoice.currency_id.rounding)
+            ]
+            lines = self.sudo().search([
                 ("small_invoice_id", "=", small_invoice.id),
-                ("account_move_id", "=", False),
+                ("source_type", "=", "small_invoice"),
             ])
-            if invoice_lines:
-                invoice_lines.write({
+            if lines:
+                lines.write({
                     "last_payment_date": max(payment_dates) if payment_dates else False,
                     "payment_completed": small_invoice.payment_state == "paid",
                 })
 
     @api.model
-    def _cc_textile_rebuild_standalone_payment_snapshot(self, small_invoice):
-        snapshot_model = self.env["cc.textile.agent.commission.line.payment"].sudo()
-        snapshot_model.search([
+    def _cc_textile_standalone_snapshots(self, small_invoice):
+        return self.env["cc.textile.agent.commission.line.payment"].sudo().search([
             ("small_invoice_id", "=", small_invoice.id),
             ("account_move_id", "=", False),
-        ]).unlink()
+        ])
+
+    @api.model
+    def _cc_textile_rebuild_standalone_payment_snapshot(self, small_invoice):
+        snapshot_model = self.env["cc.textile.agent.commission.line.payment"].sudo()
+        self._cc_textile_standalone_snapshots(small_invoice).unlink()
         rounding = small_invoice.currency_id.rounding
         rows = []
         for payment in small_invoice.payment_ids.filtered(lambda payment: payment.state == "active"):
