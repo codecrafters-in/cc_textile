@@ -10,4 +10,35 @@
             </xpath>
         </field>
     </record>
+
+    <!-- Contacts list: Agent column (toggle it from the optional-columns menu). -->
+    <record id="res_partner_view_list_agent_commission" model="ir.ui.view">
+        <field name="name">res.partner.list.cc.textile.agent.commission</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_tree"/>
+        <field name="arch" type="xml">
+            <field name="user_id" position="after">
+                <field name="cc_textile_agent_id" optional="show"
+                       groups="cc_textile_agent_commission.group_agent_commission_enabled"/>
+            </field>
+        </field>
+    </record>
+
+    <!-- Contacts search: find and group by Agent. -->
+    <record id="res_partner_view_search_agent_commission" model="ir.ui.view">
+        <field name="name">res.partner.search.cc.textile.agent.commission</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_res_partner_filter"/>
+        <field name="arch" type="xml">
+            <field name="user_id" position="after">
+                <field name="cc_textile_agent_id"
+                       groups="cc_textile_agent_commission.group_agent_commission_enabled"/>
+            </field>
+            <filter name="salesperson" position="after">
+                <filter name="group_by_cc_textile_agent" string="Agent"
+                        context="{'group_by': 'cc_textile_agent_id'}"
+                        groups="cc_textile_agent_commission.group_agent_commission_enabled"/>
+            </filter>
+        </field>
+    </record>
 </odoo>
