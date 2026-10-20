@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_ch_books" model="ir.ui.view">
+        <field name="name">res.config.settings.form.ch.books</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="account.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//app[@name='account']" position="inside">
+                <block title="CH Books (Kachha)" name="cc_ch_books_block" groups="cc_textile_ch_accounting.group_ch_accounts">
+                    <setting string="Books" help="Kachha accounts, journals and the Pakka / Pakka + Kachha / Kachha multi-ledgers.">
+                        <div class="mt8">
+                            <button name="action_cc_ch_setup_books" type="object" string="Set up / repair CH books" class="btn-link" icon="oi-arrow-right"/>
+                        </div>
+                        <div class="mt8">
+                            <button name="action_cc_ch_backfill" type="object" string="Book existing CH bills and payments" class="btn-link" icon="oi-arrow-right"
+                                    confirm="Create the CH entries of every existing CH bill and payment that has none yet?"/>
+                        </div>
+                    </setting>
+                    <setting string="Journals">
+                        <div class="content-group">
+                            <div class="row"><label for="cc_ch_sale_journal_id" class="col-lg-5 o_light_label"/><field name="cc_ch_sale_journal_id"/></div>
+                            <div class="row"><label for="cc_ch_purchase_journal_id" class="col-lg-5 o_light_label"/><field name="cc_ch_purchase_journal_id"/></div>
+                            <div class="row"><label for="cc_ch_cash_journal_id" class="col-lg-5 o_light_label"/><field name="cc_ch_cash_journal_id"/></div>
+                            <div class="row"><label for="cc_ch_bank_journal_id" class="col-lg-5 o_light_label"/><field name="cc_ch_bank_journal_id"/></div>
+                            <div class="row"><label for="cc_ch_misc_journal_id" class="col-lg-5 o_light_label"/><field name="cc_ch_misc_journal_id"/></div>
+                            <div class="row"><label for="cc_ch_upi_journal_method" class="col-lg-5 o_light_label"/><field name="cc_ch_upi_journal_method"/></div>
+                            <div class="row"><label for="cc_ch_other_journal_method" class="col-lg-5 o_light_label"/><field name="cc_ch_other_journal_method"/></div>
+                        </div>
+                    </setting>
+                    <setting string="Accounts">
+                        <div class="content-group">
+                            <div class="row"><label for="cc_ch_receivable_account_id" class="col-lg-5 o_light_label"/><field name="cc_ch_receivable_account_id"/></div>
+                            <div class="row"><label for="cc_ch_payable_account_id" class="col-lg-5 o_light_label"/><field name="cc_ch_payable_account_id"/></div>
+                            <div class="row"><label for="cc_ch_income_account_id" class="col-lg-5 o_light_label"/><field name="cc_ch_income_account_id"/></div>
+                            <div class="row"><label for="cc_ch_expense_account_id" class="col-lg-5 o_light_label"/><field name="cc_ch_expense_account_id"/></div>
+                            <div class="row"><label for="cc_ch_opening_account_id" class="col-lg-5 o_light_label"/><field name="cc_ch_opening_account_id"/></div>
+                            <div class="row"><label for="cc_ch_deduction_account_id" class="col-lg-5 o_light_label"/><field name="cc_ch_deduction_account_id"/></div>
+                            <div class="row"><label for="cc_ch_discount_received_account_id" class="col-lg-5 o_light_label"/><field name="cc_ch_discount_received_account_id"/></div>
+                            <div class="row"><label for="cc_ch_cash_expense_account_id" class="col-lg-5 o_light_label"/><field name="cc_ch_cash_expense_account_id"/></div>
+                        </div>
+                    </setting>
+                    <setting string="Agent commission" help="Book confirmed commission payouts as a CH expense payable to the agent, and their payments from CH cash / bank.">
+                        <field name="cc_ch_book_commission"/>
+                        <div class="content-group" invisible="not cc_ch_book_commission">
+                            <div class="row mt8"><label for="cc_ch_commission_account_id" class="col-lg-5 o_light_label"/><field name="cc_ch_commission_account_id"/></div>
+                        </div>
+                    </setting>
+                    <setting string="Combined cash book" help="Pakka cash-in-hand accounts shown next to CH cash in 'Cash Book (WT + CH)'.">
+                        <field name="cc_ch_wt_cash_account_ids" widget="many2many_tags"/>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -219,7 +219,8 @@ class TestAgentCommission(TransactionCase):
 
         self._pay_invoice(invoice)
 
-        self.assertEqual(invoice.payment_state, "paid")
+        # "in_payment" when the bank journal uses an outstanding account.
+        self.assertIn(invoice.payment_state, ("paid", "in_payment"))
         self.assertAlmostEqual(line.invoice_paid_ratio, 500.0 / 600.0)
         self.assertEqual(line.base_amount_received, 500.0)
         self.assertEqual(line.commission_payable, 10.0)  # 2% of 500, not of 600
@@ -255,7 +256,8 @@ class TestAgentCommission(TransactionCase):
         self._pay_invoice(invoice)
 
         line = self._commission_lines(invoice)
-        self.assertEqual(invoice.payment_state, "paid")
+        # "in_payment" when the bank journal uses an outstanding account.
+        self.assertIn(invoice.payment_state, ("paid", "in_payment"))
         self.assertEqual(line.base_amount, 1000.0)
         self.assertEqual(line.base_amount_taxed, 1050.0)
         self.assertAlmostEqual(line.invoice_paid_ratio, 0.9)
@@ -308,7 +310,8 @@ class TestAgentCommission(TransactionCase):
         self.assertEqual(line.commission_payable, 0.0)
 
         self._pay_invoice(invoice)
-        self.assertEqual(invoice.payment_state, "paid")
+        # "in_payment" when the bank journal uses an outstanding account.
+        self.assertIn(invoice.payment_state, ("paid", "in_payment"))
         self.assertTrue(line.payment_completed)
         self.assertEqual(line.base_amount_taxed, 10500.0)
         self.assertEqual(line.amount_received, 9975.0)
@@ -353,7 +356,8 @@ class TestAgentCommission(TransactionCase):
         self.assertFalse(payout.allocation_ids, "an unsettled bill cannot be paid out")
 
         self._book_kasar(invoice, 1000.0)
-        self.assertEqual(invoice.payment_state, "paid")
+        # "in_payment" when the bank journal uses an outstanding account.
+        self.assertIn(invoice.payment_state, ("paid", "in_payment"))
         self.assertTrue(line.payment_completed)
         self.assertEqual(line.discount_amount, 1000.0)
         self.assertAlmostEqual(line.discount_percent, 10.0)
@@ -385,7 +389,8 @@ class TestAgentCommission(TransactionCase):
             "writeoff_label": "Write-off",
         }).action_create_payments()
 
-        self.assertEqual(invoice.payment_state, "paid")
+        # "in_payment" when the bank journal uses an outstanding account.
+        self.assertIn(invoice.payment_state, ("paid", "in_payment"))
         self.assertAlmostEqual(line.invoice_paid_ratio, 0.8)
         self.assertEqual(line.base_amount_received, 480.0)
         self.assertEqual(line.commission_payable, 9.6)  # 2% of 480, not of 600
@@ -548,7 +553,10 @@ class TestAgentCommission(TransactionCase):
         invoice = order._create_invoices()
         self._pay_invoice(invoice)
         line = self._commission_lines(invoice)
-        move_count = self.env["account.move"].search_count([])
+        # Pakka entries only: with CH Books installed the payout is booked in the
+        # hidden kachha journals, which is the point of that module.
+        pakka = [("cc_textile_is_kachha", "=", False)] if "cc_textile_is_kachha" in self.env["account.move"]._fields else []
+        move_count = self.env["account.move"].search_count(pakka)
         self.assertEqual(line.amount_paid, 0.0)
         self.assertEqual(line.amount_pending, 12.0)
         self.assertEqual(line.amount_payable_remaining, 12.0)
@@ -588,7 +596,7 @@ class TestAgentCommission(TransactionCase):
         self.assertEqual(line.amount_pending, 0.0)
         self.assertEqual(line.amount_in_payout, 0.0)
         self.assertEqual(line.payout_status, "paid")
-        self.assertEqual(self.env["account.move"].search_count([]), move_count)
+        self.assertEqual(self.env["account.move"].search_count(pakka), move_count)
 
     def test_partial_commission_paid_over_multiple_payouts(self):
         order = self._create_order()

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ch_cash_entry_view_list" model="ir.ui.view">
+        <field name="name">cc.textile.ch.cash.entry.list</field>
+        <field name="model">cc.textile.ch.cash.entry</field>
+        <field name="arch" type="xml">
+            <list decoration-muted="state == 'cancelled'" decoration-info="state == 'draft'">
+                <field name="name"/>
+                <field name="date"/>
+                <field name="category"/>
+                <field name="direction" widget="badge" decoration-success="direction == 'in'" decoration-danger="direction == 'out'"/>
+                <field name="account_id"/>
+                <field name="partner_id" optional="show"/>
+                <field name="note" optional="show"/>
+                <field name="amount" sum="Total"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ch_cash_entry_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.ch.cash.entry.form</field>
+        <field name="model">cc.textile.ch.cash.entry</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_post" string="Post" type="object" class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_cancel" string="Cancel" type="object" invisible="state == 'cancelled'"/>
+                    <button name="action_draft" string="Reset to Draft" type="object" invisible="state != 'cancelled'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,posted"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_move" type="object" class="oe_stat_button" icon="fa-book" invisible="not move_id">
+                            <div class="o_stat_info"><span class="o_stat_text">CH Entry</span></div>
+                        </button>
+                    </div>
+                    <div class="oe_title"><h1><field name="name" readonly="1"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="date" readonly="state != 'draft'"/>
+                            <field name="category" readonly="state != 'draft'"/>
+                            <field name="direction"/>
+                            <field name="journal_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                        </group>
+                        <group>
+                            <field name="account_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                            <field name="partner_id" readonly="state != 'draft'"/>
+                            <field name="amount" readonly="state != 'draft'"/>
+                            <field name="note" readonly="state != 'draft'"/>
+                            <field name="company_id" invisible="1"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="move_id" invisible="1"/>
+                        </group>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="ch_cash_entry_view_search" model="ir.ui.view">
+        <field name="name">cc.textile.ch.cash.entry.search</field>
+        <field name="model">cc.textile.ch.cash.entry</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="note"/>
+                <field name="account_id"/>
+                <field name="partner_id"/>
+                <filter name="cash_in" string="Cash In" domain="[('direction', '=', 'in')]"/>
+                <filter name="cash_out" string="Cash Out" domain="[('direction', '=', 'out')]"/>
+                <separator/>
+                <filter name="date" string="Date" date="date"/>
+                <filter name="group_category" string="Category" context="{'group_by': 'category'}"/>
+                <filter name="group_account" string="Head" context="{'group_by': 'account_id'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_ch_cash_entry" model="ir.actions.act_window">
+        <field name="name">CH Cash Entries</field>
+        <field name="res_model">cc.textile.ch.cash.entry</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Record cash in / out</p>
+            <p>Cash expenses (hamali, tea, rent…), other income, owner withdrawals,
+            capital and transfers. Receipts against bills go through CH Receipts.</p>
+        </field>
+    </record>
+</odoo>

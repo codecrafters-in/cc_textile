@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ch_receipt_view_list" model="ir.ui.view">
+        <field name="name">cc.textile.ch.receipt.list</field>
+        <field name="model">cc.textile.ch.receipt</field>
+        <field name="arch" type="xml">
+            <list decoration-muted="state == 'cancelled'" decoration-info="state == 'draft'">
+                <field name="name"/>
+                <field name="date"/>
+                <field name="partner_id"/>
+                <field name="method"/>
+                <field name="journal_id" optional="hide"/>
+                <field name="amount" sum="Total"/>
+                <field name="deduction_total" sum="Total"/>
+                <field name="settled_total" sum="Total"/>
+                <field name="reference" optional="hide"/>
+                <field name="state" widget="badge" decoration-success="state == 'posted'" decoration-info="state == 'draft'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ch_receipt_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.ch.receipt.form</field>
+        <field name="model">cc.textile.ch.receipt</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_auto_allocate" string="Auto Allocate (oldest first)" type="object" invisible="state != 'draft'"/>
+                    <button name="action_load_bills" string="Reload Open Bills" type="object" invisible="state != 'draft'"/>
+                    <button name="action_post" string="Post" type="object" class="btn-primary" invisible="state != 'draft'" data-hotkey="v"/>
+                    <button name="action_cancel" string="Cancel" type="object" invisible="state == 'cancelled'"
+                            confirm="Cancel this CH receipt / payment? Its bill receipts are cancelled and the bills re-opened."/>
+                    <button name="action_draft" string="Reset to Draft" type="object" invisible="state != 'cancelled'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,posted"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_move" type="object" class="oe_stat_button" icon="fa-book" invisible="not move_id">
+                            <div class="o_stat_info"><span class="o_stat_text">CH Entry</span></div>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <span class="o_form_label"><field name="partner_type" readonly="1"/></span>
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="partner_id" readonly="state != 'draft'"/>
+                            <field name="date" readonly="state != 'draft'"/>
+                            <field name="method" readonly="state != 'draft'"/>
+                            <field name="journal_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                            <field name="company_id" invisible="1"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="move_id" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="amount" readonly="state != 'draft'"/>
+                            <field name="deduction_total"/>
+                            <field name="settled_total"/>
+                            <field name="allocated_total"/>
+                            <field name="difference" decoration-danger="difference != 0"/>
+                            <field name="reference" readonly="state != 'draft'"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Bills" name="bills">
+                            <field name="line_ids" readonly="state != 'draft'">
+                                <list editable="bottom" create="0">
+                                    <field name="bill_ref"/>
+                                    <field name="bill_date"/>
+                                    <field name="due_date" optional="show"/>
+                                    <field name="original_amount" sum="Total"/>
+                                    <field name="open_amount" sum="Total"/>
+                                    <field name="allocated_amount" sum="Total"/>
+                                    <field name="move_line_id" column_invisible="1"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                    <button name="action_allocate_full" type="object" string="Full" icon="fa-check"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Deductions (Vatav / Kasar / Discount…)" name="deductions">
+                            <field name="deduction_ids" readonly="state != 'draft'">
+                                <list editable="bottom">
+                                    <field name="type_id" options="{'no_create': True}"/>
+                                    <field name="amount" sum="Total"/>
+                                    <field name="note"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Bill Receipts" name="bill_payments" invisible="state == 'draft'">
+                            <field name="payment_ids" readonly="1" invisible="partner_type != 'customer'">
+                                <list>
+                                    <field name="small_invoice_id"/>
+                                    <field name="amount"/>
+                                    <field name="deduction_total"/>
+                                    <field name="settled_amount"/>
+                                    <field name="state"/>
+                                </list>
+                            </field>
+                            <field name="purchase_payment_ids" readonly="1" invisible="partner_type != 'supplier'">
+                                <list>
+                                    <field name="small_invoice_id"/>
+                                    <field name="amount"/>
+                                    <field name="deduction_total"/>
+                                    <field name="settled_amount"/>
+                                    <field name="state"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="note"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="ch_receipt_view_search" model="ir.ui.view">
+        <field name="name">cc.textile.ch.receipt.search</field>
+        <field name="model">cc.textile.ch.receipt</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="reference"/>
+                <filter name="draft" string="Draft" domain="[('state', '=', 'draft')]"/>
+                <filter name="posted" string="Posted" domain="[('state', '=', 'posted')]"/>
+                <separator/>
+                <filter name="date" string="Date" date="date"/>
+                <filter name="group_partner" string="Party" context="{'group_by': 'partner_id'}"/>
+                <filter name="group_method" string="Method" context="{'group_by': 'method'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_ch_receipt_customer" model="ir.actions.act_window">
+        <field name="name">CH Receipts</field>
+        <field name="res_model">cc.textile.ch.receipt</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('partner_type', '=', 'customer')]</field>
+        <field name="context">{'default_partner_type': 'customer'}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Receive a CH payment</p>
+            <p>One receipt can settle several CH bills and opening dues of a customer,
+            with vatav, kasar, discount and other deductions.</p>
+        </field>
+    </record>
+
+    <record id="action_ch_receipt_supplier" model="ir.actions.act_window">
+        <field name="name">CH Vendor Payments</field>
+        <field name="res_model">cc.textile.ch.receipt</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('partner_type', '=', 'supplier')]</field>
+        <field name="context">{'default_partner_type': 'supplier'}</field>
+    </record>
+</odoo>

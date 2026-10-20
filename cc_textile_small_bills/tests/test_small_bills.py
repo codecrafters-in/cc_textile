@@ -1196,3 +1196,80 @@ class TestSmallBills(TransactionCase):
         names = [line["name"] for line in lines]
         self.assertIn("Second Opening Customer", names)
         self.assertEqual(names.count(opening.name), 2, "the entry shows once under each customer")
+
+    # ------------------------------------------------------------------
+    # Regression: deductions, allocation order, implied group access
+    # ------------------------------------------------------------------
+    def test_register_payment_default_amount_counts_deductions(self):
+        order = self._create_order()
+        _bill, invoice = self._create_invoice_with_small_bill(order, billed_amount=360.0)
+        small_invoice = invoice.cc_textile_small_invoice_ids
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": small_invoice.id,
+            "amount": 100.0,
+            "method": "cash",
+            "deduction_ids": [
+                Command.create({"type_id": self._deduction_type("deduction_type_discount").id, "amount": 40.0}),
+            ],
+        })
+        action = small_invoice.action_register_payment()
+        self.assertEqual(action["context"]["default_amount"], 100.0)
+
+    def test_multi_invoice_wizard_allocates_oldest_first_net_of_deductions(self):
+        old_order = self._create_order(qty=1.0)
+        _bill, old_invoice = self._create_invoice_with_small_bill(old_order, billed_amount=180.0)
+        new_order = self._create_order(qty=1.0)
+        _bill, new_invoice = self._create_invoice_with_small_bill(new_order, billed_amount=180.0)
+        for move, day in ((old_invoice, "2026-01-01"), (new_invoice, "2026-02-01")):
+            move.invoice_date = day
+            if "cc_textile_lr_no" in move._fields and not move.cc_textile_lr_no:
+                move.cc_textile_lr_no = "TEST-LR"
+            move.action_post()
+        old_small = old_invoice.cc_textile_small_invoice_ids
+        new_small = new_invoice.cc_textile_small_invoice_ids
+        old_small.invoice_date = "2026-01-01"
+        new_small.invoice_date = "2026-02-01"
+        # 120 CH each; the old bill already got a 20 discount, so 100 is still due on it.
+        self.env["cc.textile.small.invoice.payment"].create({
+            "small_invoice_id": old_small.id,
+            "amount": 0.0,
+            "method": "other",
+            "deduction_ids": [
+                Command.create({"type_id": self._deduction_type("deduction_type_discount").id, "amount": 20.0}),
+            ],
+        })
+        action = (new_invoice | old_invoice).action_register_payment()
+        wizard = self.env[action["res_model"]].with_context(action.get("context", {})).create({})
+        wizard.cc_textile_is_small_bill_payment = True
+        wizard._onchange_cc_textile_is_small_bill_payment()
+        self.assertEqual(wizard.amount, 220.0)
+        wizard.amount = 150.0
+        wizard.action_create_payments()
+
+        self.assertEqual(old_small.remaining_amount, 0.0)
+        self.assertEqual(old_small.state, "done")
+        self.assertEqual(new_small.paid_amount, 50.0)
+        self.assertEqual(new_small.remaining_amount, 70.0)
+
+    def test_small_bills_access_counts_implied_groups(self):
+        self._set_small_bills_enabled(False)
+        self.assertFalse(self.env["res.config.settings"]._cc_textile_small_bills_enabled())
+        carrier = self.env["res.groups"].create({
+            "name": "CH carrier group",
+            "implied_ids": [Command.link(self.env.ref("cc_textile_small_bills.group_small_bills_enabled").id)],
+        })
+        self.env.user.write({"group_ids": [Command.link(carrier.id)]})
+        # Implying re-adds the group to the user; drop the explicit link so only
+        # the implied path is left.
+        self.env.cr.execute(
+            "DELETE FROM res_groups_users_rel WHERE gid = %s AND uid = %s",
+            (self.env.ref("cc_textile_small_bills.group_small_bills_enabled").id, self.env.uid),
+        )
+        self.env.registry.clear_cache("groups")
+        self.env.invalidate_all()
+        self.assertTrue(self.env["res.config.settings"]._cc_textile_small_bills_enabled())
+
+    def test_ch_invoices_menu_is_group_restricted(self):
+        menu = self.env.ref("cc_textile_small_bills.menu_cc_textile_small_invoices")
+        self.assertEqual(menu.group_ids, self.env.ref("cc_textile_small_bills.group_small_bills_enabled"))
+        self.assertEqual(menu.action, self.env.ref("cc_textile_small_bills.action_small_invoices_menu"))

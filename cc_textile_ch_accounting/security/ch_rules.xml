@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="0">
+    <!-- Global rules (no groups): Odoo ANDs global rules, so these hide kachha rows
+         from everybody outside CH Books without widening anyone's existing access.
+         A group rule would be ORed with the standard invoice/purchase rules and
+         would let salespeople see every non-kachha entry. -->
+    <record id="rule_ch_account_move" model="ir.rule">
+        <field name="name">CH Books: kachha entries</field>
+        <field name="model_id" ref="account.model_account_move"/>
+        <field name="domain_force">['|', ('cc_textile_is_kachha', '=', False), ('cc_textile_is_kachha', '=', user.has_group('cc_textile_ch_accounting.group_ch_accounts'))]</field>
+    </record>
+    <record id="rule_ch_account_move_line" model="ir.rule">
+        <field name="name">CH Books: kachha journal items</field>
+        <field name="model_id" ref="account.model_account_move_line"/>
+        <field name="domain_force">['|', ('cc_textile_is_kachha', '=', False), ('cc_textile_is_kachha', '=', user.has_group('cc_textile_ch_accounting.group_ch_accounts'))]</field>
+    </record>
+    <record id="rule_ch_account_journal" model="ir.rule">
+        <field name="name">CH Books: kachha journals</field>
+        <field name="model_id" ref="account.model_account_journal"/>
+        <field name="domain_force">['|', ('cc_textile_is_kachha', '=', False), ('cc_textile_is_kachha', '=', user.has_group('cc_textile_ch_accounting.group_ch_accounts'))]</field>
+    </record>
+    <record id="rule_ch_account_account" model="ir.rule">
+        <field name="name">CH Books: kachha accounts</field>
+        <field name="model_id" ref="account.model_account_account"/>
+        <field name="domain_force">['|', ('cc_textile_is_kachha', '=', False), ('cc_textile_is_kachha', '=', user.has_group('cc_textile_ch_accounting.group_ch_accounts'))]</field>
+    </record>
+    <record id="rule_ch_account_journal_group" model="ir.rule">
+        <field name="name">CH Books: kachha multi-ledgers</field>
+        <field name="model_id" ref="account.model_account_journal_group"/>
+        <field name="domain_force">['|', ('cc_textile_is_kachha', '=', False), ('cc_textile_is_kachha', '=', user.has_group('cc_textile_ch_accounting.group_ch_accounts'))]</field>
+    </record>
+    <record id="rule_ch_account_payment" model="ir.rule">
+        <field name="name">CH Books: kachha payments</field>
+        <field name="model_id" ref="account.model_account_payment"/>
+        <field name="domain_force">['|', ('journal_id.cc_textile_is_kachha', '=', False), ('journal_id.cc_textile_is_kachha', '=', user.has_group('cc_textile_ch_accounting.group_ch_accounts'))]</field>
+    </record>
+    <record id="rule_ch_bank_statement_line" model="ir.rule">
+        <field name="name">CH Books: kachha statement lines</field>
+        <field name="model_id" ref="account.model_account_bank_statement_line"/>
+        <field name="domain_force">['|', ('journal_id.cc_textile_is_kachha', '=', False), ('journal_id.cc_textile_is_kachha', '=', user.has_group('cc_textile_ch_accounting.group_ch_accounts'))]</field>
+    </record>
+    <record id="rule_ch_bank_statement" model="ir.rule">
+        <field name="name">CH Books: kachha statements</field>
+        <field name="model_id" ref="account.model_account_bank_statement"/>
+        <field name="domain_force">['|', ('journal_id.cc_textile_is_kachha', '=', False), ('journal_id.cc_textile_is_kachha', '=', user.has_group('cc_textile_ch_accounting.group_ch_accounts'))]</field>
+    </record>
+</odoo>

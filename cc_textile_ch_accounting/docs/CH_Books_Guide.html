@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CH Books — Setup &amp; Test Guide</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --card: #ffffff; --ink: #1d1f22; --muted: #5d636b; --line: #e3e3df;
+    --accent: #7a4a12; --accent-soft: #f6ead9; --ok: #1f7a4d; --ok-soft: #e3f3ea;
+    --warn: #8a5a00; --warn-soft: #fbf1d9; --bad: #a12b2b; --code: #f1f0ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151618; --card: #1d1f22; --ink: #e8e6e1; --muted: #a2a7ae; --line: #33363b;
+      --accent: #e0a35a; --accent-soft: #2e2418; --ok: #5cc48f; --ok-soft: #17291f;
+      --warn: #e2b24f; --warn-soft: #2c2412; --bad: #ef7d7d; --code: #26282c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 20px 80px; }
+  header h1 { font-size: 30px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  header p { color: var(--muted); margin: 0; }
+  nav.toc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin: 24px 0; }
+  nav.toc ol { margin: 0; padding-left: 20px; columns: 2; column-gap: 32px; }
+  nav.toc a { color: var(--accent); text-decoration: none; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 22px 24px; margin: 18px 0; }
+  h2 { font-size: 21px; margin: 0 0 12px; }
+  h3 { font-size: 16px; margin: 20px 0 8px; }
+  p, li { max-width: 78ch; }
+  .muted { color: var(--muted); }
+  code, kbd { background: var(--code); border-radius: 4px; padding: 1px 5px; font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .ok { background: var(--ok-soft); color: var(--ok); }
+  .warn { background: var(--warn-soft); color: var(--warn); }
+  .note { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 12px 0; }
+  .stat { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .check { list-style: none; padding-left: 0; }
+  .check li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .check input { margin-top: 5px; }
+  .check .expect { color: var(--muted); font-size: 13.5px; }
+  .path { font-weight: 600; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 30px; }
+  @media (max-width: 640px) { nav.toc ol { columns: 1; } section { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>CH Books — Kachha accounting for small bills</h1>
+  <p>Module <code>cc_textile_ch_accounting</code> · Odoo 19 Enterprise · database <code>textile</code> · updated 17 Oct 2026 · for the accounting flow itself see <b>CH_Books_Accountant_Guide.html</b> in this folder</p>
+</header>
+
+<nav class="toc">
+  <ol>
+    <li><a href="#summary">What was added</a></li>
+    <li><a href="#status">Install &amp; verification status</a></li>
+    <li><a href="#setup">Setup</a></li>
+    <li><a href="#menus">Menu structure</a></li>
+    <li><a href="#entries">What gets posted (Dr / Cr)</a></li>
+    <li><a href="#reports">Reports and expected values</a></li>
+    <li><a href="#test">How to test (step by step)</a></li>
+    <li><a href="#check">How to check the books</a></li>
+    <li><a href="#auto">Automated tests</a></li>
+    <li><a href="#fixes">Fixes to existing modules</a></li>
+    <li><a href="#limits">Limits &amp; next phase</a></li>
+    <li><a href="#trouble">Troubleshooting</a></li>
+  </ol>
+</nav>
+
+<section id="summary">
+  <h2>1. What was added</h2>
+  <p>Before this, CH (small bill / kachha) amounts were kept only in the CH bill tables: there were no journal entries, no opening balances, no ledgers and no cash book, and the P&amp;L never saw CH. Now every CH document posts a real journal entry into <b>hidden kachha journals</b>, so Odoo's own ledgers, aged reports, cash book and P&amp;L work for CH — but only users in the <b>CH Books</b> group can see any of it.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Feature</th><th>Where</th><th>What it does</th></tr>
+    <tr><td>CH Opening Balances</td><td class="path">CH Books › Accounting › Opening Balances</td><td>Old customer / vendor CH dues bill by bill, cash in hand, any other CH balance. Each due stays an open item that later receipts can settle. Lines can be imported (Opening Lines (import)).</td></tr>
+    <tr><td>CH Receipt (multi-bill)</td><td class="path">CH Books › Customers › CH Receipts</td><td>One receipt settles several CH bills and opening dues of a customer, with Vatav / Kasar / Discount / Aadat / Hamali… deductions. Auto-allocates oldest first. Cash may be 0 (deduction-only).</td></tr>
+    <tr><td>CH Vendor Payment</td><td class="path">CH Books › Vendors › CH Vendor Payments</td><td>Same for vendors (CH purchase bills).</td></tr>
+    <tr><td>Agent commission</td><td class="path">CH Books › Vendors › Agent Commission Payouts</td><td>Confirming a payout books it like a vendor bill (Dr CH Agent Commission / Cr CH Creditors — agent); each payout payment is a vendor payment from CH cash or CH bank / UPI. Commission now shows in the cash book, P&amp;L and the agent's ledger.</td></tr>
+    <tr><td>Receive CH Payment</td><td class="path">CH bill list › select bills › Actions</td><td>Opens a receipt prefilled with the selected bills of one party.</td></tr>
+    <tr><td>Cash Entries</td><td class="path">CH Books › Cash › Cash Entries</td><td>Cash expenses, other income, owner drawings, capital, cash ↔ CH bank/UPI, cash moved to / from WT books.</td></tr>
+    <tr><td>Automatic posting</td><td>everywhere</td><td>Posting a WT invoice with a CH part, a cash bill, a CH payment (single bill, from the bill form or the invoice's Register Payment) posts the CH entry and reconciles it. Cancelling cancels the entry.</td></tr>
+    <tr><td>Reports</td><td class="path">CH Books › Reporting</td><td><b>Statement Reports</b>: P&amp;L (WT + CH), P&amp;L (CH only), Balance Sheet (WT + CH), Trial Balance (WT + CH / CH only) — each opens directly on the right ledger. <b>Partner Reports</b>: CH Party Ledger, Party Ledger (WT + CH), CH / combined Aged Receivable &amp; Payable, WT / CH split reports. <b>Cash &amp; Ledger Reports</b>: CH Cash Book, Cash Book (WT + CH), General Ledger (CH only).</td></tr>
+    <tr><td>Partner button</td><td class="path">Contact form › “Due WT + CH”</td><td>Pakka + CH due; opens the combined party ledger for that party.</td></tr>
+    <tr><td>Privacy</td><td>security</td><td>Kachha entries, journal items, journals, accounts and ledgers are invisible to users outside CH Books. Total Receivable, credit limit, follow-ups and customer statements always stay WT-only. The <kbd>Ctrl+Alt+Shift+H</kbd> shortcut also removes CH Books access.</td></tr>
+  </table></div>
+</section>
+
+<section id="status">
+  <h2>2. Install &amp; verification status</h2>
+  <div class="grid">
+    <div class="stat"><span>Installed on <code>textile</code></span><b><span class="pill ok">Installed</span></b></div>
+    <div class="stat"><span>Automated tests (CH + accounting-related modules)</span><b>242 / 242 pass</b></div>
+    <div class="stat"><span>Existing CH data booked</span><b>26 bills · 10 payments</b></div>
+    <div class="stat"><span>Party mismatches (books vs bills)</span><b>0 of 15</b></div>
+  </div>
+  <p>Modules upgraded on <code>textile</code>: <code>cc_textile_small_bills</code>, <code>cc_textile_purchase_small_bills</code>, <code>cc_textile_access_shortcut</code>, <code>cc_textile_ch_accounting</code> (latest version, with commission and the new menus). <code>cc_textile_agent_commission</code> changed only in its tests, so it needs no upgrade. A backup of the database taken before any change exists as a <code>pg_dump</code> file in the session scratchpad (see Troubleshooting).</p>
+  <div class="note"><b>Restart the Odoo server on 8069</b> before using it — the running process still has the old Python code loaded.</div>
+</section>
+
+<section id="setup">
+  <h2>3. Setup</h2>
+  <h3>3.1 Install / upgrade (already done on <code>textile</code>)</h3>
+<pre>cd /Users/jaiminshah/Projects/Odoo/odoo
+../.venv19/bin/python odoo-bin --addons-path=addons,../custom_addons/cc_textile,../enterprise \
+  -d textile -u cc_textile_small_bills,cc_textile_purchase_small_bills,cc_textile_access_shortcut \
+  -i cc_textile_ch_accounting --stop-after-init</pre>
+  <p>Installing does three things automatically: creates the CH accounts, journals and multi-ledgers; copies the report layouts into the CH report variants; books every existing CH bill and payment (only creates entries — CH bills, payments, deductions and agent commissions are not touched).</p>
+
+  <h3>3.2 Who can see CH Books</h3>
+  <ul>
+    <li><span class="path">Settings › Users › (user) › Accounting › CH Books (Kachha) = CH Books User</span>. Admin got it at install.</li>
+    <li>The group also gives Small Bills and Purchase Small Bills access and invoicing rights.</li>
+    <li>To cancel CH receipts the user also needs Sales Manager (customer side) / Purchase Manager (vendor side), same rule as cancelling CH payments today.</li>
+    <li>Pressing <kbd>Ctrl+Alt+Shift+H</kbd> removes CH Books from everybody; give it back per user.</li>
+  </ul>
+
+  <h3>3.3 Accounts and journals created (root company YASH HANDICRAFT)</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Code</th><th>Account</th><th>Type</th><th>Used for</th></tr>
+    <tr><td>CH1000</td><td>CH Cash in Hand</td><td>Cash</td><td>CHC journal; cash receipts / payments / expenses</td></tr>
+    <tr><td>CH1100</td><td>CH Bank / UPI</td><td>Cash</td><td>CHB journal; UPI and bank receipts</td></tr>
+    <tr><td>CH1200</td><td>CH Debtors</td><td>Receivable (non-trade)</td><td>CH customer dues — kept out of the standard Partner Ledger / Aged by default</td></tr>
+    <tr><td>CH2000</td><td>CH Creditors</td><td>Payable (non-trade)</td><td>CH vendor dues</td></tr>
+    <tr><td>CH3000 / 3100 / 3200</td><td>Opening Balance / Capital / Drawings</td><td>Equity</td><td>Openings, capital introduced, owner withdrawals</td></tr>
+    <tr><td>CH4000</td><td>CH Sales</td><td>Income</td><td>CH sales</td></tr>
+    <tr><td>CH4100</td><td>CH Discount / Kasar Received</td><td>Other income</td><td>Deductions taken from vendors</td></tr>
+    <tr><td>CH4900</td><td>CH Other Income</td><td>Other income</td><td>Misc. cash income</td></tr>
+    <tr><td>CH5000</td><td>CH Purchases</td><td>Direct cost</td><td>CH purchases</td></tr>
+    <tr><td>CH6100 … CH6190</td><td>Vatav/Discount, Kasar, Aadat, Hamali, Freight, Bank Charges, Other</td><td>Expense</td><td>Deductions given to customers</td></tr>
+    <tr><td>CH6200</td><td>CH Cash Expenses</td><td>Expense</td><td>Default head for cash expenses</td></tr>
+    <tr><td>CH6300</td><td>CH Agent Commission</td><td>Expense</td><td>Confirmed agent commission payouts</td></tr>
+    <tr><td>CH9000</td><td>Inter-Book Clearing (WT-CH)</td><td>Current asset (visible to all)</td><td>Moving cash between WT and CH books</td></tr>
+  </table></div>
+  <div class="table-wrap"><table>
+    <tr><th>Journal</th><th>Code</th><th>Type</th><th>Posts</th></tr>
+    <tr><td>CH Sales</td><td>CHS</td><td>General</td><td>CH sales bills</td></tr>
+    <tr><td>CH Purchases</td><td>CHP</td><td>General</td><td>CH purchase bills</td></tr>
+    <tr><td>CH Cash</td><td>CHC</td><td>Cash</td><td>Cash / “other” receipts and payments, cash entries</td></tr>
+    <tr><td>CH Bank / UPI</td><td>CHB</td><td>Cash</td><td>UPI and bank receipts and payments</td></tr>
+    <tr><td>CH Misc / Opening</td><td>CHM</td><td>General</td><td>Opening balances</td></tr>
+  </table></div>
+
+  <h3>3.4 Multi-ledgers (report switch)</h3>
+  <div class="table-wrap"><table>
+    <tr><th>#</th><th>Multi-ledger</th><th>Shows</th><th>Who sees it</th></tr>
+    <tr><td>1</td><td>Pakka (WT)</td><td>Everything except kachha journals — <b>default</b> when a report opens</td><td>Everyone</td></tr>
+    <tr><td>2</td><td>Pakka + Kachha (WT + CH)</td><td>Everything</td><td>CH Books only</td></tr>
+    <tr><td>3</td><td>Kachha (CH) only</td><td>Only kachha journals</td><td>CH Books only</td></tr>
+  </table></div>
+  <p class="muted">Kept in step automatically when journals are created or flagged. Menu: Accounting › Configuration › Multi-ledger.</p>
+
+  <h3>3.5 Settings to review</h3>
+  <ul>
+    <li><span class="path">CH Books › Configuration › Settings</span> (block <i>CH Books (Kachha)</i>): journals, accounts, where UPI and “Other” receipts go, agent commission booking on/off and its account (CH6300), WT cash accounts for the combined cash book (set to <code>111568 CASH IN HAND</code>), buttons <i>Set up / repair CH books</i> and <i>Book existing CH bills and payments</i> (safe to press again).</li>
+    <li><span class="path">CH Books › Configuration › Accounting › Deduction Types</span>: each type has a customer-side account (expense) and a vendor-side account (income). New types <b>Vatav</b> and <b>Kasar</b> were added. A new type without an account falls back to CH6100 (customer) / CH4100 (vendor).</li>
+  </ul>
+</section>
+
+<section id="menus">
+  <h2>3b. Menu structure (CH Books app)</h2>
+  <p class="muted">Laid out like the standard Accounting app.</p>
+<pre>CH Books
+├─ Customers        CH Sales Bills · CH Receipts
+├─ Vendors          CH Purchase Bills · CH Vendor Payments · Agent Commission Payouts
+├─ Cash             Cash Entries · Cash Book
+├─ Accounting       Opening Balances · Opening Lines (import) · Journal Entries · Journal Items
+├─ Reporting
+│  ├─ Statement Reports      P&amp;L (WT + CH) · P&amp;L (CH only) · Balance Sheet (WT + CH)
+│  │                         Trial Balance (WT + CH) · Trial Balance (CH only)
+│  ├─ Partner Reports        CH Party Ledger · Party Ledger (WT + CH)
+│  │                         CH Aged Receivable · Aged Receivable (WT + CH)
+│  │                         CH Aged Payable · Aged Payable (WT + CH)
+│  │                         Receivable — WT / CH split · Payable — WT / CH split
+│  └─ Cash &amp; Ledger Reports  CH Cash Book · Cash Book (WT + CH) · General Ledger (CH only)
+└─ Configuration    Settings
+                    Accounting: CH Chart of Accounts · CH Journals · Multi-ledgers · Deduction Types</pre>
+</section>
+
+<section id="entries">
+  <h2>4. What gets posted (Dr / Cr)</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Event</th><th>Journal</th><th>Debit</th><th>Credit</th></tr>
+    <tr><td>CH sale (WT invoice posted, or cash bill issued)</td><td>CHS</td><td>CH Debtors (party)</td><td>CH Sales</td></tr>
+    <tr><td>CH purchase</td><td>CHP</td><td>CH Purchases</td><td>CH Creditors (party)</td></tr>
+    <tr><td>Customer receipt (1 or many bills)</td><td>CHC / CHB</td><td>Cash/Bank (cash) + each deduction's expense</td><td>CH Debtors — one line per bill, matched to the bill</td></tr>
+    <tr><td>Vendor payment</td><td>CHC / CHB</td><td>CH Creditors — one line per bill</td><td>Cash/Bank + each deduction's income</td></tr>
+    <tr><td>Opening — customer due</td><td>CHM</td><td>CH Debtors (party, bill date as due date)</td><td>CH Opening Balance</td></tr>
+    <tr><td>Opening — vendor due</td><td>CHM</td><td>CH Opening Balance</td><td>CH Creditors (party)</td></tr>
+    <tr><td>Opening — cash in hand</td><td>CHM</td><td>CH Cash</td><td>CH Opening Balance</td></tr>
+    <tr><td>Cash expense / other income</td><td>CHC</td><td>Expense head / CH Cash</td><td>CH Cash / Income head</td></tr>
+    <tr><td>Drawings / capital</td><td>CHC</td><td>Drawings / CH Cash</td><td>CH Cash / Capital</td></tr>
+    <tr><td>Cash → WT books</td><td>CHC</td><td>Inter-Book Clearing</td><td>CH Cash <span class="muted">(then in WT: Dr Bank / Cr Inter-Book Clearing)</span></td></tr>
+    <tr><td>Commission payout confirmed</td><td>CHP</td><td>CH Agent Commission</td><td>CH Creditors (agent)</td></tr>
+    <tr><td>Commission payout payment</td><td>CHC / CHB</td><td>CH Creditors (agent), matched to the payout</td><td>CH Cash / CH Bank</td></tr>
+  </table></div>
+  <p class="muted">Every CH entry is a plain journal entry: no product, no taxes (GSTR untouched), CH Debtors/Creditors lines excluded from follow-ups. Entries made from a CH document can't be reset or cancelled by hand — change the CH document instead.</p>
+</section>
+
+<section id="reports">
+  <h2>5. Reports and the values they show on <code>textile</code> today</h2>
+  <p>Computed directly from the live database after install, period 01-04-2026 → 31-12-2026.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Report (CH Books › Reporting)</th><th class="num">Value</th><th>How it was checked</th><th></th></tr>
+    <tr><td>CH Party Ledger — balance</td><td class="num">7,29,549.00</td><td>= unpaid CH bills (18 bills); Dr 10,16,132 / Cr 2,86,583</td><td><span class="pill ok">OK</span></td></tr>
+    <tr><td>Party Ledger (WT + CH) − standard Partner Ledger</td><td class="num">7,00,817.59 − (−28,731.41) = 7,29,549.00</td><td>difference is exactly the CH due</td><td><span class="pill ok">OK</span></td></tr>
+    <tr><td>CH Aged Receivable — total</td><td class="num">7,29,549.00</td><td>61–90 days 5,90,755 · 91–120 days 1,38,794</td><td><span class="pill ok">OK</span></td></tr>
+    <tr><td>Aged Receivable (WT + CH) − standard Aged Receivable</td><td class="num">37,18,237.40 − 29,88,688.40 = 7,29,549.00</td><td>difference is exactly the CH due</td><td><span class="pill ok">OK</span></td></tr>
+    <tr><td>CH Cash Book — closing</td><td class="num">2,70,050.00</td><td>= cash received on the 10 CH payments</td><td><span class="pill ok">OK</span></td></tr>
+    <tr><td>Cash Book (WT + CH) — closing</td><td class="num">5,65,466.73</td><td>= WT 111568 CASH IN HAND 2,95,416.73 + CH 2,70,050</td><td><span class="pill ok">OK</span></td></tr>
+    <tr><td>P&amp;L · Pakka (default)</td><td class="num">Net −29,23,586.72</td><td>unchanged WT figures (CH excluded)</td><td><span class="pill ok">OK</span></td></tr>
+    <tr><td>P&amp;L · Kachha only</td><td class="num">Net 9,99,599.00</td><td>CH sales 10,16,132 − deductions 16,533 (Discount 15,217 + Aadat 1,316)</td><td><span class="pill ok">OK</span></td></tr>
+    <tr><td>P&amp;L · Pakka + Kachha</td><td class="num">Net −19,23,987.72</td><td>= Pakka + Kachha (−29,23,586.72 + 9,99,599)</td><td><span class="pill ok">OK</span></td></tr>
+    <tr><td>Trial Balance (CH only)</td><td class="num">Dr 13,02,715.00 = Cr 13,02,715.00</td><td>balanced; Cash 2,70,050 · Debtors 7,29,549 · Sales 10,16,132 · Discount 15,217 · Aadat 1,316</td><td><span class="pill ok">OK</span></td></tr>
+    <tr><td>Trial Balance (WT + CH)</td><td class="num">Dr 5,59,48,095.97 = Cr</td><td>balanced</td><td><span class="pill ok">OK</span></td></tr>
+    <tr><td>Balance Sheet (WT + CH)</td><td class="num">Assets 1,40,89,246.88</td><td>= Liabilities 1,04,94,790.00 + Equity 35,94,456.88</td><td><span class="pill ok">OK</span></td></tr>
+    <tr><td>Agent commission booked</td><td class="num">0.00</td><td>no payouts exist yet; payable commission so far 23,528.70 (WT) + 8,101.50 (CH) will post when payouts are confirmed</td><td><span class="pill ok">OK</span></td></tr>
+    <tr><td>Partner J S TRADING CO</td><td class="num">WT 1,16,644 · CH 90,650 · Total 2,07,294</td><td>CH 90,650 = its 3 unpaid CH bills</td><td><span class="pill ok">OK</span></td></tr>
+  </table></div>
+  <div class="note">P&amp;L / Balance Sheet: open the report and use the journal filter’s <b>Multi-ledger</b> section to switch between <i>Pakka (WT)</i>, <i>Pakka + Kachha</i> and <i>Kachha only</i>. Stock valuation is periodic, so CH purchases are expensed only in the CH books — read the combined P&amp;L for the true margin.</div>
+  <p>The older <b>CH Receivable</b> / <b>CH Payable</b> reports (WT / CH split columns) are still there and should show the same CH due (7,29,549) as the new CH ledger.</p>
+</section>
+
+<section id="test">
+  <h2>6. How to test (step by step)</h2>
+  <p class="muted">Tick as you go — ticks are remembered in this browser only. Use a test partner, or do it on the <code>textile_ch_test</code> copy if you don't want test documents in <code>textile</code>.</p>
+
+  <h3>A. Existing data</h3>
+  <ul class="check">
+    <li><input type="checkbox"><div>Open <span class="path">CH Books › Reporting › Partner Reports › CH Party Ledger</span>, period 1 Apr 2026 → today.<div class="expect">Total balance 7,29,549; 15 customers; each customer's CH bills (CHS…) and receipts (CHC…) listed with running balance.</div></div></li>
+    <li><input type="checkbox"><div>Compare with <span class="path">Sales › CH Reports › CH Receivable</span> (CH Due column).<div class="expect">Same CH due per customer.</div></div></li>
+    <li><input type="checkbox"><div>Open any paid CH bill (e.g. SBI/2026/00002) › <b>CH Entry</b> button.<div class="expect">Entry in CH Sales; CH Debtors line reconciled (matching number) with the CH Cash receipt.</div></div></li>
+  </ul>
+
+  <h3>B. Opening balances</h3>
+  <ul class="check">
+    <li><input type="checkbox"><div><span class="path">CH Books › Accounting › Opening Balances › New</span>, date 01-04-2026. Add: Customer CH Due (party, old bill no., bill date, 5,000); Vendor CH Due (2,000); Cash in Hand (10,000). Post.<div class="expect">One CHM entry: Dr CH Debtors 5,000, Dr CH Cash 10,000 / Cr CH Creditors 2,000, Cr Opening Balance 13,000.</div></div></li>
+    <li><input type="checkbox"><div>Open the customer's “Due WT + CH” button.<div class="expect">CH due increased by 5,000; ledger opens on WT + CH.</div></div></li>
+    <li><input type="checkbox"><div>CH Cash Book.<div class="expect">10,000 opening on 01-04-2026 included in the running balance.</div></div></li>
+    <li><input type="checkbox"><div>Reset to Draft, change an amount, post again.<div class="expect">Allowed while no receipt has settled those dues; otherwise refused with a message.</div></div></li>
+  </ul>
+
+  <h3>C. One receipt for several bills with deductions</h3>
+  <ul class="check">
+    <li><input type="checkbox"><div><span class="path">CH Books › Customers › CH Receipts › New</span>, pick a customer with 2+ open CH bills (e.g. J S TRADING CO).<div class="expect">All open CH bills (and opening dues) load with their open amount.</div></div></li>
+    <li><input type="checkbox"><div>Enter cash, add deductions (Vatav, Kasar…) so cash + deductions = what you are settling. Click <b>Auto Allocate</b>.<div class="expect">Oldest bills filled first; <i>Not Allocated</i> = 0.</div></div></li>
+    <li><input type="checkbox"><div>Post.<div class="expect">One CHC entry: Dr Cash + Dr Vatav (CH6100) + Dr Kasar (CH6105) / Cr CH Debtors per bill. Fully settled bills turn <b>Done</b>; each bill shows a receipt line with the receipt number and its share of the deductions.</div></div></li>
+    <li><input type="checkbox"><div>Check agent commission for those bills.<div class="expect">Commission recalculated from the per-bill receipts exactly as before.</div></div></li>
+    <li><input type="checkbox"><div>Try to cancel one of those bill receipts directly from the bill.<div class="expect">Refused: “belong to CH receipt … Change or cancel the receipt instead.”</div></div></li>
+    <li><input type="checkbox"><div>Cancel the receipt (Sales Manager).<div class="expect">Entry cancelled, bills back to open, CH due back to before.</div></div></li>
+    <li><input type="checkbox"><div>Deduction-only: cash 0, deduction = bill due, post.<div class="expect">No cash line; bill settled.</div></div></li>
+    <li><input type="checkbox"><div>Wrong totals: allocate less than cash + deductions and Post.<div class="expect">Refused with the two totals shown.</div></div></li>
+    <li><input type="checkbox"><div>From <span class="path">Sales › CH Invoices / Cash Bills</span>, select bills of one customer › Actions › <b>Receive CH Payment</b>.<div class="expect">Receipt opens prefilled with those bills.</div></div></li>
+  </ul>
+
+  <h3>D. Automatic posting from the normal flow</h3>
+  <ul class="check">
+    <li><input type="checkbox"><div>Sale order with a CH %, create invoice (draft).<div class="expect">CH bill exists, no CH entry yet.</div></div></li>
+    <li><input type="checkbox"><div>Post the WT invoice.<div class="expect">CH bill gets its CHS entry for the CH amount; no taxes on it.</div></div></li>
+    <li><input type="checkbox"><div>Register Payment on the CH bill with a deduction.<div class="expect">CHC entry with the deduction on its mapped account; bill reconciled.</div></div></li>
+    <li><input type="checkbox"><div>From the WT invoice, Register Payment › “Pay Small Bill Invoice” (date now editable).<div class="expect">Oldest bill paid first; one CH entry per bill receipt; Kasar field hidden in CH mode.</div></div></li>
+    <li><input type="checkbox"><div>Full cash order › Cash Bill (CH Orders).<div class="expect">Cash bill booked in CHS immediately.</div></div></li>
+  </ul>
+
+  <h3>E. Cash entries</h3>
+  <ul class="check">
+    <li><input type="checkbox"><div>Cash Entries › New: Cash Expense 500 “Hamali”, post.<div class="expect">Dr CH Cash Expenses / Cr CH Cash; cash book down by 500.</div></div></li>
+    <li><input type="checkbox"><div>Owner Withdrawal 5,000; Capital Introduced 2,000; Cash to CH Bank 1,000.<div class="expect">Drawings / Capital / CH Bank lines; cash book reflects each.</div></div></li>
+    <li><input type="checkbox"><div>Cancel one entry.<div class="expect">Entry cancelled; cash book back.</div></div></li>
+  </ul>
+
+  <h3>F. Vendor side</h3>
+  <ul class="check">
+    <li><input type="checkbox"><div>Purchase order with CH % → vendor bill → post; or full cash purchase → cash bill.<div class="expect">CHP entry: Dr CH Purchases / Cr CH Creditors.</div></div></li>
+    <li><input type="checkbox"><div>CH Vendor Payments › New, vendor, cash + Kasar, Auto Allocate, Post.<div class="expect">Dr CH Creditors / Cr Cash + Cr Discount/Kasar Received; bill Done; CH Aged Payable drops.</div></div></li>
+  </ul>
+
+  <h3>G. Reports</h3>
+  <ul class="check">
+    <li><input type="checkbox"><div>Party Ledger (WT + CH) for one customer.<div class="expect">WT invoices (INV) and CH lines (CHS/CHC) together, date order, running balance; Journal column shows the book.</div></div></li>
+    <li><input type="checkbox"><div>Standard Accounting › Partner Ledger.<div class="expect">No CH lines (CH Debtors is “Non Trade”). Ticking Non Trade in the filter shows them only to CH users.</div></div></li>
+    <li><input type="checkbox"><div>P&amp;L: switch Pakka → Pakka + Kachha → Kachha only.<div class="expect">Values as in section 5.</div></div></li>
+    <li><input type="checkbox"><div>Export CH Party Ledger to PDF / XLSX.<div class="expect">Works like the standard ledger.</div></div></li>
+  </ul>
+
+  <h3>G2. Agent commission</h3>
+  <ul class="check">
+    <li><input type="checkbox"><div><span class="path">CH Books › Vendors › Agent Commission Payouts › New</span>, pick an agent with payable commission, Load Lines, Confirm.<div class="expect">CH Entries button: CHP entry Dr CH Agent Commission / Cr CH Creditors (agent) for the payout total. Agent appears in CH Aged Payable.</div></div></li>
+    <li><input type="checkbox"><div>Register Payment: part in Cash, rest by UPI.<div class="expect">Cash part in CHC, UPI part in CHB, both matched to the payout; payout Paid; agent balance 0; CH Cash Book down by the cash part; P&amp;L (CH only) shows the commission expense.</div></div></li>
+    <li><input type="checkbox"><div>Cancel the payout (Sales Manager).<div class="expect">All its CH entries cancelled; commission lines available again.</div></div></li>
+  </ul>
+
+  <h3>H. Privacy</h3>
+  <ul class="check">
+    <li><input type="checkbox"><div>Log in as a user without CH Books (e.g. a salesperson or accountant).<div class="expect">No CH Books menu; Journal Items, Journals, Chart of Accounts, Partner Ledger, P&amp;L show nothing kachha; no Pakka+Kachha multi-ledger; no CH variants in report switchers.</div></div></li>
+    <li><input type="checkbox"><div>Same user: customer form › Total Receivable / credit limit warning.<div class="expect">WT amount only.</div></div></li>
+    <li><input type="checkbox"><div>Send a customer statement / follow-up.<div class="expect">Never contains CH lines, even for CH users.</div></div></li>
+    <li><input type="checkbox"><div>Press <kbd>Ctrl+Alt+Shift+H</kbd> (Mac <kbd>Cmd+Ctrl+Shift+H</kbd>).<div class="expect">Pages reload; CH Books disappears for every user (give it back in Users).</div></div></li>
+  </ul>
+</section>
+
+<section id="check">
+  <h2>7. How to check the books</h2>
+  <ul>
+    <li><span class="path">CH Books › Accounting › Journal Items</span> (or Journal Entries) — every kachha line; group by account or partner; pivot for totals.</li>
+    <li><span class="path">CH Books › Reporting › Statement Reports › Trial Balance (CH only)</span> — must balance (Dr = Cr); today 13,02,715.00 each side.</li>
+    <li>Every CH bill, receipt, opening and cash entry has a <b>CH Entry</b> button.</li>
+    <li>Re-run safely: CH Books › Configuration › Settings › <i>Book existing CH bills and payments</i> — it reports bills / payments / due and any party where books and bills differ.</li>
+  </ul>
+  <p>SQL spot checks (read only):</p>
+<pre>-- entries per kachha journal
+SELECT j.code, m.state, count(*), sum(m.amount_total)
+  FROM account_move m JOIN account_journal j ON j.id = m.journal_id
+ WHERE j.cc_textile_is_kachha GROUP BY 1, 2;
+
+-- CH Debtors per party must equal unpaid CH bills per party
+WITH books AS (SELECT partner_id, sum(amount_residual) r FROM account_move_line l
+               JOIN account_account a ON a.id = l.account_id
+               WHERE a.code_store-&gt;&gt;'1' = 'CH1200' AND l.parent_state = 'posted' GROUP BY 1),
+     bills AS (SELECT p.commercial_partner_id partner_id, sum(si.remaining_amount) r
+               FROM cc_textile_small_invoice si JOIN res_partner p ON p.id = si.partner_id
+               WHERE si.state IN ('confirmed','done') GROUP BY 1)
+SELECT count(*) FILTER (WHERE coalesce(b.r,0) &lt;&gt; coalesce(k.r,0)) AS mismatches
+  FROM bills b FULL JOIN books k USING (partner_id);   -- expect 0
+
+-- no taxes / products on CH lines
+SELECT count(*) FROM account_move_line
+ WHERE cc_textile_is_kachha AND (tax_line_id IS NOT NULL OR product_id IS NOT NULL);  -- expect 0</pre>
+</section>
+
+<section id="auto">
+  <h2>8. Automated tests</h2>
+<pre>cd /Users/jaiminshah/Projects/Odoo/odoo
+../.venv19/bin/python odoo-bin --addons-path=addons,../custom_addons/cc_textile,../enterprise \
+  -d textile_ch_test --test-tags /cc_textile_ch_accounting,/cc_textile_small_bills,/cc_textile_purchase_small_bills,/cc_textile_agent_commission,/cc_textile_access_shortcut,/cc_textile_agent_statement,/cc_textile_agent_receivable,/cc_textile_tablet_invoicing \
+  --stop-after-init --http-port=8093</pre>
+  <p>Run them on the copy <code>textile_ch_test</code>, not on <code>textile</code> (tests use real sequences, so they would leave gaps in your numbering).</p>
+  <div class="table-wrap"><table>
+    <tr><th>Module</th><th class="num">Tests</th><th>Result</th></tr>
+    <tr><td>cc_textile_ch_accounting</td><td class="num">24</td><td><span class="pill ok">pass</span></td></tr>
+    <tr><td>cc_textile_small_bills</td><td class="num">70</td><td><span class="pill ok">pass</span></td></tr>
+    <tr><td>cc_textile_purchase_small_bills</td><td class="num">47</td><td><span class="pill ok">pass</span></td></tr>
+    <tr><td>cc_textile_agent_commission</td><td class="num">36</td><td><span class="pill ok">pass</span></td></tr>
+    <tr><td>cc_textile_access_shortcut</td><td class="num">8</td><td><span class="pill ok">pass</span></td></tr>
+    <tr><td>agent statement · agent receivable · tablet invoicing · tablet access · trial access</td><td class="num">57</td><td><span class="pill ok">pass</span></td></tr>
+  </table></div>
+  <p>CH Books tests (24) cover: posting (no tax/product), booking only after the WT invoice posts, single payment with deductions and its cancellation, deduction-only payment, multi-bill receipt with an opening due + oldest-first allocation + cancel, allocation must balance, receive from selected bills, cash entries, vendor bill + payment with kasar, a salesman can't see kachha data, Total Receivable / follow-up stay WT, CH vs combined vs standard ledgers, CH variants hidden without access, Pakka is the default multi-ledger, backfill is idempotent, receipt rounding keeps every total exact to the paisa (odd amounts over 3 bills), kachha books always balance, report shortcuts open on the right ledger, commission payout booked like a vendor bill and paid from CH cash / bank (and can be switched off).</p>
+  <p class="muted">Full run of all 35 cc_textile test suites: 713 tests, 23 fail — all of them also fail <b>without</b> these changes (website order-now / min-order / transport partner, WhatsApp phone normalisation, single session, label print, portal approval, bundle backfill, one central-stock delivery test). None touch accounting. The 5 agent-commission tests that used to fail are now fixed.</p>
+</section>
+
+<section id="fixes">
+  <h2>9. Fixes to existing modules</h2>
+  <ul>
+    <li><b>Deductions counted</b> — default amount of a CH payment and the multi-bill wizard now use the amount still due after deductions (was total − paid, which over-allocated).</li>
+    <li><b>Oldest bill first</b> in the invoice Register Payment CH mode (was newest first).</li>
+    <li><b>Payment date</b> editable in CH mode (was always today).</li>
+    <li><b>Kasar hidden</b> in sales CH mode (could post the kasar to the WT invoice or lose it).</li>
+    <li><b>CH Payable report</b> no longer merges different vendors' cash bills into one row.</li>
+    <li><b>Sales › CH Invoices / Cash Bills</b> menu added (opens on Open bills).</li>
+    <li>Small-bills access checks now honour groups given through another group (needed by CH Books).</li>
+    <li>Access shortcut also removes CH Books.</li>
+    <li>Agent commission tests: accept Odoo's <code>in_payment</code> state (the bank journal uses an outstanding account) — the 5 tests that always failed now pass; the “no accounting entry” payout test now counts only pakka entries.</li>
+  </ul>
+</section>
+
+<section id="limits">
+  <h2>10. Limits now &amp; next phase</h2>
+  <ul>
+    <li>A multi-bill receipt spreads deductions over bills in proportion to the amount allocated (a per-bill deduction grid is next).</li>
+    <li>Advances (money before a bill) and over-payments: not yet — a receipt must be fully allocated.</li>
+    <li>CH returns / credit notes, CH statement PDF &amp; WhatsApp statement from the ledger, cash day-close with denominations, CH lock date: next phase.</li>
+    <li>The old CH Receivable / Payable SQL reports still read the CH tables; keep using them for the WT/CH split, they agree with the books.</li>
+    <li>Uninstalling CH Books is refused while posted kachha entries exist (otherwise they would become visible to all accounting users).</li>
+  </ul>
+</section>
+
+<section id="trouble">
+  <h2>11. Troubleshooting</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Symptom</th><th>Fix</th></tr>
+    <tr><td>No CH Books menu</td><td>Give the user CH Books User; log out / in. Check the access shortcut wasn't pressed.</td></tr>
+    <tr><td>A CH bill has no CH Entry</td><td>Its WT invoice isn't posted yet, or it's cancelled. Otherwise CH Books › Configuration › Settings › <i>Book existing CH bills and payments</i>.</td></tr>
+    <tr><td>Receipt shows no bills</td><td>Party has no open CH dues, or pick the commercial (company) contact.</td></tr>
+    <tr><td>“…generated from a CH document”</td><td>You tried to reset/cancel a CH entry by hand; cancel the CH bill / receipt / entry document instead.</td></tr>
+    <tr><td>Report opens on all journals</td><td>Choose the multi-ledger in the journal filter; reports open on Pakka by default.</td></tr>
+    <tr><td>Need to roll back</td><td>Restore the pre-change dump (taken 17 Oct 2026 before upgrading): <code>createdb textile_restore &amp;&amp; pg_restore -d textile_restore --no-owner textile.dump</code> (file in the Claude session scratchpad folder).</td></tr>
+  </table></div>
+</section>
+
+<footer>CH Books guide · cc_textile_ch_accounting 19.0.1.0.0</footer>
+</div>
+<script>
+  (function () {
+    var key = "ch-books-guide-checks";
+    var boxes = document.querySelectorAll(".check input[type=checkbox]");
+    var saved = [];
+    try { saved = JSON.parse(localStorage.getItem(key) || "[]"); } catch (e) {}
+    boxes.forEach(function (box, i) {
+      box.checked = !!saved[i];
+      box.addEventListener("change", function () {
+        var state = Array.prototype.map.call(boxes, function (b) { return b.checked; });
+        try { localStorage.setItem(key, JSON.stringify(state)); } catch (e) {}
+      });
+    });
+  })();
+</script>
+</body>
+</html>

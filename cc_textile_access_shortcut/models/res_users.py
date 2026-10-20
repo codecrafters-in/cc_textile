@@ -9,6 +9,9 @@ ACCESS_GROUP_XMLIDS = (
     "cc_textile_small_bills.group_small_bills_enabled",
     "cc_textile_agent_commission.group_agent_commission_enabled",
     "cc_textile_purchase_small_bills.group_purchase_small_bills_enabled",
+    # CH Books (kachha accounting) carries the small-bill groups, so it must go
+    # too; it only exists when cc_textile_ch_accounting is installed.
+    "cc_textile_ch_accounting.group_ch_accounts",
 )
 
 RELOAD_NOTIFICATION = "cc_textile_access_shortcut/reload"
@@ -25,7 +28,9 @@ class ResUsers(models.Model):
             raise AccessError(_("Only internal users can use this shortcut."))
         groups = self.env["res.groups"].sudo()
         for xmlid in ACCESS_GROUP_XMLIDS:
-            groups |= self.env.ref(xmlid).sudo()
+            group = self.env.ref(xmlid, raise_if_not_found=False)
+            if group:
+                groups |= group.sudo()
         removed = groups.user_ids
         groups.write({"user_ids": [Command.clear()]})
         _logger.info(

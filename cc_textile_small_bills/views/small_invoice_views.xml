@@ -189,6 +189,8 @@
                 <field name="sale_order_id"/>
                 <field name="partner_id"/>
                 <field name="user_id"/>
+                <filter name="open" string="Open" domain="[('state', '=', 'confirmed'), ('remaining_amount', '>', 0)]"/>
+                <separator/>
                 <filter name="not_paid" string="Not Paid" domain="[('payment_state', '=', 'not_paid')]"/>
                 <filter name="partial" string="Partially Paid" domain="[('payment_state', '=', 'partial')]"/>
                 <filter name="paid" string="Paid" domain="[('payment_state', '=', 'paid')]"/>
@@ -209,4 +211,21 @@
         <field name="view_mode">list,form,pivot,graph</field>
         <field name="search_view_id" ref="small_invoice_view_search"/>
     </record>
+
+    <!-- Menu entry opens on the open bills; the smart buttons keep using the
+         plain action above so they always show every linked bill. -->
+    <record id="action_small_invoices_menu" model="ir.actions.act_window">
+        <field name="name">CH Invoices / Cash Bills</field>
+        <field name="res_model">cc.textile.small.invoice</field>
+        <field name="view_mode">list,form,pivot,graph</field>
+        <field name="search_view_id" ref="small_invoice_view_search"/>
+        <field name="context">{'search_default_open': 1}</field>
+    </record>
+
+    <menuitem id="menu_cc_textile_small_invoices"
+              name="CH Invoices / Cash Bills"
+              parent="sale.sale_menu_root"
+              action="action_small_invoices_menu"
+              groups="cc_textile_small_bills.group_small_bills_enabled"
+              sequence="44"/>
 </odoo>

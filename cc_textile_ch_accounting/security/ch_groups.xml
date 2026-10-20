@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record model="res.groups.privilege" id="res_groups_privilege_ch_books">
+        <field name="name">CH Books (Kachha)</field>
+        <field name="sequence">60</field>
+        <field name="category_id" ref="base.module_category_accounting_accounting"/>
+    </record>
+
+    <!-- Everything kachha (journals, accounts, entries, reports, CH documents) is
+         visible only to members of this group. It carries the small-bill groups so
+         a CH Books user can work the whole CH flow. -->
+    <record id="group_ch_accounts" model="res.groups">
+        <field name="name">CH Books User</field>
+        <field name="privilege_id" ref="res_groups_privilege_ch_books"/>
+        <field name="implied_ids" eval="[
+            Command.link(ref('account.group_account_invoice')),
+            Command.link(ref('cc_textile_small_bills.group_small_bills_enabled')),
+            Command.link(ref('cc_textile_purchase_small_bills.group_purchase_small_bills_enabled')),
+        ]"/>
+        <field name="comment">See and post CH (kachha) books: CH sales and purchases,
+receipts, vendor payments, deductions, openings, cash entries and the CH reports.</field>
+    </record>
+</odoo>

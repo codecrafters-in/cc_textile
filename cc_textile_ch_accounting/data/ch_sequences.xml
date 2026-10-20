@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="seq_ch_receipt_customer" model="ir.sequence">
+        <field name="name">CH Customer Receipt</field>
+        <field name="code">cc.textile.ch.receipt.customer</field>
+        <field name="prefix">CHR/%(year)s/</field>
+        <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="seq_ch_receipt_supplier" model="ir.sequence">
+        <field name="name">CH Vendor Payment</field>
+        <field name="code">cc.textile.ch.receipt.supplier</field>
+        <field name="prefix">CHVP/%(year)s/</field>
+        <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="seq_ch_cash_entry" model="ir.sequence">
+        <field name="name">CH Cash Entry</field>
+        <field name="code">cc.textile.ch.cash.entry</field>
+        <field name="prefix">CHCE/%(year)s/</field>
+        <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="seq_ch_opening" model="ir.sequence">
+        <field name="name">CH Opening</field>
+        <field name="code">cc.textile.ch.opening</field>
+        <field name="prefix">CHOB/%(year)s/</field>
+        <field name="padding">4</field>
+        <field name="company_id" eval="False"/>
+    </record>
+</odoo>

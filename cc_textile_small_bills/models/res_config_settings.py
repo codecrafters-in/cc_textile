@@ -12,13 +12,16 @@ class ResConfigSettings(models.TransientModel):
             return False
         self.env.cr.execute(
             """
-            SELECT 1
-              FROM res_groups_users_rel
-             WHERE gid = %s
-               AND uid = %s
-             LIMIT 1
+            WITH RECURSIVE user_groups(gid) AS (
+                SELECT gid FROM res_groups_users_rel WHERE uid = %s
+                 UNION
+                SELECT rel.hid
+                  FROM res_groups_implied_rel rel
+                  JOIN user_groups ug ON ug.gid = rel.gid
+            )
+            SELECT 1 FROM user_groups WHERE gid = %s LIMIT 1
             """,
-            (group.id, self.env.uid),
+            (self.env.uid, group.id),
         )
         return bool(self.env.cr.fetchone())
 

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="deduction_type_vatav" model="cc.textile.small.bill.deduction.type">
+        <field name="name">Vatav</field>
+        <field name="sequence">12</field>
+    </record>
+    <record id="deduction_type_kasar" model="cc.textile.small.bill.deduction.type">
+        <field name="name">Kasar</field>
+        <field name="sequence">14</field>
+    </record>
+</odoo>

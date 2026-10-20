@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="small_bill_deduction_type_view_list_ch_books" model="ir.ui.view">
+        <field name="name">cc.textile.small.bill.deduction.type.list.ch.books</field>
+        <field name="model">cc.textile.small.bill.deduction.type</field>
+        <field name="inherit_id" ref="cc_textile_small_bills.small_bill_deduction_type_view_list"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="cc_ch_sale_account_id" groups="cc_textile_ch_accounting.group_ch_accounts" options="{'no_create': True}"/>
+                <field name="cc_ch_purchase_account_id" groups="cc_textile_ch_accounting.group_ch_accounts" options="{'no_create': True}"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="small_bill_deduction_type_view_form_ch_books" model="ir.ui.view">
+        <field name="name">cc.textile.small.bill.deduction.type.form.ch.books</field>
+        <field name="model">cc.textile.small.bill.deduction.type</field>
+        <field name="inherit_id" ref="cc_textile_small_bills.small_bill_deduction_type_view_form"/>
+        <field name="arch" type="xml">
+            <field name="active" position="after">
+                <field name="cc_ch_sale_account_id" groups="cc_textile_ch_accounting.group_ch_accounts" options="{'no_create': True}"/>
+                <field name="cc_ch_purchase_account_id" groups="cc_textile_ch_accounting.group_ch_accounts" options="{'no_create': True}"/>
+            </field>
+        </field>
+    </record>
+</odoo>

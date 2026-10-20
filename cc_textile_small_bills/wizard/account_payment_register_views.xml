@@ -14,9 +14,6 @@
             <xpath expr="//field[@name='installments_switch_html']" position="attributes">
                 <attribute name="invisible">cc_textile_is_small_bill_payment or not installments_switch_html</attribute>
             </xpath>
-            <xpath expr="//field[@name='payment_date']" position="attributes">
-                <attribute name="invisible">cc_textile_is_small_bill_payment</attribute>
-            </xpath>
             <xpath expr="//field[@name='communication']" position="attributes">
                 <attribute name="invisible">cc_textile_is_small_bill_payment or not can_edit_wizard or (can_group_payments and not group_payment)</attribute>
             </xpath>

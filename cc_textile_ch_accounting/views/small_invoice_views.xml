@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- CH entry link on the CH bills (CH Books users only). -->
+    <record id="small_invoice_view_form_ch_books" model="ir.ui.view">
+        <field name="name">cc.textile.small.invoice.form.ch.books</field>
+        <field name="model">cc.textile.small.invoice</field>
+        <field name="inherit_id" ref="cc_textile_small_bills.small_invoice_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <field name="cc_ch_move_id" invisible="1" groups="cc_textile_ch_accounting.group_ch_accounts"/>
+                <button name="action_cc_ch_view_move" type="object" class="oe_stat_button" icon="fa-book"
+                        groups="cc_textile_ch_accounting.group_ch_accounts" invisible="not cc_ch_move_id">
+                    <div class="o_stat_info"><span class="o_stat_text">CH Entry</span></div>
+                </button>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="purchase_small_invoice_view_form_ch_books" model="ir.ui.view">
+        <field name="name">cc.textile.purchase.small.invoice.form.ch.books</field>
+        <field name="model">cc.textile.purchase.small.invoice</field>
+        <field name="inherit_id" ref="cc_textile_purchase_small_bills.purchase_small_invoice_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <field name="cc_ch_move_id" invisible="1" groups="cc_textile_ch_accounting.group_ch_accounts"/>
+                <button name="action_cc_ch_view_move" type="object" class="oe_stat_button" icon="fa-book"
+                        groups="cc_textile_ch_accounting.group_ch_accounts" invisible="not cc_ch_move_id">
+                    <div class="o_stat_info"><span class="o_stat_text">CH Entry</span></div>
+                </button>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- "Receive CH Payment" on selected bills of one party. -->
+    <record id="action_server_small_invoice_receive" model="ir.actions.server">
+        <field name="name">Receive CH Payment</field>
+        <field name="model_id" ref="cc_textile_small_bills.model_cc_textile_small_invoice"/>
+        <field name="binding_model_id" ref="cc_textile_small_bills.model_cc_textile_small_invoice"/>
+        <field name="binding_view_types">list,form</field>
+        <field name="group_ids" eval="[Command.link(ref('cc_textile_ch_accounting.group_ch_accounts'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_cc_ch_receive_payment()</field>
+    </record>
+
+    <record id="action_server_purchase_small_invoice_pay" model="ir.actions.server">
+        <field name="name">Pay CH Bills</field>
+        <field name="model_id" ref="cc_textile_purchase_small_bills.model_cc_textile_purchase_small_invoice"/>
+        <field name="binding_model_id" ref="cc_textile_purchase_small_bills.model_cc_textile_purchase_small_invoice"/>
+        <field name="binding_view_types">list,form</field>
+        <field name="group_ids" eval="[Command.link(ref('cc_textile_ch_accounting.group_ch_accounts'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_cc_ch_receive_payment()</field>
+    </record>
+
+    <record id="action_ch_sales_bills" model="ir.actions.act_window">
+        <field name="name">CH Sales Bills</field>
+        <field name="res_model">cc.textile.small.invoice</field>
+        <field name="view_mode">list,form,pivot,graph</field>
+        <field name="search_view_id" ref="cc_textile_small_bills.small_invoice_view_search"/>
+        <field name="context">{'search_default_open': 1}</field>
+    </record>
+
+    <record id="action_ch_purchase_bills" model="ir.actions.act_window">
+        <field name="name">CH Purchase Bills</field>
+        <field name="res_model">cc.textile.purchase.small.invoice</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="cc_textile_purchase_small_bills.purchase_small_invoice_view_search"/>
+    </record>
+</odoo>

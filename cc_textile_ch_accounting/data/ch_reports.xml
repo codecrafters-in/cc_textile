@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- CH Books report variants. Columns and lines are copied from the root
+         report by the install hook (account.report._cc_ch_fill_variants), so the
+         variants keep the standard behaviour and only add the CH book filter. -->
+    <record id="ch_party_ledger" model="account.report">
+        <field name="name">CH Party Ledger</field>
+        <field name="root_report_id" ref="account_reports.partner_ledger_report"/>
+        <field name="custom_handler_model_id" ref="model_cc_ch_partner_ledger_report_handler"/>
+        <field name="cc_ch_book">ch</field>
+        <field name="search_bar" eval="True"/>
+        <field name="load_more_limit" eval="80"/>
+    </record>
+    <record id="action_ch_party_ledger" model="ir.actions.client">
+        <field name="name">CH Party Ledger</field>
+        <field name="tag">account_report</field>
+        <field name="context" eval="{'report_id': ref('ch_party_ledger')}"/>
+    </record>
+    <record id="ch_party_ledger_combined" model="account.report">
+        <field name="name">Party Ledger (WT + CH)</field>
+        <field name="root_report_id" ref="account_reports.partner_ledger_report"/>
+        <field name="custom_handler_model_id" ref="model_cc_ch_partner_ledger_report_handler"/>
+        <field name="cc_ch_book">combined</field>
+        <field name="search_bar" eval="True"/>
+        <field name="load_more_limit" eval="80"/>
+    </record>
+    <record id="action_ch_party_ledger_combined" model="ir.actions.client">
+        <field name="name">Party Ledger (WT + CH)</field>
+        <field name="tag">account_report</field>
+        <field name="context" eval="{'report_id': ref('ch_party_ledger_combined')}"/>
+    </record>
+    <record id="ch_aged_receivable" model="account.report">
+        <field name="name">CH Aged Receivable</field>
+        <field name="root_report_id" ref="account_reports.aged_receivable_report"/>
+        <field name="custom_handler_model_id" ref="model_cc_ch_aged_receivable_report_handler"/>
+        <field name="cc_ch_book">ch</field>
+    </record>
+    <record id="action_ch_aged_receivable" model="ir.actions.client">
+        <field name="name">CH Aged Receivable</field>
+        <field name="tag">account_report</field>
+        <field name="context" eval="{'report_id': ref('ch_aged_receivable')}"/>
+    </record>
+    <record id="ch_aged_receivable_combined" model="account.report">
+        <field name="name">Aged Receivable (WT + CH)</field>
+        <field name="root_report_id" ref="account_reports.aged_receivable_report"/>
+        <field name="custom_handler_model_id" ref="model_cc_ch_aged_receivable_report_handler"/>
+        <field name="cc_ch_book">combined</field>
+    </record>
+    <record id="action_ch_aged_receivable_combined" model="ir.actions.client">
+        <field name="name">Aged Receivable (WT + CH)</field>
+        <field name="tag">account_report</field>
+        <field name="context" eval="{'report_id': ref('ch_aged_receivable_combined')}"/>
+    </record>
+    <record id="ch_aged_payable" model="account.report">
+        <field name="name">CH Aged Payable</field>
+        <field name="root_report_id" ref="account_reports.aged_payable_report"/>
+        <field name="custom_handler_model_id" ref="model_cc_ch_aged_payable_report_handler"/>
+        <field name="cc_ch_book">ch</field>
+    </record>
+    <record id="action_ch_aged_payable" model="ir.actions.client">
+        <field name="name">CH Aged Payable</field>
+        <field name="tag">account_report</field>
+        <field name="context" eval="{'report_id': ref('ch_aged_payable')}"/>
+    </record>
+    <record id="ch_aged_payable_combined" model="account.report">
+        <field name="name">Aged Payable (WT + CH)</field>
+        <field name="root_report_id" ref="account_reports.aged_payable_report"/>
+        <field name="custom_handler_model_id" ref="model_cc_ch_aged_payable_report_handler"/>
+        <field name="cc_ch_book">combined</field>
+    </record>
+    <record id="action_ch_aged_payable_combined" model="ir.actions.client">
+        <field name="name">Aged Payable (WT + CH)</field>
+        <field name="tag">account_report</field>
+        <field name="context" eval="{'report_id': ref('ch_aged_payable_combined')}"/>
+    </record>
+    <record id="ch_cash_book" model="account.report">
+        <field name="name">CH Cash Book</field>
+        <field name="root_report_id" ref="account_reports.general_ledger_report"/>
+        <field name="custom_handler_model_id" ref="model_cc_ch_cash_book_report_handler"/>
+        <field name="cc_ch_book">ch</field>
+        <field name="search_bar" eval="True"/>
+        <field name="load_more_limit" eval="80"/>
+        <field name="filter_journals" eval="False"/>
+        <field name="default_opening_date_filter">this_month</field>
+    </record>
+    <record id="action_ch_cash_book" model="ir.actions.client">
+        <field name="name">CH Cash Book</field>
+        <field name="tag">account_report</field>
+        <field name="context" eval="{'report_id': ref('ch_cash_book')}"/>
+    </record>
+    <record id="ch_cash_book_combined" model="account.report">
+        <field name="name">Cash Book (WT + CH)</field>
+        <field name="root_report_id" ref="account_reports.general_ledger_report"/>
+        <field name="custom_handler_model_id" ref="model_cc_ch_cash_book_report_handler"/>
+        <field name="cc_ch_book">combined</field>
+        <field name="search_bar" eval="True"/>
+        <field name="load_more_limit" eval="80"/>
+        <field name="filter_journals" eval="False"/>
+        <field name="default_opening_date_filter">this_month</field>
+    </record>
+    <record id="action_ch_cash_book_combined" model="ir.actions.client">
+        <field name="name">Cash Book (WT + CH)</field>
+        <field name="tag">account_report</field>
+        <field name="context" eval="{'report_id': ref('ch_cash_book_combined')}"/>
+    </record>
+</odoo>

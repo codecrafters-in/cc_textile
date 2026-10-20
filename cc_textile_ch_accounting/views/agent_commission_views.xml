@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="payout_view_form_ch_books" model="ir.ui.view">
+        <field name="name">cc.textile.agent.commission.payout.form.ch.books</field>
+        <field name="model">cc.textile.agent.commission.payout</field>
+        <field name="inherit_id" ref="cc_textile_agent_commission.payout_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[hasclass('oe_title')]" position="before">
+                <div class="oe_button_box" name="button_box" groups="cc_textile_ch_accounting.group_ch_accounts">
+                    <field name="cc_ch_move_id" invisible="1"/>
+                    <button name="action_cc_ch_view_moves" type="object" class="oe_stat_button" icon="fa-book" invisible="not cc_ch_move_id">
+                        <div class="o_stat_info"><span class="o_stat_text">CH Entries</span></div>
+                    </button>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

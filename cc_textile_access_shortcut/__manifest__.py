@@ -1,6 +1,6 @@
 {
     "name": "CC Textile Access Shortcut",
-    "summary": "Keyboard shortcut that turns off Small Bills, Agent Commissions and Purchase Small Bills for all users",
+    "summary": "Keyboard shortcut that turns off Small Bills, Agent Commissions, Purchase Small Bills and CH Books for all users",
     "description": """
 Press Ctrl+Alt+Shift+H (Mac: Cmd+Ctrl+Shift+H) on any backend page to set,
 for every user:
@@ -8,6 +8,7 @@ for every user:
 * Sales > Small Bills Register = No
 * Sales > Agent Commissions = No
 * Supply Chain > Purchase Small Bills Register = No
+* Accounting > CH Books (Kachha) = No (when CH Books is installed)
 
 Every open Odoo backend page then reloads, so the menus and buttons disappear
 from all screens straight away.

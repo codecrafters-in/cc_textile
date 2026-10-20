@@ -81,12 +81,14 @@ class AccountPaymentRegister(models.TransientModel):
             else:
                 wizard.cc_textile_purchase_small_invoice_payment_state = "paid"
 
-    @api.depends("cc_textile_is_purchase_small_bill_payment")
+    @api.depends("cc_textile_is_purchase_small_bill_payment", "cc_textile_is_small_bill_payment")
     def _compute_cc_discount_available(self):
         """A CH payment books no journal entry, so a kasar cannot ride along with
-        it — hide the discount / kasar section while CH mode is on."""
+        it — hide the discount / kasar section while either CH mode is on."""
         super()._compute_cc_discount_available()
-        for wizard in self.filtered("cc_textile_is_purchase_small_bill_payment"):
+        for wizard in self.filtered(
+            lambda w: w.cc_textile_is_purchase_small_bill_payment or w.cc_textile_is_small_bill_payment
+        ):
             wizard.cc_discount_available = False
             wizard.cc_discount_is_vendor = False
 
@@ -129,8 +131,9 @@ class AccountPaymentRegister(models.TransientModel):
         amount_to_allocate = self.amount
         payments = self.env["cc.textile.purchase.small.invoice.payment"]
         method = self._cc_textile_get_purchase_small_invoice_payment_method()
-        for invoice in small_invoices:
-            remaining = max(invoice.total_amount - invoice.paid_amount, 0.0)
+        # Oldest bill first, and count deductions already given on each bill.
+        for invoice in small_invoices.sorted(lambda inv: (inv.invoice_date or fields.Date.today(), inv.id)):
+            remaining = max(invoice.remaining_amount, 0.0)
             if float_is_zero(remaining, precision_rounding=invoice.currency_id.rounding):
                 continue
             amount = min(amount_to_allocate, remaining)

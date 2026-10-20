@@ -732,6 +732,53 @@ class TestPurchaseSmallBills(TransactionCase):
             self.env.invalidate_all()
 
 
+    # ------------------------------------------------------------------
+    # Regression: per-vendor grouping, deductions, kasar in CH mode
+    # ------------------------------------------------------------------
+    def test_ch_payable_report_keeps_cash_bills_of_vendors_apart(self):
+        other_vendor = self.env["res.partner"].create({"name": "Second CH Vendor", "supplier_rank": 1})
+        order_a = self._create_order(full_cash=True)
+        bill_a = self._create_cash_bill(order_a, lr_no="LR-A")
+        order_b = self._create_order(full_cash=True, confirm=False)
+        order_b.partner_id = other_vendor
+        order_b.button_confirm()
+        bill_b = self._create_cash_bill(order_b, lr_no="LR-B")
+
+        report = self.env.ref("cc_textile_purchase_small_bills.purchase_small_bill_payable_report")
+        options = report.get_options({
+            "date": {
+                "date_from": False,
+                "date_to": fields.Date.to_string(fields.Date.context_today(self.env.user)),
+                "filter": "custom",
+                "mode": "single",
+            },
+        })
+        handler = self.env[report.custom_handler_model_name]
+        rows = handler._get_purchase_small_bill_payable_rows(report, options, "partner_id")
+        due = {row["grouping_key"]: row["small_bill_due"] for row in rows}
+        self.assertEqual(due.get(self.vendor.id), bill_a.total_amount)
+        self.assertEqual(due.get(other_vendor.id), bill_b.total_amount)
+
+        rows = handler._get_purchase_small_bill_payable_rows(report, options, "move_id")
+        cash_rows = [row for row in rows if not row["grouping_key"]]
+        self.assertEqual({row["partner_id"] for row in cash_rows} >= {self.vendor.id, other_vendor.id}, True)
+
+    def test_register_payment_default_amount_counts_deductions(self):
+        order = self._create_order()
+        _register, move, ch_bill = self._create_bill_with_small_bill(order)
+        self._post_bill(move)
+        self.env["cc.textile.purchase.small.invoice.payment"].create({
+            "small_invoice_id": ch_bill.id,
+            "amount": 100.0,
+            "method": "cash",
+            "deduction_ids": [
+                Command.create({"type_id": self._deduction_type("deduction_type_discount").id, "amount": 40.0}),
+            ],
+        })
+        action = ch_bill.action_register_payment()
+        self.assertEqual(action["context"]["default_amount"], 100.0)
+
+
 @tagged("post_install", "-at_install", "cc_textile_purchase_small_bills")
 class TestVendorPaymentDiscount(TransactionCase):
     """The Discount / Kasar section of the Register Payment wizard, vendor side."""
@@ -851,3 +898,22 @@ class TestVendorPaymentDiscount(TransactionCase):
         self.assertEqual(discount_line.debit, 100.0)
         self.assertEqual(discount_line.credit, 0.0)
         self.assertIn(invoice.payment_state, ("paid", "in_payment"))
+
+    def test_kasar_hidden_in_sales_ch_mode(self):
+        customer = self.env["res.partner"].create({"name": "Kasar CH Customer", "customer_rank": 1})
+        invoice = self.env["account.move"].create({
+            "move_type": "out_invoice",
+            "partner_id": customer.id,
+            "invoice_date": fields.Date.context_today(self.env.user),
+            "invoice_line_ids": [Command.create({
+                "name": "Kasar CH line",
+                "quantity": 1.0,
+                "price_unit": 500.0,
+                "tax_ids": [Command.clear()],
+            })],
+        })
+        invoice.action_post()
+        wizard = self._wizard(invoice)
+        self.assertTrue(wizard.cc_discount_available)
+        wizard.cc_textile_is_small_bill_payment = True
+        self.assertFalse(wizard.cc_discount_available)

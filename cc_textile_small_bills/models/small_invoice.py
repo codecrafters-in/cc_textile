@@ -293,7 +293,7 @@ class CcTextileSmallInvoice(models.Model):
             "target": "new",
             "context": {
                 "default_small_invoice_id": self.id,
-                "default_amount": max(self.total_amount - self.paid_amount, 0.0),
+                "default_amount": max(self.remaining_amount, 0.0),
             },
         }
 

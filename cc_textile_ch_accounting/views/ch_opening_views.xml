@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ch_opening_view_list" model="ir.ui.view">
+        <field name="name">cc.textile.ch.opening.list</field>
+        <field name="model">cc.textile.ch.opening</field>
+        <field name="arch" type="xml">
+            <list decoration-muted="state == 'cancelled'" decoration-info="state == 'draft'">
+                <field name="name"/>
+                <field name="date"/>
+                <field name="receivable_total"/>
+                <field name="payable_total"/>
+                <field name="cash_total"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ch_opening_view_form" model="ir.ui.view">
+        <field name="name">cc.textile.ch.opening.form</field>
+        <field name="model">cc.textile.ch.opening</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_post" string="Post" type="object" class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_draft" string="Reset to Draft" type="object" invisible="state == 'draft'"
+                            confirm="The opening entry is cancelled so the balances can be corrected and posted again."/>
+                    <button name="action_cancel" string="Cancel" type="object" invisible="state != 'posted'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,posted"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_move" type="object" class="oe_stat_button" icon="fa-book" invisible="not move_id">
+                            <div class="o_stat_info"><span class="o_stat_text">CH Entry</span></div>
+                        </button>
+                    </div>
+                    <div class="oe_title"><h1><field name="name" readonly="1"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="date" readonly="state != 'draft'"/>
+                            <field name="company_id" invisible="1"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="move_id" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="receivable_total"/>
+                            <field name="payable_total"/>
+                            <field name="cash_total"/>
+                        </group>
+                    </group>
+                    <field name="line_ids" readonly="state != 'draft'">
+                        <list editable="bottom">
+                            <field name="kind"/>
+                            <field name="partner_id" required="kind in ('receivable', 'payable')"/>
+                            <field name="bill_ref"/>
+                            <field name="bill_date"/>
+                            <field name="account_id" optional="show" required="kind == 'other'" options="{'no_create': True}"/>
+                            <field name="direction" optional="hide" invisible="kind != 'other'"/>
+                            <field name="amount" sum="Total"/>
+                            <field name="currency_id" column_invisible="1"/>
+                        </list>
+                    </field>
+                    <field name="note" placeholder="Notes"/>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_ch_opening" model="ir.actions.act_window">
+        <field name="name">CH Openings</field>
+        <field name="res_model">cc.textile.ch.opening</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Enter the CH opening balances</p>
+            <p>Add each customer's and vendor's old CH dues bill by bill (they can be
+            imported from a spreadsheet) and the cash in hand, then post.</p>
+        </field>
+    </record>
+
+    <record id="action_ch_opening_lines_import" model="ir.actions.act_window">
+        <field name="name">CH Opening Lines</field>
+        <field name="res_model">cc.textile.ch.opening.line</field>
+        <field name="view_mode">list</field>
+    </record>
+</odoo>

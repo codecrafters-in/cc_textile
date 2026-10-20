@@ -180,11 +180,16 @@ class CcTextilePurchaseSmallBillPayableReportHandler(models.AbstractModel):
             for index in range(period_count)
         )
 
-        if current_groupby:
-            grouping_key = SQL("partner_id") if current_groupby == "partner_id" else SQL("move_id")
-            select_grouping_key = SQL("%(grouping_key)s AS grouping_key,", grouping_key=grouping_key)
-            groupby_clause = SQL("GROUP BY %(grouping_key)s", grouping_key=grouping_key)
-            order_clause = SQL("ORDER BY %(grouping_key)s", grouping_key=grouping_key)
+        if current_groupby == "partner_id":
+            select_grouping_key = SQL("partner_id AS grouping_key,")
+            groupby_clause = SQL("GROUP BY partner_id")
+            order_clause = SQL("ORDER BY partner_id")
+        elif current_groupby:
+            # One row per entry *and vendor*: standalone cash bills (no entry) and
+            # opening-balance entries hold many vendors, each belonging under its own vendor.
+            select_grouping_key = SQL("move_id AS grouping_key, partner_id,")
+            groupby_clause = SQL("GROUP BY move_id, partner_id")
+            order_clause = SQL("ORDER BY move_id, partner_id")
         else:
             select_grouping_key = SQL()
             groupby_clause = SQL()
@@ -197,7 +202,7 @@ class CcTextilePurchaseSmallBillPayableReportHandler(models.AbstractModel):
             original_raw AS (
                 SELECT
                     account_move_line.move_id,
-                    ARRAY_AGG(DISTINCT account_move_line.partner_id) FILTER (WHERE account_move_line.partner_id IS NOT NULL) AS partner_ids,
+                    account_move_line.partner_id,
                     ARRAY_AGG(DISTINCT account_move_line.invoice_date) FILTER (WHERE account_move_line.invoice_date IS NOT NULL) AS invoice_dates,
                     ARRAY_AGG(DISTINCT COALESCE(account_move_line.%(aging_date_field)s, account_move_line.date)) AS due_dates,
                     ARRAY_AGG(DISTINCT account_move_line.currency_id) FILTER (WHERE account_move_line.currency_id IS NOT NULL) AS currency_ids,
@@ -224,13 +229,13 @@ class CcTextilePurchaseSmallBillPayableReportHandler(models.AbstractModel):
                     (period_table.date_start IS NULL OR COALESCE(account_move_line.%(aging_date_field)s, account_move_line.date) <= DATE(period_table.date_start))
                     AND (period_table.date_stop IS NULL OR COALESCE(account_move_line.%(aging_date_field)s, account_move_line.date) >= DATE(period_table.date_stop))
                 WHERE %(search_condition)s
-                GROUP BY account_move_line.move_id, period_table.period_index
+                GROUP BY account_move_line.move_id, account_move_line.partner_id, period_table.period_index
                 HAVING ROUND(SUM(%(original_balance)s), %(currency_precision)s) != 0
             ),
             original_by_move AS (
                 SELECT
                     move_id,
-                    partner_ids[1] AS partner_id,
+                    partner_id,
                     invoice_dates[1] AS invoice_date,
                     due_dates[1] AS due_date,
                     currency_ids[1] AS currency_id,
@@ -240,7 +245,7 @@ class CcTextilePurchaseSmallBillPayableReportHandler(models.AbstractModel):
                     MAX(tax_amount) AS tax_amount,
                     %(select_original_period_sums)s
                 FROM original_raw
-                GROUP BY move_id, partner_ids, invoice_dates, due_dates, currency_ids
+                GROUP BY move_id, partner_id, invoice_dates, due_dates, currency_ids
             ),
             small_invoice_remaining AS (
                 SELECT
@@ -275,7 +280,7 @@ class CcTextilePurchaseSmallBillPayableReportHandler(models.AbstractModel):
             small_raw AS (
                 SELECT
                     move_id,
-                    ARRAY_AGG(DISTINCT partner_id) FILTER (WHERE partner_id IS NOT NULL) AS partner_ids,
+                    partner_id,
                     ARRAY_AGG(DISTINCT invoice_date) FILTER (WHERE invoice_date IS NOT NULL) AS invoice_dates,
                     ARRAY_AGG(DISTINCT due_date) FILTER (WHERE due_date IS NOT NULL) AS due_dates,
                     ARRAY_AGG(DISTINCT currency_id) FILTER (WHERE currency_id IS NOT NULL) AS currency_ids,
@@ -287,12 +292,12 @@ class CcTextilePurchaseSmallBillPayableReportHandler(models.AbstractModel):
                     (period_table.date_start IS NULL OR small_invoice_remaining.report_date <= DATE(period_table.date_start))
                     AND (period_table.date_stop IS NULL OR small_invoice_remaining.report_date >= DATE(period_table.date_stop))
                 WHERE ROUND(small_invoice_remaining.remaining_amount, %(currency_precision)s) != 0
-                GROUP BY move_id, period_table.period_index
+                GROUP BY move_id, partner_id, period_table.period_index
             ),
             small_by_move AS (
                 SELECT
                     move_id,
-                    partner_ids[1] AS partner_id,
+                    partner_id,
                     invoice_dates[1] AS invoice_date,
                     due_dates[1] AS due_date,
                     currency_ids[1] AS currency_id,
@@ -302,7 +307,7 @@ class CcTextilePurchaseSmallBillPayableReportHandler(models.AbstractModel):
                     0.0 AS tax_amount,
                     %(select_original_period_sums)s
                 FROM small_raw
-                GROUP BY move_id, partner_ids, invoice_dates, due_dates, currency_ids
+                GROUP BY move_id, partner_id, invoice_dates, due_dates, currency_ids
             ),
             combined_by_move AS (
                 SELECT * FROM original_by_move

@@ -111,8 +111,9 @@ class AccountPaymentRegister(models.TransientModel):
         amount_to_allocate = self.amount
         payments = self.env["cc.textile.small.invoice.payment"]
         method = self._cc_textile_get_small_invoice_payment_method()
-        for invoice in small_invoices:
-            remaining = max(invoice.total_amount - invoice.paid_amount, 0.0)
+        # Oldest bill first, and count deductions already given on each bill.
+        for invoice in small_invoices.sorted(lambda inv: (inv.invoice_date or fields.Date.today(), inv.id)):
+            remaining = max(invoice.remaining_amount, 0.0)
             if float_is_zero(remaining, precision_rounding=invoice.currency_id.rounding):
                 continue
             amount = min(amount_to_allocate, remaining)

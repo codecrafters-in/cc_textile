@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_ch_receipt,cc.textile.ch.receipt,model_cc_textile_ch_receipt,group_ch_accounts,1,1,1,1
+access_ch_receipt_line,cc.textile.ch.receipt.line,model_cc_textile_ch_receipt_line,group_ch_accounts,1,1,1,1
+access_ch_receipt_deduction,cc.textile.ch.receipt.deduction,model_cc_textile_ch_receipt_deduction,group_ch_accounts,1,1,1,1
+access_ch_opening,cc.textile.ch.opening,model_cc_textile_ch_opening,group_ch_accounts,1,1,1,1
+access_ch_opening_line,cc.textile.ch.opening.line,model_cc_textile_ch_opening_line,group_ch_accounts,1,1,1,1
+access_ch_cash_entry,cc.textile.ch.cash.entry,model_cc_textile_ch_cash_entry,group_ch_accounts,1,1,1,1

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_partner_form_ch_books" model="ir.ui.view">
+        <field name="name">res.partner.form.ch.books</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <div name="button_box" position="inside">
+                <button name="action_cc_ch_open_party_ledger" type="object" class="oe_stat_button" icon="fa-balance-scale"
+                        groups="cc_textile_ch_accounting.group_ch_accounts" invisible="parent_id">
+                    <div class="o_field_widget o_stat_info">
+                        <span class="o_stat_value"><field name="cc_ch_total_due" widget="monetary" nolabel="1"/></span>
+                        <span class="o_stat_text">Due WT + CH</span>
+                    </div>
+                </button>
+            </div>
+        </field>
+    </record>
+</odoo>

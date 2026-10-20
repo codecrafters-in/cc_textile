@@ -37,7 +37,7 @@
         </xpath>
 
         <!-- Drop the account module's "Receive invoices" / "Electronic format" block. -->
-        <xpath expr="//t[@t-if='len(invoice_sending_methods) &gt; 1 and invoice_edi_format']" position="replace"/>
+        <xpath expr="//t[starts-with(@t-if, 'len(invoice_sending_methods) &gt; 1 and invoice_edi_format')]" position="replace"/>
         <xpath expr="//div[@t-if='len(invoice_sending_methods) &gt; 1']" position="replace"/>
         <xpath expr="//t[@t-if='invoice_edi_formats']" position="replace"/>
 

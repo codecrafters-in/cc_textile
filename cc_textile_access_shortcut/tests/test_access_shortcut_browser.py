@@ -32,7 +32,7 @@ class TestAccessShortcutBrowser(HttpCase):
         super().setUpClass()
         cls.access_groups = cls.env["res.groups"]
         for xmlid in ACCESS_GROUP_XMLIDS:
-            cls.access_groups |= cls.env.ref(xmlid)
+            cls.access_groups |= cls.env.ref(xmlid, raise_if_not_found=False) or cls.env["res.groups"]
         new_test_user(cls.env, login="cc_shortcut_browser", groups="base.group_user")
         cls.manager = new_test_user(cls.env, login="cc_shortcut_browser_mgr", groups="base.group_user")
         cls.access_groups.write({"user_ids": [Command.link(cls.manager.id)]})

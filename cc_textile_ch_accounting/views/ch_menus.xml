@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ================================================================
+         Actions used only by the menu
+         ================================================================ -->
+    <record id="action_ch_journal_entries" model="ir.actions.act_window">
+        <field name="name">CH Journal Entries</field>
+        <field name="res_model">account.move</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="account.view_move_tree"/>
+        <field name="search_view_id" ref="account.view_account_move_filter"/>
+        <field name="domain">[('cc_textile_is_kachha', '=', True)]</field>
+        <field name="context">{'default_move_type': 'entry', 'search_default_posted': 1}</field>
+    </record>
+
+    <record id="action_ch_journal_items" model="ir.actions.act_window">
+        <field name="name">CH Journal Items</field>
+        <field name="res_model">account.move.line</field>
+        <field name="view_mode">list,pivot,graph,form</field>
+        <field name="domain">[('cc_textile_is_kachha', '=', True), ('display_type', 'not in', ('line_section', 'line_note'))]</field>
+        <field name="context">{'search_default_posted': 1, 'journal_type': 'general'}</field>
+    </record>
+
+    <record id="action_ch_journals" model="ir.actions.act_window">
+        <field name="name">CH Journals</field>
+        <field name="res_model">account.journal</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('cc_textile_is_kachha', '=', True)]</field>
+        <field name="context">{'default_cc_textile_is_kachha': True, 'active_test': False}</field>
+    </record>
+
+    <record id="action_ch_accounts" model="ir.actions.act_window">
+        <field name="name">CH Chart of Accounts</field>
+        <field name="res_model">account.account</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('cc_textile_is_kachha', '=', True)]</field>
+        <field name="context">{'default_cc_textile_is_kachha': True}</field>
+    </record>
+
+    <!-- Statement reports opened directly on the wanted multi-ledger. -->
+    <record id="action_ch_pl_combined" model="ir.actions.server">
+        <field name="name">Profit and Loss (WT + CH)</field>
+        <field name="model_id" ref="account.model_account_report"/>
+        <field name="state">code</field>
+        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.profit_and_loss', ledger='combined', name='Profit and Loss (WT + CH)')</field>
+    </record>
+    <record id="action_ch_pl_kachha" model="ir.actions.server">
+        <field name="name">Profit and Loss (CH only)</field>
+        <field name="model_id" ref="account.model_account_report"/>
+        <field name="state">code</field>
+        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.profit_and_loss', ledger='kachha', name='Profit and Loss (CH only)')</field>
+    </record>
+    <record id="action_ch_bs_combined" model="ir.actions.server">
+        <field name="name">Balance Sheet (WT + CH)</field>
+        <field name="model_id" ref="account.model_account_report"/>
+        <field name="state">code</field>
+        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.balance_sheet', ledger='combined', name='Balance Sheet (WT + CH)')</field>
+    </record>
+    <record id="action_ch_tb_kachha" model="ir.actions.server">
+        <field name="name">Trial Balance (CH only)</field>
+        <field name="model_id" ref="account.model_account_report"/>
+        <field name="state">code</field>
+        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.trial_balance_report', ledger='kachha', name='Trial Balance (CH only)')</field>
+    </record>
+    <record id="action_ch_tb_combined" model="ir.actions.server">
+        <field name="name">Trial Balance (WT + CH)</field>
+        <field name="model_id" ref="account.model_account_report"/>
+        <field name="state">code</field>
+        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.trial_balance_report', ledger='combined', name='Trial Balance (WT + CH)')</field>
+    </record>
+    <record id="action_ch_gl_kachha" model="ir.actions.server">
+        <field name="name">General Ledger (CH only)</field>
+        <field name="model_id" ref="account.model_account_report"/>
+        <field name="state">code</field>
+        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.general_ledger_report', ledger='kachha', name='General Ledger (CH only)')</field>
+    </record>
+
+    <!-- ================================================================
+         CH Books app — laid out like the standard Accounting app:
+         Customers / Vendors / Cash / Accounting / Reporting / Configuration
+         ================================================================ -->
+    <menuitem id="menu_ch_books_root"
+              name="CH Books"
+              web_icon="account,static/description/icon.png"
+              groups="cc_textile_ch_accounting.group_ch_accounts"
+              sequence="46"/>
+
+    <!-- Customers -->
+    <menuitem id="menu_ch_customers" name="Customers" parent="menu_ch_books_root" sequence="10"/>
+    <menuitem id="menu_ch_sales_bills" name="CH Sales Bills" parent="menu_ch_customers" action="action_ch_sales_bills" sequence="10"/>
+    <menuitem id="menu_ch_receipts" name="CH Receipts" parent="menu_ch_customers" action="action_ch_receipt_customer" sequence="20"/>
+
+    <!-- Vendors -->
+    <menuitem id="menu_ch_vendors" name="Vendors" parent="menu_ch_books_root" sequence="20"/>
+    <menuitem id="menu_ch_purchase_bills" name="CH Purchase Bills" parent="menu_ch_vendors" action="action_ch_purchase_bills" sequence="10"/>
+    <menuitem id="menu_ch_vendor_payments" name="CH Vendor Payments" parent="menu_ch_vendors" action="action_ch_receipt_supplier" sequence="20"/>
+    <menuitem id="menu_ch_commission_payouts" name="Agent Commission Payouts" parent="menu_ch_vendors" action="cc_textile_agent_commission.action_agent_commission_payouts" sequence="30"/>
+
+    <!-- Cash -->
+    <menuitem id="menu_ch_cash" name="Cash" parent="menu_ch_books_root" sequence="30"/>
+    <menuitem id="menu_ch_cash_entries" name="Cash Entries" parent="menu_ch_cash" action="action_ch_cash_entry" sequence="10"/>
+    <menuitem id="menu_ch_cash_book_shortcut" name="Cash Book" parent="menu_ch_cash" action="action_ch_cash_book" sequence="20"/>
+
+    <!-- Accounting -->
+    <menuitem id="menu_ch_accounting" name="Accounting" parent="menu_ch_books_root" sequence="40"/>
+    <menuitem id="menu_ch_openings" name="Opening Balances" parent="menu_ch_accounting" action="action_ch_opening" sequence="10"/>
+    <menuitem id="menu_ch_opening_lines" name="Opening Lines (import)" parent="menu_ch_accounting" action="action_ch_opening_lines_import" sequence="15"/>
+    <menuitem id="menu_ch_journal_entries" name="Journal Entries" parent="menu_ch_accounting" action="action_ch_journal_entries" sequence="20"/>
+    <menuitem id="menu_ch_journal_items" name="Journal Items" parent="menu_ch_accounting" action="action_ch_journal_items" sequence="30"/>
+
+    <!-- Reporting -->
+    <menuitem id="menu_ch_reporting" name="Reporting" parent="menu_ch_books_root" sequence="50"/>
+
+    <menuitem id="menu_ch_reporting_statements" name="Statement Reports" parent="menu_ch_reporting" sequence="10"/>
+    <menuitem id="menu_ch_report_pl_combined" name="Profit and Loss (WT + CH)" parent="menu_ch_reporting_statements" action="action_ch_pl_combined" sequence="10"/>
+    <menuitem id="menu_ch_report_pl_kachha" name="Profit and Loss (CH only)" parent="menu_ch_reporting_statements" action="action_ch_pl_kachha" sequence="20"/>
+    <menuitem id="menu_ch_report_bs_combined" name="Balance Sheet (WT + CH)" parent="menu_ch_reporting_statements" action="action_ch_bs_combined" sequence="30"/>
+    <menuitem id="menu_ch_report_tb_combined" name="Trial Balance (WT + CH)" parent="menu_ch_reporting_statements" action="action_ch_tb_combined" sequence="40"/>
+    <menuitem id="menu_ch_report_tb_kachha" name="Trial Balance (CH only)" parent="menu_ch_reporting_statements" action="action_ch_tb_kachha" sequence="50"/>
+
+    <menuitem id="menu_ch_reporting_partners" name="Partner Reports" parent="menu_ch_reporting" sequence="20"/>
+    <menuitem id="menu_ch_report_party_ledger" name="CH Party Ledger" parent="menu_ch_reporting_partners" action="action_ch_party_ledger" sequence="10"/>
+    <menuitem id="menu_ch_report_party_ledger_combined" name="Party Ledger (WT + CH)" parent="menu_ch_reporting_partners" action="action_ch_party_ledger_combined" sequence="20"/>
+    <menuitem id="menu_ch_report_aged_receivable" name="CH Aged Receivable" parent="menu_ch_reporting_partners" action="action_ch_aged_receivable" sequence="30"/>
+    <menuitem id="menu_ch_report_aged_receivable_combined" name="Aged Receivable (WT + CH)" parent="menu_ch_reporting_partners" action="action_ch_aged_receivable_combined" sequence="40"/>
+    <menuitem id="menu_ch_report_aged_payable" name="CH Aged Payable" parent="menu_ch_reporting_partners" action="action_ch_aged_payable" sequence="50"/>
+    <menuitem id="menu_ch_report_aged_payable_combined" name="Aged Payable (WT + CH)" parent="menu_ch_reporting_partners" action="action_ch_aged_payable_combined" sequence="60"/>
+    <menuitem id="menu_ch_report_receivable_split" name="Receivable — WT / CH split" parent="menu_ch_reporting_partners" action="cc_textile_small_bills.action_small_bill_receivable_report" sequence="70"/>
+    <menuitem id="menu_ch_report_payable_split" name="Payable — WT / CH split" parent="menu_ch_reporting_partners" action="cc_textile_purchase_small_bills.action_purchase_small_bill_payable_report" sequence="80"/>
+
+    <menuitem id="menu_ch_reporting_cash" name="Cash &amp; Ledger Reports" parent="menu_ch_reporting" sequence="30"/>
+    <menuitem id="menu_ch_report_cash_book" name="CH Cash Book" parent="menu_ch_reporting_cash" action="action_ch_cash_book" sequence="10"/>
+    <menuitem id="menu_ch_report_cash_book_combined" name="Cash Book (WT + CH)" parent="menu_ch_reporting_cash" action="action_ch_cash_book_combined" sequence="20"/>
+    <menuitem id="menu_ch_report_gl_kachha" name="General Ledger (CH only)" parent="menu_ch_reporting_cash" action="action_ch_gl_kachha" sequence="30"/>
+
+    <!-- Configuration -->
+    <menuitem id="menu_ch_config" name="Configuration" parent="menu_ch_books_root" sequence="90"/>
+    <menuitem id="menu_ch_config_settings" name="Settings" parent="menu_ch_config" action="account.action_account_config" sequence="5"/>
+    <menuitem id="menu_ch_config_accounting" name="Accounting" parent="menu_ch_config" sequence="10"/>
+    <menuitem id="menu_ch_config_accounts" name="CH Chart of Accounts" parent="menu_ch_config_accounting" action="action_ch_accounts" sequence="10"/>
+    <menuitem id="menu_ch_config_journals" name="CH Journals" parent="menu_ch_config_accounting" action="action_ch_journals" sequence="20"/>
+    <menuitem id="menu_ch_config_ledgers" name="Multi-ledgers" parent="menu_ch_config_accounting" action="account.action_account_journal_group_list" sequence="30"/>
+    <menuitem id="menu_ch_config_deduction_types" name="Deduction Types" parent="menu_ch_config_accounting" action="cc_textile_small_bills.action_small_bill_deduction_type" sequence="40"/>
+</odoo>
