@@ -33,6 +33,7 @@ class CcTextileChCashEntry(models.Model):
     _description = "CH Cash Entry"
     _inherit = ["mail.thread"]
     _order = "date desc, id desc"
+    _check_company_auto = True
 
     name = fields.Char(default="/", copy=False, readonly=True)
     date = fields.Date(required=True, default=fields.Date.context_today, tracking=True)
@@ -44,7 +45,8 @@ class CcTextileChCashEntry(models.Model):
         "account.journal",
         string="Cash Book",
         required=True,
-        domain="[('cc_textile_is_kachha', '=', True), ('type', 'in', ('cash', 'bank'))]",
+        domain="[('cc_textile_is_kachha', '=', True), ('type', 'in', ('cash', 'bank')), ('company_id', '=', company_id)]",
+        check_company=True,
         default=lambda self: self.env.company._cc_ch_books().cc_ch_cash_journal_id,
     )
     account_id = fields.Many2one(

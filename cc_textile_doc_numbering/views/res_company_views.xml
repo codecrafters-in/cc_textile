@@ -18,6 +18,16 @@
                         <span class="o_stat_text">Numbering</span>
                     </div>
                 </button>
+                <button name="action_cc_setup_company_books" type="object"
+                        class="oe_stat_button" icon="fa-book"
+                        groups="base.group_system"
+                        invisible="parent_id and not cc_doc_code"
+                        confirm="Create this company's own Sales, Purchases, Miscellaneous and Cash journals and its document numbering? Only what is missing is created.">
+                    <div class="o_stat_info">
+                        <span class="o_stat_text">Set Up</span>
+                        <span class="o_stat_text">Company Books</span>
+                    </div>
+                </button>
             </xpath>
         </field>
     </record>

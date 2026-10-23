@@ -40,39 +40,45 @@
     <!-- Statement reports opened directly on the wanted multi-ledger. -->
     <record id="action_ch_pl_combined" model="ir.actions.server">
         <field name="name">Profit and Loss (WT + CH)</field>
+        <field name="path">ch-profit-and-loss</field>
         <field name="model_id" ref="account.model_account_report"/>
         <field name="state">code</field>
-        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.profit_and_loss', ledger='combined', name='Profit and Loss (WT + CH)')</field>
+        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.profit_and_loss', ledger='combined', name='Profit and Loss (WT + CH)', path='ch-profit-and-loss')</field>
     </record>
     <record id="action_ch_pl_kachha" model="ir.actions.server">
         <field name="name">Profit and Loss (CH only)</field>
+        <field name="path">ch-profit-and-loss-ch</field>
         <field name="model_id" ref="account.model_account_report"/>
         <field name="state">code</field>
-        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.profit_and_loss', ledger='kachha', name='Profit and Loss (CH only)')</field>
+        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.profit_and_loss', ledger='kachha', name='Profit and Loss (CH only)', path='ch-profit-and-loss-ch')</field>
     </record>
     <record id="action_ch_bs_combined" model="ir.actions.server">
         <field name="name">Balance Sheet (WT + CH)</field>
+        <field name="path">ch-balance-sheet</field>
         <field name="model_id" ref="account.model_account_report"/>
         <field name="state">code</field>
-        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.balance_sheet', ledger='combined', name='Balance Sheet (WT + CH)')</field>
+        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.balance_sheet', ledger='combined', name='Balance Sheet (WT + CH)', path='ch-balance-sheet')</field>
     </record>
     <record id="action_ch_tb_kachha" model="ir.actions.server">
         <field name="name">Trial Balance (CH only)</field>
+        <field name="path">ch-trial-balance-ch</field>
         <field name="model_id" ref="account.model_account_report"/>
         <field name="state">code</field>
-        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.trial_balance_report', ledger='kachha', name='Trial Balance (CH only)')</field>
+        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.trial_balance_report', ledger='kachha', name='Trial Balance (CH only)', path='ch-trial-balance-ch')</field>
     </record>
     <record id="action_ch_tb_combined" model="ir.actions.server">
         <field name="name">Trial Balance (WT + CH)</field>
+        <field name="path">ch-trial-balance</field>
         <field name="model_id" ref="account.model_account_report"/>
         <field name="state">code</field>
-        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.trial_balance_report', ledger='combined', name='Trial Balance (WT + CH)')</field>
+        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.trial_balance_report', ledger='combined', name='Trial Balance (WT + CH)', path='ch-trial-balance')</field>
     </record>
     <record id="action_ch_gl_kachha" model="ir.actions.server">
         <field name="name">General Ledger (CH only)</field>
+        <field name="path">ch-general-ledger-ch</field>
         <field name="model_id" ref="account.model_account_report"/>
         <field name="state">code</field>
-        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.general_ledger_report', ledger='kachha', name='General Ledger (CH only)')</field>
+        <field name="code">action = env['account.report']._cc_ch_open_report('account_reports.general_ledger_report', ledger='kachha', name='General Ledger (CH only)', path='ch-general-ledger-ch')</field>
     </record>
 
     <!-- ================================================================

@@ -1,7 +1,7 @@
 {
     "name": "CodeCrafters Textile Purchase Small Bills",
     "summary": "Track small-bill (CH) portions of purchase orders with receipt and vendor payment visibility.",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Inventory/Purchase",
     "author": "CodeCrafters",
     "license": "LGPL-3",
@@ -16,6 +16,7 @@
     "data": [
         "security/purchase_small_bill_groups.xml",
         "security/ir.model.access.csv",
+        "security/purchase_small_bill_rules.xml",
         "views/cc_ch_purchase_reports_menus.xml",
         "data/purchase_small_bill_payable_report.xml",
         "report/purchase_small_bill_statement_report.xml",

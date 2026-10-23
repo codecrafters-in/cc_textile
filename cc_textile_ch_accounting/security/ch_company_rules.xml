@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Multi-company: every register record is visible only inside the company
+         (or companies) the user is working in, like invoices and payments. -->
+    <record id="cc_textile_ch_receipt_company_rule" model="ir.rule">
+        <field name="name">CH Receipt / Payment: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_ch_receipt"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="cc_textile_ch_receipt_line_company_rule" model="ir.rule">
+        <field name="name">CH Receipt Line: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_ch_receipt_line"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="cc_textile_ch_receipt_deduction_company_rule" model="ir.rule">
+        <field name="name">CH Receipt Deduction: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_ch_receipt_deduction"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="cc_textile_ch_opening_company_rule" model="ir.rule">
+        <field name="name">CH Opening: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_ch_opening"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="cc_textile_ch_opening_line_company_rule" model="ir.rule">
+        <field name="name">CH Opening Line: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_ch_opening_line"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="cc_textile_ch_cash_entry_company_rule" model="ir.rule">
+        <field name="name">CH Cash Entry: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_ch_cash_entry"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

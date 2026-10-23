@@ -128,6 +128,7 @@ class CcTextileChOpeningLine(models.Model):
     _order = "opening_id, kind, bill_date, id"
 
     opening_id = fields.Many2one("cc.textile.ch.opening", required=True, ondelete="cascade", index=True)
+    company_id = fields.Many2one(related="opening_id.company_id", store=True, readonly=True, index=True)
     currency_id = fields.Many2one(related="opening_id.currency_id")
     kind = fields.Selection(
         [

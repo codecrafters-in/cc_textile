@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Multi-company: every register record is visible only inside the company
+         (or companies) the user is working in, like invoices and payments. -->
+    <record id="cc_textile_purchase_small_bill_company_rule" model="ir.rule">
+        <field name="name">Purchase Small Bill: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_purchase_small_bill"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="cc_textile_purchase_small_bill_line_company_rule" model="ir.rule">
+        <field name="name">Purchase Small Bill Line: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_purchase_small_bill_line"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="cc_textile_purchase_small_invoice_company_rule" model="ir.rule">
+        <field name="name">Purchase Small Bill Invoice: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_purchase_small_invoice"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="cc_textile_purchase_small_invoice_line_company_rule" model="ir.rule">
+        <field name="name">Purchase Small Bill Invoice Line: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_purchase_small_invoice_line"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="cc_textile_purchase_small_invoice_payment_company_rule" model="ir.rule">
+        <field name="name">Purchase Small Bill Payment: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_purchase_small_invoice_payment"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="cc_textile_purchase_small_invoice_payment_deduction_company_rule" model="ir.rule">
+        <field name="name">Purchase Small Bill Payment Deduction: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_purchase_small_invoice_payment_deduction"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

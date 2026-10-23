@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Multi-company: every register record is visible only inside the company
+         (or companies) the user is working in, like invoices and payments. -->
+    <record id="cc_textile_agent_commission_line_company_rule" model="ir.rule">
+        <field name="name">Agent Commission Line: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_agent_commission_line"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="cc_textile_agent_commission_line_payment_company_rule" model="ir.rule">
+        <field name="name">Agent Commission Payment Snapshot: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_agent_commission_line_payment"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="cc_textile_agent_commission_payout_company_rule" model="ir.rule">
+        <field name="name">Agent Commission Payout: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_agent_commission_payout"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="cc_textile_agent_commission_payout_line_company_rule" model="ir.rule">
+        <field name="name">Agent Commission Payout Line: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_agent_commission_payout_line"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="cc_textile_agent_commission_payout_payment_company_rule" model="ir.rule">
+        <field name="name">Agent Commission Payout Payment: multi-company</field>
+        <field name="model_id" ref="model_cc_textile_agent_commission_payout_payment"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

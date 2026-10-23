@@ -20,9 +20,13 @@ class AccountReport(models.Model):
         return reports
 
     @api.model
-    def _cc_ch_open_report(self, xmlid, partner=None, ledger=None, name=None):
+    def _cc_ch_open_report(self, xmlid, partner=None, ledger=None, name=None, path=None):
         """Client action opening a report, optionally for one partner and/or on
-        one of the CH multi-ledgers ('pakka', 'combined', 'kachha')."""
+        one of the CH multi-ledgers ('pakka', 'combined', 'kachha').
+
+        ``path`` is the path of a stored action reopening the same report: without
+        it the URL only keeps the 'account_report' tag, and a reload (or company
+        switch) opens the client action without any report_id."""
         report = self.env.ref(xmlid)
         action = {
             "type": "ir.actions.client",
@@ -30,6 +34,8 @@ class AccountReport(models.Model):
             "name": name or report.name,
             "context": {"report_id": report.id},
         }
+        if path:
+            action["path"] = path
         options = {}
         if partner:
             options.update({
@@ -130,7 +136,7 @@ class CcChCashBookHandler(models.AbstractModel):
         domain = [("account_id.account_type", "=", "asset_cash")]
         if report.cc_ch_book == "combined":
             companies = self.env["res.company"].browse(report.get_report_company_ids(options))
-            wt_cash = companies.sudo().mapped(lambda company: company._cc_ch_root().cc_ch_wt_cash_account_ids)
+            wt_cash = companies.sudo().cc_ch_wt_cash_account_ids
             domain += ["|", ("account_id.cc_textile_is_kachha", "=", True), ("account_id", "in", wt_cash.ids)]
         else:
             domain += [("account_id.cc_textile_is_kachha", "=", True)]

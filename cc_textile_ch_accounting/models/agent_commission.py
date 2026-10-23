@@ -23,7 +23,7 @@ class AgentCommissionPayout(models.Model):
 
     def _cc_ch_should_book(self):
         self.ensure_one()
-        books = self.company_id._cc_ch_root()
+        books = self.company_id.sudo()
         return (
             books.cc_ch_book_commission
             and self.state in ("confirmed", "partial", "paid")

@@ -387,6 +387,7 @@ class CcTextileChReceiptLine(models.Model):
     _order = "due_date, bill_date, id"
 
     receipt_id = fields.Many2one("cc.textile.ch.receipt", required=True, ondelete="cascade", index=True)
+    company_id = fields.Many2one(related="receipt_id.company_id", store=True, readonly=True, index=True)
     currency_id = fields.Many2one(related="receipt_id.currency_id")
     move_line_id = fields.Many2one("account.move.line", string="Open Item", required=True, ondelete="restrict")
     small_invoice_id = fields.Many2one(
@@ -432,6 +433,7 @@ class CcTextileChReceiptDeduction(models.Model):
     _order = "id"
 
     receipt_id = fields.Many2one("cc.textile.ch.receipt", required=True, ondelete="cascade", index=True)
+    company_id = fields.Many2one(related="receipt_id.company_id", store=True, readonly=True, index=True)
     currency_id = fields.Many2one(related="receipt_id.currency_id")
     type_id = fields.Many2one("cc.textile.small.bill.deduction.type", string="Type", required=True, ondelete="restrict")
     amount = fields.Monetary(required=True, currency_field="currency_id")

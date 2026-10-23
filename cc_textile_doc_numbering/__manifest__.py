@@ -22,7 +22,7 @@ type is configured in one go.  Each prefix stays editable afterwards.
 Everything is opt-in: a company or document type with no configuration row keeps
 Odoo's standard numbering, untouched.
 """,
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Accounting/Accounting",
     "author": "CodeCrafters",
     "license": "LGPL-3",

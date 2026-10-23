@@ -1,6 +1,7 @@
 from odoo import Command, fields
 from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, new_test_user, tagged
+from odoo.tools.safe_eval import safe_eval
 
 
 @tagged("post_install", "-at_install", "cc_textile_ch_accounting")
@@ -421,3 +422,21 @@ class TestChBooks(TransactionCase):
             options = report.get_options(action["params"]["options"])
             self.assertEqual(self.env["account.journal.group"].browse(group_id).cc_ch_role, role)
             self.assertEqual(options["selected_journal_groups"]["id"], group_id)
+
+    def test_report_shortcuts_survive_a_reload(self):
+        """The web client rebuilds the action from the URL on reload or company
+        switch; each shortcut must leave a path that leads back to its report."""
+        shortcuts = self.env["ir.actions.server"].search([("code", "ilike", "_cc_ch_open_report")])
+        self.assertEqual(len(shortcuts), 6)
+        actions = [shortcut.run() for shortcut in shortcuts]
+        actions.append(self.env["res.partner"].create({"name": "Reload Party"}).action_cc_ch_open_party_ledger())
+        for action in actions:
+            self.assertTrue(action.get("path"), action["name"])
+            stored = self.env["ir.actions.actions"].sudo().search([("path", "=", action["path"])])
+            self.assertEqual(len(stored), 1, action["path"])
+            reloaded = self.env[stored.type].browse(stored.id)
+            if reloaded._name == "ir.actions.server":
+                reloaded = reloaded.run()
+            else:
+                reloaded = reloaded._get_action_dict()
+            self.assertEqual(safe_eval(str(reloaded["context"]))["report_id"], action["context"]["report_id"])

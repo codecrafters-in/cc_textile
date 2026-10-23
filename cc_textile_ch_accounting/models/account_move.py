@@ -167,9 +167,11 @@ class AccountMoveLine(models.Model):
     @api.model
     def _cc_ch_open_lines_domain(self, partner, side, company=None):
         """Open CH debtor (side='customer') / creditor (side='supplier') items of a partner."""
-        company = (company or self.env.company)._cc_ch_root()
-        account = company.cc_ch_receivable_account_id if side == "customer" else company.cc_ch_payable_account_id
+        company = company or self.env.company
+        books = company._cc_ch_books()
+        account = books.cc_ch_receivable_account_id if side == "customer" else books.cc_ch_payable_account_id
         return [
+            ("company_id", "=", company.id),
             ("account_id", "=", account.id),
             ("partner_id", "=", partner.commercial_partner_id.id),
             ("parent_state", "=", "posted"),

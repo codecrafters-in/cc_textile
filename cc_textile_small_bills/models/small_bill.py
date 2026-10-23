@@ -234,6 +234,7 @@ class CcTextileSmallBillLine(models.Model):
 
     small_bill_id = fields.Many2one("cc.textile.small.bill", required=True, ondelete="cascade")
     sale_order_id = fields.Many2one(related="small_bill_id.sale_order_id", store=True, readonly=True)
+    company_id = fields.Many2one(related="small_bill_id.company_id", store=True, readonly=True, index=True)
     sale_order_line_id = fields.Many2one("sale.order.line", string="Sale Order Line", required=True, ondelete="restrict")
     product_id = fields.Many2one(related="sale_order_line_id.product_id", store=True, readonly=True)
     product_uom_qty = fields.Float(related="sale_order_line_id.product_uom_qty", string="Quantity", readonly=True)
@@ -291,6 +292,7 @@ class CcTextileSmallBillPayment(models.Model):
 
     small_bill_id = fields.Many2one("cc.textile.small.bill", required=True, ondelete="cascade")
     sale_order_id = fields.Many2one(related="small_bill_id.sale_order_id", store=True, readonly=True)
+    company_id = fields.Many2one(related="small_bill_id.company_id", store=True, readonly=True, index=True)
     currency_id = fields.Many2one(related="small_bill_id.currency_id", readonly=True)
     date = fields.Date(default=fields.Date.context_today, required=True)
     method = fields.Selection(

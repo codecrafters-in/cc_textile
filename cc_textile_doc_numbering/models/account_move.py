@@ -1,8 +1,43 @@
-from odoo import fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import ValidationError
 
 
 class AccountMove(models.Model):
     _inherit = "account.move"
+
+    def _search_default_journal(self):
+        """EXTENDS account.
+
+        A branch can see its parent's journals; once it has a journal of its own for
+        the same type, that one is always the default.
+        """
+        journal = super()._search_default_journal()
+        company = self.company_id or self.env.company
+        if journal and journal.company_id != company and not self.statement_line_ids:
+            own = company._cc_own_journal(journal.type)
+            if own:
+                return own
+        return journal
+
+    @api.constrains("journal_id", "company_id")
+    def _check_cc_own_company_journal(self):
+        """Invoices and bills of a company with its own book stay in that book."""
+        for move in self:
+            journal = move.journal_id
+            if not move.is_invoice(include_receipts=True) or not journal or journal.company_id == move.company_id:
+                continue
+            own = move.company_id._cc_own_journal(journal.type)
+            if own:
+                raise ValidationError(_(
+                    "%(move)s belongs to %(company)s, which keeps its own %(type)s journal "
+                    "%(own)s; it cannot be recorded in %(journal)s of %(other)s.",
+                    move=move.display_name,
+                    company=move.company_id.name,
+                    type=journal.type,
+                    own=own.display_name,
+                    journal=journal.display_name,
+                    other=journal.company_id.name,
+                ))
 
     def _cc_doc_config(self):
         """Numbering line covering this move, or an empty recordset."""

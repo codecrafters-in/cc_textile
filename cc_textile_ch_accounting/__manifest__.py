@@ -3,7 +3,7 @@
     "summary": "Post CH (small bill / kachha) sales, purchases, receipts, deductions, "
     "openings and cash into hidden kachha journals, with party ledger, cash book "
     "and P&L including CH — visible only to the CH Books group.",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.1",
     "category": "Accounting/Accounting",
     "author": "CodeCrafters",
     "license": "LGPL-3",
@@ -12,6 +12,7 @@
         "cc_textile_purchase_small_bills",
         "cc_textile_payment_discount",
         "cc_textile_agent_commission",
+        "cc_textile_doc_numbering",
         "account_reports",
         "account_followup",
         "account_asset",
@@ -20,6 +21,7 @@
         "security/ch_groups.xml",
         "security/ir.model.access.csv",
         "security/ch_rules.xml",
+        "security/ch_company_rules.xml",
         "data/ch_sequences.xml",
         "data/ch_deduction_types.xml",
         "data/ch_reports.xml",

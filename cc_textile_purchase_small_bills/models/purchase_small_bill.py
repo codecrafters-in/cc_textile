@@ -244,6 +244,7 @@ class CcTextilePurchaseSmallBillLine(models.Model):
     _order = "id"
 
     small_bill_id = fields.Many2one("cc.textile.purchase.small.bill", required=True, ondelete="cascade")
+    company_id = fields.Many2one(related="small_bill_id.company_id", store=True, readonly=True, index=True)
     purchase_order_id = fields.Many2one(related="small_bill_id.purchase_order_id", store=True, readonly=True)
     purchase_order_line_id = fields.Many2one(
         "purchase.order.line", string="Purchase Order Line", required=True, ondelete="restrict"

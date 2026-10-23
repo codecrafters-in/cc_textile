@@ -57,12 +57,17 @@ class CcTextileAgent(models.Model):
             if agent.default_commission_percent < 0.0 or agent.default_commission_percent > 100.0:
                 raise ValidationError(_("Default commission must be between 0 and 100."))
 
+    @api.depends_context("company", "allowed_company_ids")
     def _compute_commission_totals(self):
+        # An agent can work for several companies: totals cover the companies in use.
+        companies = self.env.companies
         for agent in self:
-            agent.amount_expected = sum(agent.commission_line_ids.mapped("commission_amount"))
-            agent.amount_to_pay = sum(agent.commission_line_ids.mapped("amount_payable_remaining"))
-            agent.amount_paid = sum(agent.payout_ids.payment_ids.filtered(lambda payment: payment.state == "active").mapped("amount"))
-            agent.payout_count = len(agent.payout_ids)
+            lines = agent.commission_line_ids.filtered(lambda line: line.company_id in companies)
+            payouts = agent.payout_ids.filtered(lambda payout: payout.company_id in companies)
+            agent.amount_expected = sum(lines.mapped("commission_amount"))
+            agent.amount_to_pay = sum(lines.mapped("amount_payable_remaining"))
+            agent.amount_paid = sum(payouts.payment_ids.filtered(lambda payment: payment.state == "active").mapped("amount"))
+            agent.payout_count = len(payouts)
 
     def _cc_textile_rule_rate(self, partner, product):
         self.ensure_one()
@@ -1468,6 +1473,7 @@ class CcTextileAgentCommissionPayoutPayment(models.Model):
     _order = "date desc, id desc"
 
     payout_id = fields.Many2one("cc.textile.agent.commission.payout", required=True, ondelete="cascade", index=True)
+    company_id = fields.Many2one(related="payout_id.company_id", store=True, readonly=True, index=True)
     agent_id = fields.Many2one(related="payout_id.agent_id", store=True, readonly=True)
     currency_id = fields.Many2one(related="payout_id.currency_id", readonly=True)
     date = fields.Date(default=fields.Date.context_today, required=True)

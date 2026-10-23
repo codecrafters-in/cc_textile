@@ -338,6 +338,7 @@ class CcTextileSmallInvoiceLine(models.Model):
     _order = "sequence, id"
 
     small_invoice_id = fields.Many2one("cc.textile.small.invoice", required=True, ondelete="cascade")
+    company_id = fields.Many2one(related="small_invoice_id.company_id", store=True, readonly=True, index=True)
     sequence = fields.Integer(default=10)
     account_move_line_id = fields.Many2one("account.move.line", string="Invoice Line", ondelete="restrict")
     sale_order_line_id = fields.Many2one("sale.order.line", string="Sale Order Line", ondelete="restrict")
@@ -391,6 +392,7 @@ class CcTextileSmallInvoicePayment(models.Model):
         "before numbering was introduced have none.",
     )
     small_invoice_id = fields.Many2one("cc.textile.small.invoice", required=True, ondelete="cascade")
+    company_id = fields.Many2one(related="small_invoice_id.company_id", store=True, readonly=True, index=True)
     account_move_id = fields.Many2one(related="small_invoice_id.account_move_id", store=True, readonly=True)
     sale_order_id = fields.Many2one(related="small_invoice_id.sale_order_id", store=True, readonly=True)
     currency_id = fields.Many2one(related="small_invoice_id.currency_id", readonly=True)
@@ -558,6 +560,7 @@ class CcTextileSmallInvoicePaymentDeduction(models.Model):
     small_invoice_id = fields.Many2one(
         related="payment_id.small_invoice_id", store=True, readonly=True
     )
+    company_id = fields.Many2one(related="payment_id.company_id", store=True, readonly=True, index=True)
     type_id = fields.Many2one(
         "cc.textile.small.bill.deduction.type",
         string="Type",

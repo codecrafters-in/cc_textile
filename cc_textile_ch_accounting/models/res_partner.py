@@ -28,8 +28,10 @@ class ResPartner(models.Model):
         help="Pakka receivable plus CH receivable.",
     )
 
-    @api.depends_context("company")
+    @api.depends_context("company", "allowed_company_ids")
     def _compute_cc_ch_balances(self):
+        # CH Debtors / Creditors belong to the shared chart; the companies in use
+        # decide whose dues are counted.
         root = self.env.company._cc_ch_root()
         receivable = root.cc_ch_receivable_account_id
         payable = root.cc_ch_payable_account_id
@@ -37,6 +39,7 @@ class ResPartner(models.Model):
         if self.ids and (receivable or payable):
             groups = self.env["account.move.line"].sudo()._read_group(
                 [
+                    ("company_id", "in", self.env.companies.ids),
                     ("account_id", "in", (receivable | payable).ids),
                     ("partner_id", "in", self.ids),
                     ("parent_state", "=", "posted"),
@@ -53,18 +56,21 @@ class ResPartner(models.Model):
             partner.cc_ch_payable = -values.get(payable.id, 0.0)
             partner.cc_ch_total_due = partner.credit + partner.cc_ch_receivable
 
-    @api.depends_context("company")
+    @api.depends_context("company", "allowed_company_ids")
     def _credit_debit_get(self):
         """Same as account's, but always WT-only: the standard query bypasses
         record rules, so without this the CH (kachha) dues would leak into Total
-        Receivable / Payable and the credit-limit check for everybody."""
+        Receivable / Payable and the credit-limit check for everybody.
+
+        Also limited to the companies in use instead of the whole company tree:
+        each company keeps its own books, so a branch's dues are not the parent's."""
         if not self.ids:
             self.debit = False
             self.credit = False
             return
         query = self.env["account.move.line"]._search([
             ("parent_state", "=", "posted"),
-            ("company_id", "child_of", self.env.company.root_id.id),
+            ("company_id", "in", self.env.companies.ids),
             ("cc_textile_is_kachha", "=", False),
         ], bypass_access=True)
         self.env["account.move.line"].flush_model(
@@ -110,5 +116,5 @@ class ResPartner(models.Model):
     def action_cc_ch_open_party_ledger(self):
         self.ensure_one()
         return self.env["account.report"]._cc_ch_open_report(
-            "cc_textile_ch_accounting.ch_party_ledger_combined", partner=self
+            "cc_textile_ch_accounting.ch_party_ledger_combined", partner=self, path="ch-party-ledger"
         )

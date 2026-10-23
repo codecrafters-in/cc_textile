@@ -48,7 +48,8 @@ class AccountJournalGroup(models.Model):
             return
         Journal = self.env["account.journal"].sudo().with_context(active_test=False)
         for group in groups:
-            company_domain = [("company_id", "parent_of", group.company_id.id)] if group.company_id else []
+            # Every company of the tree: a branch keeps CH journals of its own.
+            company_domain = [("company_id", "child_of", group.company_id.root_id.id)] if group.company_id else []
             if group.cc_ch_role == "pakka":
                 excluded = Journal.search(company_domain + [("cc_textile_is_kachha", "=", True)])
             elif group.cc_ch_role == "kachha":

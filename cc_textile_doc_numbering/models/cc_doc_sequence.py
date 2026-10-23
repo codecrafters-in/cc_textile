@@ -243,6 +243,41 @@ class CcDocSequence(models.Model):
                 "doc_code": "PPAY",
             }
 
+        # --- CH books documents (cc_textile_ch_accounting) ---
+        if "cc.textile.ch.receipt" in self.env:
+            types["ch_receipt_customer"] = {
+                "label": "CH Customer Receipt",
+                "category": "ch_sale",
+                "engine": ENGINE_IR_SEQUENCE,
+                "seq_code": "cc.textile.ch.receipt.customer",
+                "seq_name": "CH Customer Receipts",
+                "doc_code": "CHR",
+            }
+            types["ch_receipt_supplier"] = {
+                "label": "CH Vendor Payment",
+                "category": "ch_purchase",
+                "engine": ENGINE_IR_SEQUENCE,
+                "seq_code": "cc.textile.ch.receipt.supplier",
+                "seq_name": "CH Vendor Payments",
+                "doc_code": "CHVP",
+            }
+            types["ch_cash_entry"] = {
+                "label": "CH Cash Entry",
+                "category": "other",
+                "engine": ENGINE_IR_SEQUENCE,
+                "seq_code": "cc.textile.ch.cash.entry",
+                "seq_name": "CH Cash Entries",
+                "doc_code": "CHCE",
+            }
+            types["ch_opening"] = {
+                "label": "CH Opening",
+                "category": "other",
+                "engine": ENGINE_IR_SEQUENCE,
+                "seq_code": "cc.textile.ch.opening",
+                "seq_name": "CH Openings",
+                "doc_code": "CHOB",
+            }
+
         # --- Other custom registers ---
         if "cc.textile.agent.commission.payout" in self.env:
             types["agent_payout"] = {

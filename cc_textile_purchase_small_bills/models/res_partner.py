@@ -35,6 +35,8 @@ class ResPartner(models.Model):
             ("partner_id", "child_of", self.commercial_partner_id.id),
             ("state", "!=", "cancelled"),
             ("remaining_amount", ">", 0),
+            # Dues are computed as superuser: keep them to the companies in use.
+            ("company_id", "in", self.env.companies.ids),
         ]
 
     def _cc_textile_outstanding_purchase_small_invoices(self):
@@ -60,7 +62,7 @@ class ResPartner(models.Model):
     def _cc_textile_can_use_purchase_small_bills(self):
         return self.env["res.config.settings"]._cc_textile_purchase_small_bills_enabled()
 
-    @api.depends_context("company")
+    @api.depends_context("company", "allowed_company_ids")
     def _compute_cc_textile_purchase_small_bill_due(self):
         for partner in self:
             invoices = partner.sudo()._cc_textile_outstanding_purchase_small_invoices()
