@@ -512,9 +512,13 @@ class CcTextileAgentCommissionLine(models.Model):
 
     @api.model
     def action_refresh_commission_lines(self):
+        # Lines are looked up in sudo; keep to the companies selected in the
+        # switcher, or the sync would read invoices of companies not selected.
+        company_domain = [] if self.env.su else [("company_id", "in", self.env.companies.ids)]
         existing_invoice_moves = self.sudo().search([
             ("source_type", "=", "invoice"),
             ("account_move_id", "!=", False),
+            *company_domain,
         ]).account_move_id
         invoice_moves = self.env["account.move"].search([
             ("move_type", "=", "out_invoice"),
@@ -526,6 +530,7 @@ class CcTextileAgentCommissionLine(models.Model):
         existing_small_invoices = self.sudo().search([
             ("source_type", "=", "small_invoice"),
             ("small_invoice_id", "!=", False),
+            *company_domain,
         ]).small_invoice_id
         small_invoices = self.env["cc.textile.small.invoice"].search([
             ("state", "in", ("confirmed", "done")),

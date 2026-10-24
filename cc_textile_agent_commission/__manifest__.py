@@ -1,7 +1,7 @@
 {
     "name": "CodeCrafters Textile Agent Commissions",
     "summary": "Track non-accounting agent commissions and batch payouts for textile sales.",
-    "version": "19.0.2.8.1",
+    "version": "19.0.2.8.2",
     "category": "Sales/Sales",
     "author": "CodeCrafters",
     "license": "LGPL-3",

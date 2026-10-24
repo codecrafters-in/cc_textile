@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from odoo import Command, fields
 from odoo.exceptions import UserError
-from odoo.tests import TransactionCase, tagged
+from odoo.tests import TransactionCase, new_test_user, tagged
 
 
 @tagged("post_install", "-at_install", "cc_textile_agent_commission")
@@ -1039,6 +1039,44 @@ class TestAgentCommission(TransactionCase):
         rebuilt = self._standalone_commission_lines(cash_invoice)
         self.assertEqual(len(rebuilt), 1)
         self.assertEqual(rebuilt.base_amount, 600.0)
+
+    def test_refresh_with_one_company_selected(self):
+        """Refreshing from a branch with only that branch selected must not read
+        the parent's invoices (record rules), and must still rebuild the branch."""
+        root = self.env.company
+        branch = self.env["res.company"].create({"name": "Commission Branch", "parent_id": root.id})
+        self.customer.with_company(branch).property_account_receivable_id = (
+            self.customer.with_company(root).property_account_receivable_id
+        )
+        root_invoice = self._create_order()._create_invoices()
+        root_invoice.action_post()
+        branch_invoice = self.env["account.move"].with_company(branch).create({
+            "move_type": "out_invoice",
+            "company_id": branch.id,
+            "partner_id": self.customer.id,
+            "invoice_date": fields.Date.today(),
+            "invoice_line_ids": [Command.create({
+                "name": "Branch sale", "quantity": 1.0, "price_unit": 1000.0, "tax_ids": [Command.clear()],
+            })],
+        })
+        branch_invoice.action_post()
+        self._commission_lines(branch_invoice).unlink()
+        root_line = self._commission_lines(root_invoice)
+
+        user = new_test_user(
+            self.env,
+            login="cc_commission_refresh_user",
+            groups="sales_team.group_sale_manager,account.group_account_invoice,"
+            "cc_textile_agent_commission.group_agent_commission_enabled",
+            company_id=branch.id,
+            company_ids=[Command.set((root | branch).ids)],
+        )
+        self.env["cc.textile.agent.commission.line"].with_user(user).with_context(
+            allowed_company_ids=branch.ids
+        ).action_refresh_commission_lines()
+
+        self.assertAlmostEqual(self._commission_lines(branch_invoice).commission_amount, 20.0, places=2)
+        self.assertEqual(self._commission_lines(root_invoice), root_line)
 
     def test_full_cash_commission_only_on_settled_bill(self):
         # Cash bill 10,000: 9,000 received is not settled; the last 1,000 deducted
