@@ -129,6 +129,33 @@ class TestAgentCommission(TransactionCase):
         self.assertTrue(line.payment_completed)
         self.assertTrue(line.last_payment_date)
 
+    def test_manual_invoice_line_without_product_earns_commission(self):
+        invoice = self.env["account.move"].create({
+            "move_type": "out_invoice",
+            "partner_id": self.customer.id,
+            "invoice_date": fields.Date.today(),
+            "invoice_line_ids": [Command.create({
+                "name": "Gross total typed in by hand",
+                "quantity": 166.0,
+                "price_unit": 289.94,
+                "tax_ids": [Command.clear()],
+            })],
+        })
+        invoice.action_post()
+
+        line = self._commission_lines(invoice)
+        self.assertEqual(len(line), 1)
+        self.assertFalse(line.product_id)
+        self.assertEqual(line.agent_id, self.agent)
+        self.assertEqual(line.commission_percent, 2.0)
+        self.assertAlmostEqual(line.base_amount, 48130.04, places=2)
+        self.assertAlmostEqual(line.commission_amount, 962.6, places=2)
+
+        # Still there after a payment re-syncs the invoice.
+        self._pay_invoice(invoice)
+        self.assertEqual(self._commission_lines(invoice), line)
+        self.assertAlmostEqual(line.commission_payable, 962.6, places=2)
+
     def test_taxed_base_amount_includes_taxes(self):
         tax = self.env["account.tax"].create({
             "name": "Commission GST 5%",

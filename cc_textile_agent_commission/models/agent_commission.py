@@ -562,9 +562,10 @@ class CcTextileAgentCommissionLine(models.Model):
                 "invoice_received_ratio": self._cc_textile_invoice_received_ratio(move),
             }
             valid_source_ids = set()
+            # Lines typed in by hand without a product earn commission too, at
+            # the agent's rate for the customer (product rules cannot apply).
             invoice_lines = move.invoice_line_ids.filtered(
                 lambda line: line.display_type in (False, "product")
-                and line.product_id
             )
             for invoice_line in invoice_lines:
                 values = self._prepare_account_move_line_values(invoice_line, values_common["invoice_paid_ratio"])
