@@ -34,6 +34,9 @@ export class CcTextileBundleComposer extends Component {
             locationWarehouseId: false,
             locationPath: [],
             locationSummary: { product_count: 0, total_qty: 0 },
+            // Extra locations that each get N complete bundles; the main
+            // location keeps the rest. [{key, location_id, bundles}]
+            splits: [],
             purchase: {
                 enabled: false,
                 vendor_id: false,
@@ -630,7 +633,8 @@ export class CcTextileBundleComposer extends Component {
         if (!warehouse) {
             return levels;
         }
-        let parent = warehouse.lot_stock_id;
+        // From the warehouse itself, so a godown next to WH/Stock is offered too.
+        let parent = warehouse.view_location_id || warehouse.lot_stock_id;
         for (let index = 0; index < 6; index++) {
             const options = this.locationOptions(parent);
             if (!options.length) {
@@ -670,16 +674,17 @@ export class CcTextileBundleComposer extends Component {
         const chain = [];
         let current = byId[locationId];
         while (current) {
+            chain.unshift(current);
+            const parentId = current.parent_id;
             const warehouse = this.state.warehouses.find(
-                (w) => w.lot_stock_id === current.id
+                (w) => (w.view_location_id || w.lot_stock_id) === parentId
             );
             if (warehouse) {
                 this.state.locationWarehouseId = warehouse.id;
                 this.state.locationPath = chain.map((location) => location.id);
                 return;
             }
-            chain.unshift(current);
-            current = byId[current.parent_id];
+            current = byId[parentId];
         }
         if (this.state.warehouses.length) {
             this.state.locationWarehouseId = this.state.warehouses[0].id;
@@ -728,6 +733,65 @@ export class CcTextileBundleComposer extends Component {
             const entry = stock[component.variant_id];
             component.qty_at_location = entry ? entry.qty : 0;
         }
+    }
+
+    // ── split over several locations ───────────────────────────────────
+    get splitLocationOptions() {
+        return this.state.locations;
+    }
+    addSplit() {
+        this.state.splits.push({ key: nextId(), location_id: false, bundles: "" });
+    }
+    removeSplit(split) {
+        this.state.splits = this.state.splits.filter((row) => row.key !== split.key);
+    }
+    onSplitLocation(split, ev) {
+        split.location_id = parseInt(ev.target.value) || false;
+    }
+    /** Complete bundles the build will put into stock. */
+    get splitAvailableBundles() {
+        const purchase = this.state.purchase;
+        if (purchase.enabled && purchase.granularity === "bundle") {
+            return this.purchaseBundleQty;
+        }
+        const producible = this.bundleProducibleSets;
+        return producible === null ? 0 : producible;
+    }
+    get splitBundlesTotal() {
+        return this.state.splits.reduce((total, split) => total + this.num(split.bundles), 0);
+    }
+    get splitMainBundles() {
+        return this.splitAvailableBundles - this.splitBundlesTotal;
+    }
+    /** More bundles split than the stock makes (only once stock is entered). */
+    get splitOver() {
+        return this.splitAvailableBundles > 0 && this.splitMainBundles < 0;
+    }
+    get splitsValid() {
+        const used = new Set([this.currentLocationId]);
+        for (const split of this.state.splits) {
+            const bundles = this.num(split.bundles);
+            if (!split.location_id || used.has(split.location_id)) {
+                return false;
+            }
+            if (bundles <= 0 || !Number.isInteger(bundles)) {
+                return false;
+            }
+            used.add(split.location_id);
+        }
+        return this.splitMainBundles >= 0;
+    }
+    get splitSummary() {
+        return this.state.splits
+            .filter((split) => split.location_id && this.num(split.bundles) > 0)
+            .map((split) => {
+                const location = this.locationById[split.location_id];
+                return {
+                    key: split.key,
+                    name: location ? location.complete_name || location.name : "",
+                    bundles: this.num(split.bundles),
+                };
+            });
     }
 
     // ── existing set picker ────────────────────────────────────────────
@@ -1282,6 +1346,9 @@ export class CcTextileBundleComposer extends Component {
             },
             { label: _t("Stock location chosen"), ok: !!this.currentLocationId },
         ];
+        if (this.state.mode !== "edit" && this.state.splits.length) {
+            items.push({ label: _t("Split locations and bundles"), ok: this.splitsValid });
+        }
         if (this.state.purchase.enabled) {
             items.push({ label: _t("Vendor chosen"), ok: !!this.state.purchase.vendor_id });
             const granularity = this.state.purchase.granularity;
@@ -1377,6 +1444,10 @@ export class CcTextileBundleComposer extends Component {
             public_categ_ids: this.state.bundle.public_categ_ids || [],
             publish: !!this.state.bundle.publish,
             location_id: this.currentLocationId || false,
+            location_splits: this.state.mode === "edit" ? [] : this.state.splits.map((split) => ({
+                location_id: split.location_id || false,
+                bundles: this.num(split.bundles),
+            })),
             draft_id: this.state.draftId || false,
             purchase: {
                 enabled: !!purchase.enabled,
@@ -1420,6 +1491,7 @@ export class CcTextileBundleComposer extends Component {
             locationWarehouseId: this.state.locationWarehouseId,
             locationPath: this.state.locationPath,
             locationId: this.currentLocationId || false,
+            splits: this.state.splits,
             purchase: {
                 enabled: this.state.purchase.enabled,
                 vendor_id: this.state.purchase.vendor_id,
@@ -1457,10 +1529,13 @@ export class CcTextileBundleComposer extends Component {
         if (!this.state.sets.length) {
             this.addSet();
         }
-        if (payload.locationWarehouseId) {
+        if (payload.locationId && this.locationById[payload.locationId]) {
+            this.initLocationFromId(payload.locationId);
+        } else if (payload.locationWarehouseId) {
             this.state.locationWarehouseId = payload.locationWarehouseId;
-            this.state.locationPath = payload.locationPath || [];
+            this.state.locationPath = [];
         }
+        this.state.splits = (payload.splits || []).map((split) => ({ ...split, key: nextId() }));
         Object.assign(this.state.purchase, payload.purchase || {});
         for (const setBlock of this.state.sets) {
             for (const component of setBlock.components || []) {
@@ -1606,6 +1681,7 @@ export class CcTextileBundleComposer extends Component {
         this.state.purchase.granularity = "bundle";
         this.state.purchase.bundle_qty = "";
         this.state.purchase.bundle_price = "";
+        this.state.splits = [];
         this.state.sets = [];
         this.addSet();
         this.recomputeTotals();

@@ -1,5 +1,6 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+from odoo.fields import Command
 
 
 class CcTextileBundleComposerInventory(models.TransientModel):
@@ -27,9 +28,13 @@ class CcTextileBundleComposerInventory(models.TransientModel):
         purchase = payload.get('purchase') or {}
         if not purchase.get('enabled'):
             return super()._cc_textile_composer_apply_inventory(build_result, payload)
-        build_result['purchase_order'] = self._cc_textile_composer_apply_purchase(
-            build_result, build_result['stock_plan'], purchase
-        )
+        plan = build_result['stock_plan']
+        purchase_order = self._cc_textile_composer_apply_purchase(build_result, plan, purchase)
+        build_result['purchase_order'] = purchase_order
+        if plan.get('splits'):
+            build_result['split_picking'] = self._cc_textile_composer_transfer_splits(
+                build_result['bundle'], purchase_order, plan
+            )
 
     @api.model
     def _cc_textile_composer_purchase_lines(self, build_result, plan, purchase):
@@ -111,6 +116,54 @@ class CcTextileBundleComposerInventory(models.TransientModel):
         purchase_order.button_confirm()
         self._cc_textile_composer_receive_purchase(purchase_order, location)
         return purchase_order
+
+    @api.model
+    def _cc_textile_composer_transfer_splits(self, bundle, purchase_order, plan):
+        """Move the split bundles out of the main location, where the PO was
+        received, with one validated internal transfer."""
+        location = plan['location'] or self._cc_textile_default_stock_location()
+        received = {}
+        for move in purchase_order.picking_ids.move_ids.filtered(
+            lambda move: move.state == 'done' and move.location_dest_id == location
+        ):
+            received[move.product_id.id] = received.get(move.product_id.id, 0.0) + move.product_qty
+        allocation = self._cc_textile_composer_split_quantities(
+            bundle, received, location, plan['splits']
+        )[1:]
+        warehouse = location.warehouse_id
+        picking_type = warehouse.int_type_id if warehouse else self.env['stock.picking.type'].search([
+            ('code', '=', 'internal'), ('company_id', '=', self.env.company.id),
+        ], limit=1)
+        if not picking_type:
+            raise UserError(_('No internal transfer operation type found to split the stock.'))
+        Picking = self.env['stock.picking']
+        pickings = Picking
+        for destination, quantities in allocation:
+            moves = [
+                Command.create({
+                    'product_id': variant_id,
+                    'product_uom_qty': qty,
+                    'product_uom': self.env['product.product'].browse(variant_id).uom_id.id,
+                    'location_id': location.id,
+                    'location_dest_id': destination.id,
+                })
+                for variant_id, qty in quantities.items() if qty
+            ]
+            if not moves:
+                continue
+            picking = Picking.create({
+                'picking_type_id': picking_type.id,
+                'location_id': location.id,
+                'location_dest_id': destination.id,
+                'origin': bundle.code,
+                'move_ids': moves,
+            })
+            picking.action_confirm()
+            for move in picking.move_ids:
+                move.quantity = move.product_uom_qty
+            picking.with_context(skip_backorder=True).button_validate()
+            pickings |= picking
+        return pickings
 
     @api.model
     def _cc_textile_composer_receive_purchase(self, purchase_order, location):

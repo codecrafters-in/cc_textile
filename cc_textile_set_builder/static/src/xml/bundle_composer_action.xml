@@ -86,6 +86,70 @@
                                     </div>
                                 </div>
                             </div>
+                            <div t-if="state.mode !== 'edit'" class="o_cc_bc_split" t-att-class="{'is-open': state.splits.length}">
+                                <div class="o_cc_bc_split_head">
+                                    <div class="o_cc_bc_split_title">
+                                        <i class="fa fa-random me-2"/>
+                                        <span>Split across locations</span>
+                                        <small t-if="!state.splits.length" class="text-muted ms-2">Optional: send some complete bundles to another godown or rack.</small>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" t-on-click="() => this.addSplit()">
+                                        <i class="fa fa-plus me-1"/>Add location
+                                    </button>
+                                </div>
+                                <t t-if="state.splits.length">
+                                    <div class="o_cc_bc_split_row o_cc_bc_split_main">
+                                        <div class="o_cc_bc_split_loc">
+                                            <i class="fa fa-map-marker me-2"/>
+                                            <span t-esc="currentLocationName"/>
+                                            <span class="o_cc_bc_split_tag">Main</span>
+                                        </div>
+                                        <div class="o_cc_bc_split_qty">
+                                            <span class="o_cc_bc_split_rest" t-att-class="splitOver ? 'text-danger' : ''">
+                                                <t t-if="splitAvailableBundles" t-esc="splitMainBundles"/>
+                                                <t t-else="">—</t>
+                                            </span>
+                                            <span class="o_cc_bc_split_unit">bundles</span>
+                                        </div>
+                                        <div class="o_cc_bc_split_action" title="The main location keeps the rest, loose pieces included"><i class="fa fa-info-circle text-muted"/></div>
+                                    </div>
+                                    <div t-foreach="state.splits" t-as="split" t-key="split.key" class="o_cc_bc_split_row">
+                                        <div class="o_cc_bc_split_loc">
+                                            <select t-on-change="(ev) => this.onSplitLocation(split, ev)"
+                                                    t-att-class="!split.location_id ? 'is-empty' : ''">
+                                                <option value="" t-att-selected="!split.location_id">Choose a location…</option>
+                                                <option t-foreach="splitLocationOptions" t-as="location" t-key="location.id"
+                                                        t-att-value="location.id"
+                                                        t-att-selected="location.id === split.location_id"
+                                                        t-att-disabled="location.id === currentLocationId"
+                                                        t-esc="location.complete_name || location.name"/>
+                                            </select>
+                                        </div>
+                                        <div class="o_cc_bc_split_qty">
+                                            <input type="number" min="1" step="1" placeholder="0" t-model="split.bundles"/>
+                                            <span class="o_cc_bc_split_unit">bundles</span>
+                                        </div>
+                                        <div class="o_cc_bc_split_action">
+                                            <button type="button" class="btn btn-sm btn-light" title="Remove this location"
+                                                    t-on-click="() => this.removeSplit(split)">
+                                                <i class="fa fa-times"/>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="o_cc_bc_split_foot" t-att-class="splitOver ? 'is-over' : ''">
+                                        <t t-if="!splitAvailableBundles">
+                                            <i class="fa fa-info-circle me-1"/>Enter the stock quantities of the garments below to see how many bundles you can split.
+                                        </t>
+                                        <t t-elif="splitOver">
+                                            <i class="fa fa-exclamation-triangle me-1"/>Only <strong t-esc="splitAvailableBundles"/> bundles can be made; you have split <strong t-esc="splitBundlesTotal"/>.
+                                        </t>
+                                        <t t-else="">
+                                            <i class="fa fa-check-circle me-1"/><strong t-esc="splitAvailableBundles"/> bundles in total:
+                                            <t t-esc="splitBundlesTotal"/> split, <t t-esc="splitMainBundles"/> stay in the main location.
+                                        </t>
+                                    </div>
+                                </t>
+                            </div>
                         </div>
 
                         <!-- ── 2 · Garments in this Bundle ────────────── -->
@@ -624,6 +688,7 @@
                                 <div class="o_cc_bc_purchase_note">
                                     <i class="fa fa-check-circle me-1"/>
                                     This will create &amp; receive a purchase order: stock lands in your chosen location with the purchase cost, and the vendor bill stays pending.
+                                    <t t-if="splitSummary.length">The split bundles then move on with one internal transfer.</t>
                                 </div>
                             </t>
                         </div>
@@ -658,6 +723,10 @@
                                 <div class="o_cc_bc_summary_row">
                                     <label>Stock Location</label>
                                     <div t-esc="currentLocationName || '—'"/>
+                                </div>
+                                <div t-foreach="splitSummary" t-as="split" t-key="split.key" class="o_cc_bc_summary_row">
+                                    <label>Split to</label>
+                                    <div><t t-esc="split.name"/>: <t t-esc="split.bundles"/> bundles</div>
                                 </div>
                                 <hr/>
                                 <div class="o_cc_bc_summary_row">

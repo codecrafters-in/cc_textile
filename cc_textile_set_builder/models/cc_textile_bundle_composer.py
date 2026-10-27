@@ -1,6 +1,7 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 from odoo.fields import Command
+from odoo.tools import float_compare
 
 
 class CcTextileBundleComposer(models.TransientModel):
@@ -124,7 +125,8 @@ class CcTextileBundleComposer(models.TransientModel):
 
         Locations carry ``parent_id`` so the client builds the warehouse ->
         godown -> rack drill-down itself (same payload idea as the tablet
-        internal-transfer bootstrap).
+        internal-transfer bootstrap). The drill-down starts at the warehouse's
+        view location, so a godown created next to WH/Stock is offered too.
         """
         company = self.env.company
         warehouses = self.env['stock.warehouse'].search([('company_id', '=', company.id)])
@@ -135,7 +137,8 @@ class CcTextileBundleComposer(models.TransientModel):
         return (
             [
                 {'id': warehouse.id, 'name': warehouse.name,
-                 'lot_stock_id': warehouse.lot_stock_id.id}
+                 'lot_stock_id': warehouse.lot_stock_id.id,
+                 'view_location_id': warehouse.view_location_id.id}
                 for warehouse in warehouses
             ],
             [
@@ -675,7 +678,89 @@ class CcTextileBundleComposer(models.TransientModel):
         purchase order when the purchase toggle is on.
         """
         plan = build_result['stock_plan']
-        self._cc_textile_apply_stock(plan['qty_by_variant'], plan['location'])
+        if not plan.get('splits'):
+            self._cc_textile_apply_stock(plan['qty_by_variant'], plan['location'])
+            return
+        for location, qty_by_variant in self._cc_textile_composer_split_quantities(
+            build_result['bundle'], plan['qty_by_variant'], plan['location'], plan['splits']
+        ):
+            self._cc_textile_apply_stock(qty_by_variant, location)
+
+    # ------------------------------------------------------------------
+    # Splitting the stock over several locations
+    # ------------------------------------------------------------------
+    @api.model
+    def _cc_textile_composer_resolve_splits(self, splits, main_location):
+        """``[{'location_id', 'bundles'}]`` from the screen -> ``[(location, bundles)]``.
+
+        Each row sends that many complete bundles to its location; the main
+        location keeps everything else.
+        """
+        result = []
+        seen = {main_location.id}
+        for row in splits or []:
+            bundles = float(row.get('bundles') or 0)
+            if not row.get('location_id') and not bundles:
+                continue
+            location = self.env['stock.location'].browse(row.get('location_id') or 0).exists()
+            if not location or location.usage != 'internal':
+                raise UserError(_('Choose an internal stock location on every split row.'))
+            if location.id in seen:
+                raise UserError(_(
+                    '%s is used twice. Each location can appear only once in the split.',
+                    location.display_name,
+                ))
+            if bundles <= 0 or bundles != int(bundles):
+                raise UserError(_(
+                    'Enter a whole number of bundles for %s.', location.display_name,
+                ))
+            seen.add(location.id)
+            result.append((location, int(bundles)))
+        return result
+
+    @api.model
+    def _cc_textile_bundle_pieces_per_unit(self, bundle):
+        """Garment pieces that make ONE bundle: ``{variant_id: qty}``, through
+        every nested kit (bundle -> sets -> pieces)."""
+        pieces = {}
+        if not bundle.bom_id or not bundle.product_id:
+            return pieces
+        _boms, lines = bundle.bom_id.explode(bundle.product_id, 1.0)
+        for line, data in lines:
+            product = line.product_id
+            pieces[product.id] = pieces.get(product.id, 0.0) + data['qty']
+        return pieces
+
+    @api.model
+    def _cc_textile_composer_split_quantities(self, bundle, qty_by_variant, main_location, splits):
+        """``[(location, {variant_id: qty})]``, main location first.
+
+        Each split location gets exactly ``bundles x pieces-per-bundle`` of
+        every piece; the main location keeps the rest, loose pieces included.
+        """
+        per_bundle = self._cc_textile_bundle_pieces_per_unit(bundle)
+        remaining = dict(qty_by_variant)
+        moved = []
+        for location, bundles in splits:
+            quantities = {}
+            for variant_id, per_unit in per_bundle.items():
+                needed = per_unit * bundles
+                available = remaining.get(variant_id, 0.0)
+                if float_compare(needed, available, precision_digits=4) > 0:
+                    raise UserError(_(
+                        'Not enough %(piece)s for %(bundles)s bundles in %(location)s: '
+                        '%(needed)s needed, %(available)s left.',
+                        piece=self.env['product.product'].browse(variant_id).display_name,
+                        bundles=bundles,
+                        location=location.display_name,
+                        needed=needed,
+                        available=available,
+                    ))
+                remaining[variant_id] = available - needed
+                quantities[variant_id] = needed
+            moved.append((location, quantities))
+        main = {variant_id: qty for variant_id, qty in remaining.items() if qty}
+        return [(main_location, main)] + moved
 
     @api.model
     def _cc_textile_composer_finalize(self, build_result, payload):
@@ -850,6 +935,7 @@ class CcTextileBundleComposer(models.TransientModel):
         if not sets:
             raise UserError(_('Add at least one set to the bundle.'))
         location = self._cc_textile_composer_resolve_location(payload.get('location_id'))
+        splits = self._cc_textile_composer_resolve_splits(payload.get('location_splits'), location)
 
         Bundle = self.env['cc.textile.bundle']
         ctx = self._cc_textile_composer_new_build_ctx()
@@ -923,6 +1009,8 @@ class CcTextileBundleComposer(models.TransientModel):
                 'qty_by_variant': ctx['qty_by_variant'],
                 'cost_by_variant': ctx['cost_by_variant'],
                 'location': location,
+                # [(location, bundles)] sent away from the main location.
+                'splits': splits,
             },
         }
 
