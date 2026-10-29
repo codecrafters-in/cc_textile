@@ -13,6 +13,8 @@
                 <field name="amount" sum="Total"/>
                 <field name="deduction_total" sum="Total"/>
                 <field name="settled_total" sum="Total"/>
+                <field name="advance_used" sum="Total" optional="hide"/>
+                <field name="difference" string="Advance Kept" sum="Total" optional="show"/>
                 <field name="reference" optional="hide"/>
                 <field name="state" widget="badge" decoration-success="state == 'posted'" decoration-info="state == 'draft'"/>
             </list>
@@ -46,6 +48,7 @@
                     <group>
                         <group>
                             <field name="partner_id" readonly="state != 'draft'"/>
+                            <field name="open_total" invisible="state != 'draft' or not partner_id"/>
                             <field name="date" readonly="state != 'draft'"/>
                             <field name="method" readonly="state != 'draft'"/>
                             <field name="journal_id" readonly="state != 'draft'" options="{'no_create': True}"/>
@@ -56,22 +59,24 @@
                         <group>
                             <field name="amount" readonly="state != 'draft'"/>
                             <field name="deduction_total"/>
+                            <field name="advance_used" invisible="not advance_used"/>
                             <field name="settled_total"/>
                             <field name="allocated_total"/>
-                            <field name="difference" decoration-danger="difference != 0"/>
+                            <field name="difference" decoration-danger="difference &lt; 0" decoration-info="difference &gt; 0"/>
                             <field name="reference" readonly="state != 'draft'"/>
                         </group>
                     </group>
                     <notebook>
-                        <page string="Bills" name="bills">
+                        <page string="Bills &amp; Advances" name="bills">
                             <field name="line_ids" readonly="state != 'draft'">
-                                <list editable="bottom" create="0">
+                                <list editable="bottom" create="0" decoration-info="is_advance">
                                     <field name="bill_ref"/>
+                                    <field name="is_advance" readonly="1" optional="show"/>
                                     <field name="bill_date"/>
                                     <field name="due_date" optional="show"/>
-                                    <field name="original_amount" sum="Total"/>
-                                    <field name="open_amount" sum="Total"/>
-                                    <field name="allocated_amount" sum="Total"/>
+                                    <field name="original_amount"/>
+                                    <field name="open_amount"/>
+                                    <field name="allocated_amount" string="Allocate / Adjust"/>
                                     <field name="move_line_id" column_invisible="1"/>
                                     <field name="currency_id" column_invisible="1"/>
                                     <button name="action_allocate_full" type="object" string="Full" icon="fa-check"/>
@@ -145,7 +150,8 @@
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">Receive a CH payment</p>
             <p>One receipt can settle several CH bills and opening dues of a customer,
-            with vatav, kasar, discount and other deductions.</p>
+            with vatav, kasar, discount and other deductions. Money beyond the bills
+            is kept as the customer's advance and can be adjusted against later bills.</p>
         </field>
     </record>
 

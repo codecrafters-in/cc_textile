@@ -3,7 +3,7 @@
     "summary": "Post CH (small bill / kachha) sales, purchases, receipts, deductions, "
     "openings and cash into hidden kachha journals, with party ledger, cash book "
     "and P&L including CH — visible only to the CH Books group.",
-    "version": "19.0.1.1.1",
+    "version": "19.0.1.2.0",
     "category": "Accounting/Accounting",
     "author": "CodeCrafters",
     "license": "LGPL-3",

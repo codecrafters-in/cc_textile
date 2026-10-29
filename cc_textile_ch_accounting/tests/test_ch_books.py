@@ -239,6 +239,123 @@ class TestChBooks(TransactionCase):
         self.assertEqual((bill_1 | bill_2).mapped("state"), ["done", "done"])
 
     # ------------------------------------------------------------------
+    # Advances
+    # ------------------------------------------------------------------
+    def _receipt(self, amount, partner=None, partner_type="customer", **vals):
+        receipt = self.env["cc.textile.ch.receipt"].create({
+            "partner_type": partner_type,
+            "partner_id": (partner or self.partner).id,
+            "date": "2026-06-15",
+            "method": "cash",
+            "amount": amount,
+            **vals,
+        })
+        receipt.action_load_bills()
+        receipt.action_auto_allocate()
+        return receipt
+
+    def _advance_lines(self, partner=None):
+        return self._lines(self.books.cc_ch_receivable_account_id, partner or self.partner).filtered("cc_ch_is_advance")
+
+    def test_extra_cash_on_an_opening_is_kept_as_advance(self):
+        opening = self.env["cc.textile.ch.opening"].create({
+            "date": "2026-04-01",
+            "line_ids": [Command.create({"kind": "receivable", "partner_id": self.partner.id, "amount": 100000.0})],
+        })
+        opening.action_post()
+        receipt = self._receipt(102000.0)
+        self.assertEqual(receipt.allocated_total, 100000.0)
+        self.assertEqual(receipt.difference, 2000.0)
+        receipt.action_post()
+
+        self.assertEqual(receipt.state, "posted")
+        self.assertEqual(self._fresh(self.partner).cc_ch_receivable, -2000.0)
+        move = receipt.move_id
+        self.assertEqual(move.line_ids.filtered(lambda l: l.account_id == self.books.cc_ch_cash_account_id).debit, 102000.0)
+        advance = move.line_ids.filtered("cc_ch_is_advance")
+        self.assertEqual((advance.credit, advance.amount_residual), (2000.0, -2000.0))
+        due = opening.move_id.line_ids.filtered(lambda l: l.account_id == self.books.cc_ch_receivable_account_id)
+        self.assertTrue(due.reconciled)
+
+    def test_advance_without_any_bill(self):
+        receipt = self._receipt(5000.0)
+        self.assertFalse(receipt.line_ids)
+        receipt.action_post()
+        self.assertEqual(self._fresh(self.partner).cc_ch_receivable, -5000.0)
+        self.assertEqual(self._advance_lines().credit, 5000.0)
+
+    def test_advance_pays_later_bills(self):
+        advance_receipt = self._receipt(2000.0)
+        advance_receipt.action_post()
+        bill = self._ch_bill(ch_amount=2500.0, total=5000.0)
+
+        receipt = self._receipt(500.0)
+        advance_line = receipt.line_ids.filtered("is_advance")
+        self.assertEqual((advance_line.open_amount, advance_line.allocated_amount), (2000.0, 2000.0))
+        self.assertEqual(receipt.line_ids.filtered(lambda l: not l.is_advance).allocated_amount, 2500.0)
+        self.assertEqual((receipt.advance_used, receipt.settled_total, receipt.difference), (2000.0, 2500.0, 0.0))
+        receipt.action_post()
+
+        self.assertEqual(bill.state, "done")
+        self.assertEqual(sum(bill.payment_ids.mapped("settled_amount")), 2500.0)
+        self.assertEqual(self._fresh(self.partner).cc_ch_receivable, 0.0)
+        self.assertTrue(advance_receipt.move_id.line_ids.filtered("cc_ch_is_advance").reconciled)
+        cash = receipt.move_id.line_ids.filtered(lambda l: l.account_id == self.books.cc_ch_cash_account_id)
+        self.assertEqual(cash.debit, 500.0)
+
+    def test_part_of_an_advance_and_cancelling(self):
+        advance_receipt = self._receipt(2000.0)
+        advance_receipt.action_post()
+        bill = self._ch_bill(ch_amount=400.0)
+
+        action = bill.action_cc_ch_receive_payment()
+        receipt = self.env["cc.textile.ch.receipt"].browse(action["res_id"])
+        self.assertEqual(receipt.amount, 0.0)
+        self.assertEqual(receipt.advance_used, 400.0)
+        receipt.action_post()
+        self.assertEqual(bill.state, "done")
+        self.assertEqual(self._fresh(self.partner).cc_ch_receivable, -1600.0)
+        advance = advance_receipt.move_id.line_ids.filtered("cc_ch_is_advance")
+        self.assertEqual(advance.amount_residual, -1600.0)
+
+        # The used advance cannot disappear under the receipt that used it.
+        with self.assertRaisesRegex(UserError, "already adjusted"):
+            advance_receipt.action_cancel()
+        receipt.action_cancel()
+        self.assertEqual(bill.state, "confirmed")
+        self.assertEqual(advance.amount_residual, -2000.0)
+        advance_receipt.action_cancel()
+        self.assertEqual(self._fresh(self.partner).cc_ch_receivable, 400.0)
+
+    def test_advance_needs_the_bills_paid_in_full(self):
+        self._ch_bill(ch_amount=400.0)
+        self._ch_bill(ch_amount=300.0)
+        receipt = self._receipt(800.0)
+        self.assertEqual(receipt.difference, 100.0)
+        receipt.line_ids[1].allocated_amount = 100.0
+        with self.assertRaisesRegex(UserError, "Settle the open bills in full"):
+            receipt.action_post()
+
+        # Extra money needs no deduction.
+        receipt = self._receipt(800.0, deduction_ids=[Command.create({"type_id": self.kasar.id, "amount": 10.0})])
+        with self.assertRaisesRegex(UserError, "left over"):
+            receipt.action_post()
+
+    def test_allocating_more_than_received_is_refused(self):
+        self._ch_bill(ch_amount=400.0)
+        receipt = self._receipt(100.0)
+        receipt.line_ids.allocated_amount = 400.0
+        with self.assertRaisesRegex(UserError, "only 100.00 is settled"):
+            receipt.action_post()
+
+    def test_vendor_advance(self):
+        vendor_payment = self._receipt(600.0, partner=self.vendor, partner_type="supplier")
+        vendor_payment.action_post()
+        self.assertEqual(self._fresh(self.vendor).cc_ch_payable, -600.0)
+        advance = vendor_payment.move_id.line_ids.filtered("cc_ch_is_advance")
+        self.assertEqual((advance.account_id, advance.debit), (self.books.cc_ch_payable_account_id, 600.0))
+
+    # ------------------------------------------------------------------
     # Cash book
     # ------------------------------------------------------------------
     def test_cash_entries(self):

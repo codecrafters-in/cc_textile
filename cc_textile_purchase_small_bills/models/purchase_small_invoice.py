@@ -257,9 +257,11 @@ class CcTextilePurchaseSmallInvoice(models.Model):
             invoice.deduction_amount = deduction
             invoice.settled_amount = settled
             invoice.remaining_amount = max(total - settled, 0.0)
-            if float_is_zero(settled, precision_rounding=invoice.currency_id.rounding):
+            # A bill not yet tied to its invoice / order has no currency of its own.
+            rounding = (invoice.currency_id or invoice.env.company.currency_id).rounding
+            if float_is_zero(settled, precision_rounding=rounding):
                 invoice.payment_state = "not_paid"
-            elif float_compare(settled, total, precision_rounding=invoice.currency_id.rounding) >= 0:
+            elif float_compare(settled, total, precision_rounding=rounding) >= 0:
                 invoice.payment_state = "paid"
             else:
                 invoice.payment_state = "partial"

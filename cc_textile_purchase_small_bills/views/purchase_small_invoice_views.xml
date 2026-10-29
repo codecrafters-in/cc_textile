@@ -4,7 +4,7 @@
         <field name="name">cc.textile.purchase.small.invoice.list</field>
         <field name="model">cc.textile.purchase.small.invoice</field>
         <field name="arch" type="xml">
-            <list string="Purchase Small Bills" decoration-muted="state == 'cancelled'" decoration-success="state == 'done'">
+            <list string="Purchase Small Bills" create="0" decoration-muted="state == 'cancelled'" decoration-success="state == 'done'">
                 <field name="name"/>
                 <field name="invoice_date"/>
                 <field name="cc_textile_is_standalone" optional="hide"/>
@@ -25,7 +25,7 @@
         <field name="name">cc.textile.purchase.small.invoice.form</field>
         <field name="model">cc.textile.purchase.small.invoice</field>
         <field name="arch" type="xml">
-            <form string="Purchase Small Bill">
+            <form string="Purchase Small Bill" create="0">
                 <header>
                     <button name="action_register_payment" string="Register Payment" type="object" class="btn-primary" invisible="state != 'confirmed'"/>
                     <field name="state" widget="statusbar" statusbar_visible="confirmed,done"/>

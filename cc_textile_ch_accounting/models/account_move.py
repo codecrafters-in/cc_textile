@@ -163,6 +163,12 @@ class AccountMoveLine(models.Model):
         groups="cc_textile_ch_accounting.group_ch_accounts",
         help="Commission payout this CH Creditors item belongs to; used to match payments to it.",
     )
+    cc_ch_is_advance = fields.Boolean(
+        string="CH Advance",
+        copy=False,
+        groups="cc_textile_ch_accounting.group_ch_accounts",
+        help="Advance kept on a CH receipt / payment, or the adjustment of one against bills.",
+    )
 
     @api.model
     def _cc_ch_open_lines_domain(self, partner, side, company=None):

@@ -49,7 +49,8 @@ class CcTextileChSync(models.AbstractModel):
         }
         if line.get("date_maturity"):
             vals["date_maturity"] = line["date_maturity"]
-        for key in ("cc_ch_small_invoice_id", "cc_ch_purchase_small_invoice_id", "cc_ch_commission_payout_id"):
+        for key in ("cc_ch_small_invoice_id", "cc_ch_purchase_small_invoice_id", "cc_ch_commission_payout_id",
+                    "cc_ch_is_advance"):
             if line.get(key):
                 vals[key] = line[key]
         if line["account"].account_type in ("asset_receivable", "liability_payable"):

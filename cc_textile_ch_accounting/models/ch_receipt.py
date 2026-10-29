@@ -26,7 +26,10 @@ SIDES = {
 
 class CcTextileChReceipt(models.Model):
     """One CH receipt (customer) or CH payment (vendor) settling any number of open
-    CH bills and opening dues of one party, with vatav / kasar / discount… deductions."""
+    CH bills and opening dues of one party, with vatav / kasar / discount… deductions.
+
+    Money beyond the bills is kept as the party's advance; open advances are
+    loaded with the bills and can be adjusted against them."""
 
     _name = "cc.textile.ch.receipt"
     _description = "CH Receipt / Vendor Payment"
@@ -72,12 +75,15 @@ class CcTextileChReceipt(models.Model):
     deduction_ids = fields.One2many("cc.textile.ch.receipt.deduction", "receipt_id", string="Deductions", copy=True)
     line_ids = fields.One2many("cc.textile.ch.receipt.line", "receipt_id", string="Bills", copy=False)
     deduction_total = fields.Monetary(compute="_compute_totals", store=True, currency_field="currency_id")
+    advance_used = fields.Monetary(compute="_compute_totals", store=True, currency_field="currency_id",
+                                   string="Advance Adjusted", help="Earlier advances of the party used for these bills.")
     settled_total = fields.Monetary(compute="_compute_totals", store=True, currency_field="currency_id",
-                                    string="Total Settled", help="Cash / amount plus deductions.")
+                                    string="Total Settled", help="Cash / amount plus deductions and adjusted advances.")
     allocated_total = fields.Monetary(compute="_compute_totals", store=True, currency_field="currency_id",
                                       string="Allocated to Bills")
     difference = fields.Monetary(compute="_compute_totals", store=True, currency_field="currency_id",
-                                 string="Not Allocated")
+                                 string="Kept as Advance",
+                                 help="Money beyond the bills; it stays with the party as an advance.")
     open_total = fields.Monetary(compute="_compute_open_total", currency_field="currency_id", string="Party Due")
     state = fields.Selection(
         [("draft", "Draft"), ("posted", "Posted"), ("cancelled", "Cancelled")],
@@ -97,18 +103,21 @@ class CcTextileChReceipt(models.Model):
         for receipt in self:
             receipt.journal_id = receipt.company_id._cc_ch_journal_for_method(receipt.method)
 
-    @api.depends("amount", "deduction_ids.amount", "line_ids.allocated_amount", "line_ids.open_amount")
+    @api.depends("amount", "deduction_ids.amount", "line_ids.allocated_amount", "line_ids.open_amount", "line_ids.is_advance")
     def _compute_totals(self):
         for receipt in self:
+            advances = receipt.line_ids.filtered("is_advance")
             receipt.deduction_total = sum(receipt.deduction_ids.mapped("amount"))
-            receipt.settled_total = receipt.amount + receipt.deduction_total
-            receipt.allocated_total = sum(receipt.line_ids.mapped("allocated_amount"))
+            receipt.advance_used = sum(advances.mapped("allocated_amount"))
+            receipt.settled_total = receipt.amount + receipt.deduction_total + receipt.advance_used
+            receipt.allocated_total = sum((receipt.line_ids - advances).mapped("allocated_amount"))
             receipt.difference = receipt.settled_total - receipt.allocated_total
 
-    @api.depends("line_ids.open_amount")
+    @api.depends("line_ids.open_amount", "line_ids.is_advance")
     def _compute_open_total(self):
         for receipt in self:
-            receipt.open_total = sum(receipt.line_ids.mapped("open_amount"))
+            advances = receipt.line_ids.filtered("is_advance")
+            receipt.open_total = sum((receipt.line_ids - advances).mapped("open_amount")) - sum(advances.mapped("open_amount"))
 
     # ------------------------------------------------------------------
     # Bills
@@ -121,10 +130,9 @@ class CcTextileChReceipt(models.Model):
         if not self.partner_id:
             return self.env["account.move.line"]
         domain = self.env["account.move.line"]._cc_ch_open_lines_domain(self.partner_id, self.partner_type, self.company_id)
-        sign = 1 if self.partner_type == "customer" else -1
-        lines = self.env["account.move.line"].sudo().search(domain, order="date_maturity, date, id")
-        # Bills / openings only (debit for customers, credit for vendors); advances stay out.
-        return lines.filtered(lambda line: sign * line.amount_residual > 0)
+        # Bills and opening dues (debit for customers, credit for vendors) and
+        # advances (the other side).
+        return self.env["account.move.line"].sudo().search(domain, order="date_maturity, date, id")
 
     def action_load_bills(self):
         for receipt in self:
@@ -136,15 +144,26 @@ class CcTextileChReceipt(models.Model):
         return True
 
     def action_auto_allocate(self):
-        """Allocate cash + deductions to the oldest bills first."""
+        """Allocate cash + deductions to the oldest bills first. Open advances
+        cover what the cash does not, oldest first; cash beyond the bills stays
+        as a new advance."""
         for receipt in self:
             if receipt.state != "draft":
                 raise UserError(_("Only draft receipts can be changed."))
             if not receipt.line_ids:
                 receipt.action_load_bills()
-            remaining = receipt.settled_total
             rounding = receipt.currency_id.rounding
-            for line in receipt.line_ids.sorted(lambda l: (l.due_date or l.bill_date or fields.Date.today(), l.bill_date or fields.Date.today(), l.id)):
+            lines = receipt.line_ids.sorted(lambda l: (l.due_date or l.bill_date or fields.Date.today(), l.bill_date or fields.Date.today(), l.id))
+            advances = lines.filtered("is_advance")
+            bills = lines - advances
+            money = receipt.amount + receipt.deduction_total
+            needed = sum(bills.mapped("open_amount")) - money
+            for line in advances:
+                allocation = min(needed, line.open_amount) if needed > 0 else 0.0
+                line.allocated_amount = float_round(allocation, precision_rounding=rounding)
+                needed -= line.allocated_amount
+            remaining = money + sum(advances.mapped("allocated_amount"))
+            for line in bills:
                 allocation = min(remaining, line.open_amount) if remaining > 0 else 0.0
                 line.allocated_amount = float_round(allocation, precision_rounding=rounding)
                 remaining -= line.allocated_amount
@@ -171,6 +190,7 @@ class CcTextileChReceipt(models.Model):
         return receipts
 
     def _cc_ch_check_postable(self):
+        """Returns the receipt lines that take part (bills and advances)."""
         self.ensure_one()
         rounding = self.currency_id.rounding
         if self.state != "draft":
@@ -180,15 +200,35 @@ class CcTextileChReceipt(models.Model):
         if any(float_compare(d.amount, 0.0, precision_rounding=rounding) <= 0 for d in self.deduction_ids):
             raise ValidationError(_("Each deduction must be greater than zero."))
         lines = self.line_ids.filtered(lambda l: not float_is_zero(l.allocated_amount, precision_rounding=rounding))
-        if not lines:
-            raise UserError(_("Allocate the amount to at least one bill."))
+        bill_lines = lines.filtered(lambda l: not l.is_advance)
         if float_compare(self.settled_total, 0.0, precision_rounding=rounding) <= 0:
             raise UserError(_("Enter an amount or at least one deduction."))
-        if float_compare(self.allocated_total, self.settled_total, precision_rounding=rounding) != 0:
+        if self.deduction_ids and not bill_lines:
+            raise UserError(_("Deductions need at least one bill to settle."))
+        if float_compare(self.difference, 0.0, precision_rounding=rounding) < 0:
             raise UserError(_(
-                "Cash plus deductions (%(settled).2f) must equal the amount allocated to bills (%(allocated).2f).",
+                "The bills are allocated %(allocated).2f but only %(settled).2f is settled "
+                "(cash, deductions and adjusted advances).",
                 settled=self.settled_total, allocated=self.allocated_total,
             ))
+        if float_compare(self.difference, 0.0, precision_rounding=rounding) > 0:
+            # Extra money becomes an advance only once the bills on the receipt
+            # are paid in full, and only out of fresh cash.
+            short = (self.line_ids - self.line_ids.filtered("is_advance")).filtered(
+                lambda l: float_compare(l.allocated_amount, l.open_amount, precision_rounding=rounding) < 0
+            )
+            if short:
+                raise UserError(_(
+                    "%(extra).2f is not allocated. Settle the open bills in full first (%(bills)s), "
+                    "or remove the bills you are not paying from the receipt; the rest is then kept as advance.",
+                    extra=self.difference, bills=", ".join(short.mapped("bill_ref")),
+                ))
+            if self.deduction_ids or not float_is_zero(self.advance_used, precision_rounding=rounding):
+                raise UserError(_(
+                    "%(extra).2f is left over after the bills, so no deduction or earlier advance "
+                    "is needed: remove them and the extra cash is kept as advance.",
+                    extra=self.difference,
+                ))
         for line in lines:
             if float_compare(line.allocated_amount, 0.0, precision_rounding=rounding) < 0:
                 raise ValidationError(_("Allocated amounts cannot be negative."))
@@ -228,7 +268,9 @@ class CcTextileChReceipt(models.Model):
     def action_post(self):
         engine = self.env["cc.textile.ch.sync"]
         for receipt in self:
-            lines = receipt._cc_ch_check_postable()
+            all_lines = receipt._cc_ch_check_postable()
+            advance_lines = all_lines.filtered("is_advance")
+            lines = all_lines - advance_lines
             side = receipt._cc_ch_side()
             books = receipt.company_id._cc_ch_books()
             split = receipt._cc_ch_split_deductions(lines)
@@ -277,13 +319,26 @@ class CcTextileChReceipt(models.Model):
                     vals[side["bill_field"]] = bill.id
                 vals["credit" if customer else "debit"] = line.allocated_amount
                 partner_lines.append(vals)
+            # A new advance sits on the bills' side, an adjusted one on the money's side.
+            if not float_is_zero(receipt.difference, precision_rounding=receipt.currency_id.rounding):
+                partner_lines.append({
+                    "account": partner_account, "partner": partner, "name": _("%s - Advance", label),
+                    "cc_ch_is_advance": True, "credit" if customer else "debit": receipt.difference,
+                })
+            adjusted = [
+                {"account": partner_account, "partner": partner, "name": _("%(receipt)s - Advance adjusted (%(advance)s)", receipt=label, advance=line.bill_ref),
+                 "cc_ch_is_advance": True, "debit" if customer else "credit": line.allocated_amount}
+                for line in advance_lines
+            ]
             if customer:
                 move_lines.append({**money, "debit": receipt.amount})
                 move_lines += [{"account": acc, "partner": partner, "name": label, "debit": amt}
                                for acc, amt in deduction_by_account.items()]
+                move_lines += adjusted
                 move_lines += partner_lines
             else:
                 move_lines += partner_lines
+                move_lines += adjusted
                 move_lines.append({**money, "credit": receipt.amount})
                 move_lines += [{"account": acc, "partner": partner, "name": label, "credit": amt}
                                for acc, amt in deduction_by_account.items()]
@@ -293,6 +348,7 @@ class CcTextileChReceipt(models.Model):
             )
             receipt.write({"move_id": move.id, "state": "posted"})
             receipt._cc_ch_reconcile(lines, move, partner_account, side["bill_field"])
+            receipt._cc_ch_reconcile_advances(advance_lines, move, partner_account)
         return True
 
     def _cc_ch_reconcile(self, lines, move, partner_account, bill_field):
@@ -301,9 +357,21 @@ class CcTextileChReceipt(models.Model):
         engine._cc_ch_reconcile_bills(bills, partner_account, bill_field)
         # Opening dues (no CH bill behind them): match by amount.
         free = move.sudo().line_ids.filtered(
-            lambda l: l.account_id == partner_account and not l[bill_field] and not l.reconciled
+            lambda l: l.account_id == partner_account and not l[bill_field] and not l.cc_ch_is_advance and not l.reconciled
         )
-        for line in lines.filtered(lambda l: not l._cc_ch_bill()):
+        self._cc_ch_match_by_amount(lines.filtered(lambda l: not l._cc_ch_bill()), free)
+
+    def _cc_ch_reconcile_advances(self, advance_lines, move, partner_account):
+        """Each adjusted advance is matched with its adjustment on this entry; a
+        partly used advance stays open for the rest."""
+        sign = 1 if self.partner_type == "customer" else -1
+        free = move.sudo().line_ids.filtered(
+            lambda l: l.account_id == partner_account and l.cc_ch_is_advance and sign * l.balance > 0 and not l.reconciled
+        )
+        self._cc_ch_match_by_amount(advance_lines, free)
+
+    def _cc_ch_match_by_amount(self, receipt_lines, free):
+        for line in receipt_lines:
             target = line.move_line_id.sudo()
             candidate = free.filtered(
                 lambda l: float_compare(abs(l.balance), line.allocated_amount, precision_rounding=self.currency_id.rounding) == 0
@@ -312,12 +380,29 @@ class CcTextileChReceipt(models.Model):
                 (target | candidate).with_context(cc_ch_sync=True).reconcile()
                 free -= candidate
 
+    def _cc_ch_check_advance_unused(self):
+        """An advance kept on this receipt that a later receipt (or a manual
+        match) has used cannot disappear under it."""
+        for receipt in self:
+            sign = 1 if receipt.partner_type == "customer" else -1
+            # The kept advance only, not the adjustments of earlier ones.
+            advance = receipt.move_id.sudo().line_ids.filtered(lambda l: l.cc_ch_is_advance and sign * l.balance < 0)
+            partials = advance.matched_debit_ids | advance.matched_credit_ids
+            others = (partials.debit_move_id | partials.credit_move_id).move_id - receipt.move_id
+            if others:
+                users = self.sudo().search([("move_id", "in", others.ids)])
+                raise UserError(_(
+                    "The advance of %(receipt)s is already adjusted in %(used)s; cancel that first.",
+                    receipt=receipt.name, used=", ".join(users.mapped("name") or others.mapped("name")),
+                ))
+
     def action_cancel(self):
         engine = self.env["cc.textile.ch.sync"]
         for receipt in self.filtered(lambda r: r.state == "posted"):
             side = receipt._cc_ch_side()
             if not self.env.user.has_group(side["manager_group"]) and not self.env.su:
                 raise UserError(_("Only managers can cancel CH receipts and payments."))
+            receipt._cc_ch_check_advance_unused()
             for payments in (receipt.payment_ids, receipt.purchase_payment_ids):
                 payments.filtered(lambda p: p.state == "active").sudo().with_context(
                     cc_ch_from_receipt=True
@@ -367,11 +452,20 @@ class CcTextileChReceipt(models.Model):
             "partner_id": partners.id,
             "company_id": open_bills[:1].company_id.id,
         })
-        lines = receipt._cc_ch_open_lines().filtered(lambda line: line.sudo()[bill_field] in open_bills)
+        open_lines = receipt._cc_ch_open_lines()
+        lines = open_lines.filtered(lambda line: line.sudo()[bill_field] in open_bills)
         receipt.line_ids = [
             Command.create({"move_line_id": line.id, "allocated_amount": abs(line.amount_residual)}) for line in lines
         ]
-        receipt.amount = sum(receipt.line_ids.mapped("allocated_amount"))
+        bills_total = sum(receipt.line_ids.mapped("allocated_amount"))
+        # Open advances of the party pay these bills first; the cash is the rest.
+        sign = 1 if side == "customer" else -1
+        advance_left = bills_total
+        for line in open_lines.filtered(lambda line: sign * line.amount_residual < 0):
+            used = min(advance_left, abs(line.amount_residual))
+            receipt.line_ids = [Command.create({"move_line_id": line.id, "allocated_amount": used})]
+            advance_left -= used
+        receipt.amount = advance_left
         return {
             "type": "ir.actions.act_window",
             "res_model": self._name,
@@ -403,6 +497,8 @@ class CcTextileChReceiptLine(models.Model):
     open_amount = fields.Monetary(compute="_compute_bill", store=True, currency_field="currency_id",
                                   string="Open")
     allocated_amount = fields.Monetary(currency_field="currency_id", string="Allocate")
+    is_advance = fields.Boolean(compute="_compute_is_advance", store=True, string="Advance",
+                                help="An open advance of the party, adjusted against the bills.")
 
     @api.depends("move_line_id")
     def _compute_bill(self):
@@ -416,6 +512,14 @@ class CcTextileChReceiptLine(models.Model):
             line.due_date = aml.date_maturity or line.bill_date
             line.original_amount = abs(aml.balance)
             line.open_amount = abs(aml.amount_residual)
+
+    @api.depends("move_line_id", "receipt_id.partner_type")
+    def _compute_is_advance(self):
+        # Bills are debits for customers and credits for vendors; the other side
+        # is money the party has paid ahead.
+        for line in self:
+            sign = 1 if line.receipt_id.partner_type == "customer" else -1
+            line.is_advance = sign * line.move_line_id.sudo().balance < 0
 
     def _cc_ch_bill(self):
         self.ensure_one()
