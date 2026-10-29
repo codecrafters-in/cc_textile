@@ -161,10 +161,38 @@ class TestYhLabel(TransactionCase):
         self.bundle_product.lst_price = 2200.5
         self.assertIn("2,200.50", self.bundle_product._cc_textile_label_sale_price_text())
 
+    def test_piece_prices_follow_the_website(self):
+        # 4 pieces at 2,600 a set: 650 a piece, as the shop shows it.
+        self.bundle_product.lst_price = 2600.0
+        per_piece, pack = self.bundle_product._cc_textile_label_piece_prices()
+        self.assertEqual(per_piece, "650")
+        self.assertTrue(pack.startswith("4 pcs/set - "))
+        self.assertIn("2,600", pack)
+        # Paise round up to the next rupee: 2,610 / 4 = 652.50 -> 653.
+        self.bundle_product.lst_price = 2610.0
+        self.assertEqual(self.bundle_product._cc_textile_label_piece_prices()[0], "653")
+        self.bundle_product.lst_price = 3973.32
+        per_piece, pack = self.bundle_product._cc_textile_label_piece_prices()
+        self.assertEqual(per_piece, "994")
+        self.assertIn("3,974", pack)
+        # A single piece has no set line.
+        single = self.variant("CCYH-M")
+        single.lst_price = 400.0
+        self.assertEqual(single._cc_textile_label_piece_prices(), ("400", ""))
+
+    def test_qr_label_brand_and_design(self):
+        self.child_categ.product_tmpl_ids = [Command.link(self.bundle_product.product_tmpl_id.id)]
+        values = self.bundle_product._cc_textile_label_values()
+        self.assertEqual((values["design"], values["kind"]), ("1413", "3 Piece"))
+        self.assertEqual(values["brand"], self.env.company.name)
+        self.env.company.cc_textile_label_title = "YH"
+        self.assertEqual(self.bundle_product._cc_textile_label_values()["brand"], "YH")
+
     # ---------------------------------------------------------------- report
     def test_report_renders_both_formats(self):
         self.bundle_product.barcode = "CCYH1413TEST"
         self.bundle_product.lst_price = 2200.0
+        self.env.company.cc_textile_label_title = "YH"
         price_text = self.bundle_product._cc_textile_label_sale_price_text()
         for print_format in ("yh_qr", "yh_barcode", "yh_qr_price", "yh_barcode_price"):
             wizard = self.env["product.label.layout"].create({
@@ -188,15 +216,27 @@ class TestYhLabel(TransactionCase):
             # the coded prices take its place under the code.
             self.assertNotIn(">CCYH1413TEST<", html)
             self.assertIn('o_yh_price_text', html)
-            self.assertIn("Size : CCYH-M to CCYH-XXL", html)
-            if print_format.endswith("_price"):
-                self.assertIn("Price : %s" % price_text, html)
+            if "qr" in print_format:
+                # Brand, big design number, sizes beside the QR.
+                self.assertIn('o_yhq_design', html)
+                self.assertIn(">1413<", html)
+                self.assertIn(">YH<", html)
+                self.assertIn(">CCYH-M to CCYH-XXL<", html)
+                if print_format.endswith("_price"):
+                    self.assertIn(">550/pcs<", html)
+                    self.assertIn("4 pcs/set - %s" % price_text, html)
+                else:
+                    self.assertNotIn("/pcs", html)
             else:
-                self.assertNotIn('class="o_yh_sale_price', html)
+                self.assertIn("Size : CCYH-M to CCYH-XXL", html)
+                if print_format.endswith("_price"):
+                    self.assertIn("Price : %s" % price_text, html)
+                else:
+                    self.assertNotIn('class="o_yh_sale_price', html)
             # What wkhtmltopdf actually receives: the labels must sit in a
             # .article so they are re-rendered in web.minimal_layout, which
             # declares UTF-8 -- otherwise "₹" prints as "â‚¹Â".
             bodies = report._prepare_html(html, report_model=report.model)[0]
             self.assertEqual(len(bodies), 1)
-            self.assertIn('<meta charset="utf-8">', bodies[0])
+            self.assertIn('<meta charset="utf-8"', bodies[0])
             self.assertIn('class="o_yh_label ', bodies[0])

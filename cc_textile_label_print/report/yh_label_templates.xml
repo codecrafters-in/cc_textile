@@ -177,6 +177,93 @@
             .o_yh_label_code128.o_yh_with_price .o_yh_code img {
                 height: 10mm;
             }
+
+            /* QR labels: brand + big design number, what the piece is, then
+               sizes (and prices) beside the QR, coded prices at the foot. */
+            .o_yhq {
+                text-align: left;
+                padding: 1.3mm 1.6mm 0 1.6mm;
+                line-height: 1.05;
+            }
+            .o_yhq table.o_yhq_top, .o_yhq table.o_yhq_mid {
+                width: 100%;
+                table-layout: fixed;
+            }
+            .o_yhq td.o_yhq_brand {
+                font-size: 12pt;
+                font-weight: bold;
+                vertical-align: bottom;
+                white-space: nowrap;
+                overflow: hidden;
+            }
+            .o_yhq td.o_yhq_brand.o_yh_long {
+                font-size: 8pt;
+            }
+            .o_yhq td.o_yhq_design {
+                width: 21mm;
+                font-size: 19pt;
+                font-weight: bold;
+                line-height: 0.95;
+                text-align: right;
+                vertical-align: bottom;
+                white-space: nowrap;
+                overflow: hidden;
+            }
+            .o_yhq td.o_yhq_design.o_yh_long {
+                font-size: 14pt;
+            }
+            .o_yhq td.o_yhq_design.o_yh_xlong {
+                font-size: 10pt;
+            }
+            .o_yhq .o_yhq_kind {
+                font-size: 8.5pt;
+                margin-top: 0.4mm;
+            }
+            .o_yhq .o_yhq_kind.o_yh_long {
+                font-size: 6.5pt;
+            }
+            .o_yhq table.o_yhq_mid {
+                margin-top: 1.2mm !important;
+            }
+            .o_yhq td.o_yhq_info {
+                vertical-align: middle;
+            }
+            .o_yhq td.o_yhq_qr {
+                width: 17.5mm;
+                text-align: right;
+            }
+            .o_yhq td.o_yhq_qr img {
+                display: block;
+                width: 17.5mm;
+                height: 17.5mm;
+            }
+            .o_yhq .o_yhq_sizes {
+                font-size: 9pt;
+                font-weight: bold;
+            }
+            .o_yhq .o_yhq_sizes.o_yh_long {
+                font-size: 7pt;
+            }
+            .o_yhq .o_yhq_sizes.o_yh_xlong {
+                font-size: 5.5pt;
+            }
+            .o_yhq .o_yhq_piece {
+                font-size: 9.5pt;
+                margin-top: 1mm;
+            }
+            .o_yhq .o_yhq_piece.o_yh_long {
+                font-size: 7.5pt;
+            }
+            .o_yhq .o_yhq_pack {
+                font-size: 5.1pt;
+                margin-top: 0.8mm;
+            }
+            .o_yhq .o_yhq_pack.o_yh_long {
+                font-size: 4.4pt;
+            }
+            .o_yhq .o_yh_rule.o_yh_price_rule {
+                margin-top: 1.6mm !important;
+            }
         </style>
     </template>
 
@@ -220,6 +307,49 @@
         </div>
     </template>
 
+    <!-- One 38x38 mm QR label (same inputs as yh_label_body). -->
+    <template id="yh_label_body_qr">
+        <t t-set="barcode" t-value="label['barcode']"/>
+        <t t-set="prices" t-value="''.join(label['price_codes'])"/>
+        <t t-set="design" t-value="label['design']"/>
+        <t t-set="kind" t-value="label['kind'] if design else label['heading']"/>
+        <div t-attf-class="o_yh_label o_yh_label_qr o_yhq {{'o_yh_with_price' if show_price else ''}}">
+            <table class="o_yhq_top">
+                <tr>
+                    <td t-attf-class="o_yhq_brand {{'o_yh_long' if len(label['brand']) &gt; 5 else ''}}" t-out="label['brand']"/>
+                    <td t-if="design" t-attf-class="o_yhq_design {{'o_yh_xlong' if len(design) &gt; 7 else 'o_yh_long' if len(design) &gt; 5 else ''}}" t-out="design"/>
+                </tr>
+            </table>
+            <div t-attf-class="o_yhq_kind {{'o_yh_long' if len(kind or '') &gt; 17 else ''}}" t-out="kind"/>
+            <table class="o_yhq_mid">
+                <tr>
+                    <td class="o_yhq_info">
+                        <div t-if="label['sizes']" t-attf-class="o_yhq_sizes {{'o_yh_xlong' if len(label['sizes']) &gt; 14 else 'o_yh_long' if len(label['sizes']) &gt; 10 else ''}}" t-out="label['sizes']"/>
+                        <t t-if="show_price">
+                            <div t-attf-class="o_yhq_piece {{'o_yh_long' if len(label['piece_price']) &gt; 3 else ''}}"><t t-out="label['piece_price']"/>/pcs</div>
+                            <div t-if="label['pack_price']" t-attf-class="o_yhq_pack {{'o_yh_long' if len(label['pack_price']) &gt; 19 else ''}}" t-out="label['pack_price']"/>
+                        </t>
+                    </td>
+                    <td class="o_yhq_qr">
+                        <div t-if="barcode" t-out="barcode"
+                             t-options="{'widget': 'barcode', 'symbology': 'QR', 'quiet': 0, 'width': 300, 'height': 300}"/>
+                    </td>
+                </tr>
+            </table>
+            <t t-call="cc_textile_label_print.yh_label_rule">
+                <t t-set="text" t-value="prices"/>
+                <t t-set="text_class" t-value="'o_yh_price_text' + (' o_yh_xlong' if len(prices) &gt; 17 else ' o_yh_long' if len(prices) &gt; 13 else '')"/>
+                <t t-set="rule_class" t-value="'o_yh_price_rule'"/>
+            </t>
+        </div>
+    </template>
+
+    <!-- QR labels use the QR layout, barcode labels the stacked one. -->
+    <template id="yh_label_cell">
+        <t t-if="symbology == 'QR'" t-call="cc_textile_label_print.yh_label_body_qr"/>
+        <t t-else="" t-call="cc_textile_label_print.yh_label_body"/>
+    </template>
+
     <!--
         web.basic_layout (not web.html_container) wraps the labels in a
         div.article: only .article content is re-rendered by the PDF engine in
@@ -235,13 +365,13 @@
                         <tr>
                             <td class="o_yh_cell">
                                 <t t-set="label" t-value="row[0]"/>
-                                <t t-call="cc_textile_label_print.yh_label_body"/>
+                                <t t-call="cc_textile_label_print.yh_label_cell"/>
                             </td>
                             <td class="o_yh_gap"/>
                             <td class="o_yh_cell">
                                 <t t-if="len(row) &gt; 1">
                                     <t t-set="label" t-value="row[1]"/>
-                                    <t t-call="cc_textile_label_print.yh_label_body"/>
+                                    <t t-call="cc_textile_label_print.yh_label_cell"/>
                                 </t>
                             </td>
                         </tr>

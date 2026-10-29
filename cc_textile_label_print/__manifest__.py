@@ -1,7 +1,7 @@
 {
     "name": "CC Textile Label Print",
     "summary": "38x38 mm YH QR / YH Barcode product labels with coded per-set prices",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Inventory/Inventory",
     "license": "LGPL-3",
     "author": "CodeCrafters",

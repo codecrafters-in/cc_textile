@@ -1,9 +1,10 @@
+import math
 import random
 import re
 import string
 
 from odoo import models
-from odoo.tools import float_is_zero, format_amount
+from odoo.tools import float_is_zero, format_amount, formatLang
 
 from .res_company import DEFAULT_PRICE_CODE
 
@@ -108,6 +109,12 @@ class ProductProduct(models.Model):
             return other.name
         return self._cc_textile_label_clean_name()
 
+    def _cc_textile_label_kind(self):
+        """What the piece is, without the design number: ``"3 Piece"``."""
+        self.ensure_one()
+        other, root = self._cc_textile_label_categories()
+        return (other or root).name or self._cc_textile_label_clean_name()
+
     # ------------------------------------------------------------------
     # Sizes
     # ------------------------------------------------------------------
@@ -190,12 +197,40 @@ class ProductProduct(models.Model):
         whole = float_is_zero(amount - round(amount), precision_digits=currency.decimal_places)
         return format_amount(self.env, amount, currency, trailing_zeroes=not whole)
 
+    def _cc_textile_label_piece_prices(self):
+        """``("650", "4 pcs/set - ₹ 2,600")`` for a bundle of 4 pieces at 2,600:
+        the per-piece figure the website shows, and the set total under it.
+        Paise are rounded up to the next rupee (2,980 / 3 prints 994). A
+        single piece has no set line."""
+        self.ensure_one()
+        currency = self.currency_id or self.env.company.currency_id
+        pieces = self._cc_textile_label_set_divisor()
+
+        def rupees(amount):
+            # Rounded to paise first so 650.0000001 stays 650.
+            return math.ceil(currency.round(amount))
+
+        per_piece_text = formatLang(self.env, rupees(self.lst_price / pieces), digits=0)
+        if pieces <= 1:
+            return per_piece_text, ""
+        pack = "%s pcs/set - %s" % (
+            self.env["cc.textile.bundle"]._cc_textile_format_matrix_qty(pieces),
+            format_amount(self.env, rupees(self.lst_price), currency, trailing_zeroes=False),
+        )
+        return per_piece_text, pack
+
     # ------------------------------------------------------------------
     def _cc_textile_label_values(self):
         self.ensure_one()
         company = self.company_id or self.env.company
+        per_piece, pack = self._cc_textile_label_piece_prices()
         return {
             "title": company.name,
+            "brand": (company.cc_textile_label_title or "").strip() or company.name,
+            "design": cc_textile_design_number(self.product_tmpl_id.name),
+            "kind": self._cc_textile_label_kind(),
+            "piece_price": per_piece,
+            "pack_price": pack,
             "heading": self._cc_textile_label_heading(),
             "sizes": self._cc_textile_label_size_text(),
             "price_codes": self._cc_textile_label_price_codes(),

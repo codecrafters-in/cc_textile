@@ -13,6 +13,11 @@ class ResCompany(models.Model):
         help="10 letters: the 1st replaces digit 0, the 2nd digit 1, ... the 10th digit 9. "
              "Used to print coded prices on YH labels.",
     )
+    cc_textile_label_title = fields.Char(
+        string="Label Title",
+        help="Short brand printed at the top of the YH QR labels (e.g. YH). "
+             "Empty prints the company name.",
+    )
     cc_textile_label_cost_prefix = fields.Char(
         string="Label Cost Prefix",
         default="C",
