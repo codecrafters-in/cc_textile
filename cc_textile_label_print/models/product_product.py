@@ -176,14 +176,13 @@ class ProductProduct(models.Model):
             pricelist = customer_type.pricelist_id
             amount = pricelist._get_product_price(self, 1.0) if pricelist else None
             prices.append((customer_type.cc_textile_label_prefix, amount and amount / divisor))
-        company = self.company_id or self.env.company
         cost = self._cc_textile_label_cost()
-        prices.append((company.cc_textile_label_cost_prefix or "C", cost and cost / divisor))
+        prices.append((self.env.company.cc_textile_label_cost_prefix or "C", cost and cost / divisor))
         return prices
 
     def _cc_textile_label_price_codes(self):
         self.ensure_one()
-        price_code = (self.company_id or self.env.company).cc_textile_label_price_code
+        price_code = self.env.company.cc_textile_label_price_code
         return [
             "%s%s" % (prefix.strip().upper(), cc_textile_encode_price(amount, price_code))
             for prefix, amount in self._cc_textile_label_prices()
@@ -221,8 +220,9 @@ class ProductProduct(models.Model):
 
     # ------------------------------------------------------------------
     def _cc_textile_label_values(self):
+        """Label settings come from the company the user works in (the first one when several are selected)."""
         self.ensure_one()
-        company = self.company_id or self.env.company
+        company = self.env.company
         per_piece, pack = self._cc_textile_label_piece_prices()
         return {
             "title": company.name,

@@ -182,11 +182,32 @@ class TestYhLabel(TransactionCase):
 
     def test_qr_label_brand_and_design(self):
         self.child_categ.product_tmpl_ids = [Command.link(self.bundle_product.product_tmpl_id.id)]
+        self.env.company.cc_textile_label_title = False
         values = self.bundle_product._cc_textile_label_values()
         self.assertEqual((values["design"], values["kind"]), ("1413", "3 Piece"))
         self.assertEqual(values["brand"], self.env.company.name)
         self.env.company.cc_textile_label_title = "YH"
         self.assertEqual(self.bundle_product._cc_textile_label_values()["brand"], "YH")
+
+    def test_label_settings_follow_the_selected_company(self):
+        first = self.env.company
+        second = self.env["res.company"].create({
+            "name": "Second Shop", "cc_textile_label_title": "SS",
+            "cc_textile_label_price_code": "ABCDEFGHIJ", "cc_textile_label_cost_prefix": "K",
+        })
+        first.cc_textile_label_title = "YH"
+        self.bundle_product.company_id = first
+        self.env.user.company_ids = [Command.link(second.id)]
+        cases = (([first], "YH", "C"), ([second], "SS", "K"), ([second, first], "SS", "K"), ([first, second], "YH", "C"))
+        for selected, brand, prefix in cases:
+            product = self.bundle_product.with_context(allowed_company_ids=[c.id for c in selected])
+            self.assertEqual(product._cc_textile_label_values()["brand"], brand)
+            code = product._cc_textile_label_price_codes()[-1]
+            self.assertTrue(code.startswith(prefix))
+            # Cost is per company; without one the code is random letters.
+            cost = product._cc_textile_label_prices()[-1][1]
+            if cost:
+                self.assertEqual(code[len(prefix):], cc_textile_encode_price(cost, selected[0].cc_textile_label_price_code))
 
     # ---------------------------------------------------------------- report
     def test_report_renders_both_formats(self):
