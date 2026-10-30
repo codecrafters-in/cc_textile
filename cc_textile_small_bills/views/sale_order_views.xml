@@ -73,6 +73,33 @@
                     column_invisible="not parent.cc_textile_small_bill_discount and not parent.cc_textile_has_small_bill"
                 />
             </xpath>
+            <!-- Full cash orders sit at 100% discount: their taxes, discount and
+                 standard amount columns never apply (no invoice, 100% / 0), so
+                 only the small-bill amount is shown, and the footer shows its total. -->
+            <xpath expr="//field[@name='order_line']/list/field[@name='tax_ids']" position="attributes">
+                <attribute name="column_invisible">parent.cc_textile_full_cash</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='discount']" position="attributes">
+                <attribute name="column_invisible">parent.cc_textile_full_cash</attribute>
+            </xpath>
+            <xpath expr="(//field[@name='order_line']/list/field[@name='price_subtotal'])[1]" position="attributes">
+                <attribute name="column_invisible">parent.company_price_include == 'tax_included' or parent.cc_textile_full_cash</attribute>
+            </xpath>
+            <xpath expr="(//field[@name='order_line']/list/field[@name='price_total'])[1]" position="attributes">
+                <attribute name="column_invisible">parent.company_price_include == 'tax_excluded' or parent.cc_textile_full_cash</attribute>
+            </xpath>
+            <xpath expr="//group[@name='sale_total']/field[@name='tax_totals']" position="attributes">
+                <attribute name="invisible">cc_textile_full_cash</attribute>
+            </xpath>
+            <xpath expr="//group[@name='sale_total']/field[@name='tax_totals']" position="after">
+                <field
+                    name="cc_textile_cash_bill_total"
+                    widget="monetary"
+                    class="oe_subtotal_footer_separator fw-bold"
+                    invisible="not cc_textile_full_cash"
+                    groups="cc_textile_small_bills.group_small_bills_enabled"
+                />
+            </xpath>
         </field>
     </record>
 

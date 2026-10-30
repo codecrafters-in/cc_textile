@@ -3,10 +3,42 @@
     <!-- Full cash (CH) orders live in their own menu, visible only to the
          small-bills group; the standard Quotations / Orders menus exclude
          them so the official S-series lists stay clean. -->
+    <!-- CH Orders list: the standard amount columns are always 0 at 100%
+         discount, so they give way to the cash bill total. Bound to the CH
+         Orders action only; the standard sales lists are untouched. -->
+    <record id="sale_order_view_tree_cash_orders" model="ir.ui.view">
+        <field name="name">sale.order.list.cc.textile.cash.orders</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.sale_order_tree"/>
+        <field name="mode">primary</field>
+        <field name="arch" type="xml">
+            <list position="attributes">
+                <attribute name="string">CH Orders</attribute>
+            </list>
+            <field name="amount_untaxed" position="attributes">
+                <attribute name="column_invisible">True</attribute>
+            </field>
+            <field name="amount_tax" position="attributes">
+                <attribute name="column_invisible">True</attribute>
+            </field>
+            <field name="amount_total" position="attributes">
+                <attribute name="column_invisible">True</attribute>
+            </field>
+            <field name="amount_total" position="after">
+                <field name="cc_textile_cash_bill_total"
+                       sum="Cash Bill Total"
+                       widget="monetary"
+                       decoration-bf="1"
+                       optional="show"/>
+            </field>
+        </field>
+    </record>
+
     <record id="action_cc_textile_cash_orders" model="ir.actions.act_window">
         <field name="name">CH Orders</field>
         <field name="res_model">sale.order</field>
         <field name="view_mode">list,form,calendar,activity</field>
+        <field name="view_id" ref="sale_order_view_tree_cash_orders"/>
         <field name="domain">[('cc_textile_full_cash', '=', True)]</field>
         <field name="context">{'default_cc_textile_full_cash': 1}</field>
         <field name="search_view_id" ref="sale.sale_order_view_search_inherit_sale"/>

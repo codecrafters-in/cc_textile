@@ -70,12 +70,6 @@
                             <field name="remaining_amount" widget="monetary"/>
                             <field name="payment_state" widget="badge"/>
                         </group>
-                        <group name="cc_textile_delivery_details" string="Delivery Details" invisible="not cc_textile_is_standalone">
-                            <field name="cc_textile_lr_no"/>
-                            <field name="cc_textile_transport_partner_name"/>
-                            <field name="cc_textile_package_count"/>
-                            <field name="cc_textile_total_set"/>
-                        </group>
                     </group>
                     <notebook>
                         <page string="Lines" name="lines">
@@ -93,6 +87,14 @@
                                     <field name="small_bill_amount" widget="monetary"/>
                                 </list>
                             </field>
+                        </page>
+                        <page string="Delivery Details" name="delivery_details" invisible="not cc_textile_is_standalone">
+                            <group name="cc_textile_delivery_details">
+                                <field name="cc_textile_lr_no"/>
+                                <field name="cc_textile_transport_partner_name"/>
+                                <field name="cc_textile_package_count"/>
+                                <field name="cc_textile_total_set"/>
+                            </group>
                         </page>
                         <page string="Payments" name="payments">
                             <field name="payment_ids" readonly="state == 'cancelled'">

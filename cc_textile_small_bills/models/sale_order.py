@@ -56,6 +56,14 @@ class SaleOrder(models.Model):
         currency_field="currency_id",
         store=True,
     )
+    cc_textile_cash_bill_total = fields.Monetary(
+        compute="_compute_cc_textile_cash_bill_total",
+        string="Cash Bill Total",
+        currency_field="currency_id",
+        store=True,
+        help="Order value carried by the small-bill register: the total a full "
+        "cash order bills, since its 100% discount keeps the standard totals at zero.",
+    )
     cc_textile_has_active_invoice = fields.Boolean(
         compute="_compute_cc_textile_has_active_invoice",
         string="Has Active Invoice",
@@ -86,6 +94,13 @@ class SaleOrder(models.Model):
         for order in self:
             bills = order.cc_textile_small_bill_ids.filtered(lambda bill: bill.state == "confirmed")
             order.cc_textile_small_bill_ref = ", ".join(bills.mapped("name")) or False
+
+    @api.depends("order_line.cc_textile_small_bill_amount", "order_line.display_type", "order_line.is_downpayment")
+    def _compute_cc_textile_cash_bill_total(self):
+        for order in self:
+            order.cc_textile_cash_bill_total = sum(
+                order._cc_textile_get_small_bill_sale_lines().mapped("cc_textile_small_bill_amount")
+            )
 
     @api.depends("invoice_ids.state")
     def _compute_cc_textile_has_active_invoice(self):

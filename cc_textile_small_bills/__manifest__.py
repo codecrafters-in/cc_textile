@@ -1,7 +1,7 @@
 {
     "name": "CodeCrafters Textile Small Bills",
     "summary": "Track small-bill portions of sale orders with inventory and payment visibility.",
-    "version": "19.0.2.1.1",
+    "version": "19.0.2.2.0",
     "category": "Sales/Sales",
     "author": "CodeCrafters",
     "license": "LGPL-3",

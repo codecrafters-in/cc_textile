@@ -998,6 +998,22 @@ class TestSmallBills(TransactionCase):
         self.assertEqual(order.order_line.discount, 100.0)
         self.assertEqual(order.amount_total, 0.0)
 
+    def test_full_cash_order_shows_cash_bill_total(self):
+        order = self._create_full_cash_order(confirm=False)
+        self.assertEqual(order.amount_total, 0.0)
+        self.assertEqual(order.cc_textile_cash_bill_total, 600.0)
+        order.action_confirm()
+        self._create_cash_bill(order)
+        self.assertEqual(order.cc_textile_cash_bill_total, 600.0)
+
+    def test_cash_orders_action_uses_its_own_list(self):
+        cash_list = self.env.ref("cc_textile_small_bills.sale_order_view_tree_cash_orders")
+        self.assertEqual(self.env.ref("cc_textile_small_bills.action_cc_textile_cash_orders").view_id, cash_list)
+        arch = self.env["sale.order"].get_view(cash_list.id, "list")["arch"]
+        self.assertIn('name="cc_textile_cash_bill_total"', arch)
+        standard_arch = self.env["sale.order"].get_view(self.env.ref("sale.view_order_tree").id, "list")["arch"]
+        self.assertNotIn("cc_textile_cash_bill_total", standard_arch)
+
     def test_full_cash_flag_swaps_and_restores_sequence(self):
         order = self.env["sale.order"].create({
             "partner_id": self.partner.id,
