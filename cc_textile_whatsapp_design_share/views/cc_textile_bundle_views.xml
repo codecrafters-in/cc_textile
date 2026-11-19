@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cc_textile_bundle_view_form_design_share" model="ir.ui.view">
+        <field name="name">cc.textile.bundle.form.design.share</field>
+        <field name="model">cc.textile.bundle</field>
+        <field name="inherit_id" ref="cc_textile_set_builder.cc_textile_bundle_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="%(cc_textile_whatsapp_design_share.cc_textile_design_share_wizard_action)d"
+                        string="Share on WhatsApp" type="action" class="btn-secondary"
+                        groups="sales_team.group_sale_salesman"
+                        invisible="not product_tmpl_id"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

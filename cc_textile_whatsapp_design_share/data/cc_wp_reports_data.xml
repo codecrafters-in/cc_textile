@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="report_design_share" model="cc.wp.reports">
+        <field name="name">Design Share</field>
+        <field name="code">design_share</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">design_share</field>
+        <field name="lang_code">en</field>
+        <field name="header_type">image</field>
+        <field name="category">manual</field>
+        <field name="body">Design {{design}}
+Sizes: {{sizes}}
+Price: {{price}} ({{price_per_set}} per set)</field>
+    </record>
+    <record id="report_design_share_var_design" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share"/>
+        <field name="name">design</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">10</field>
+        <field name="demo_value">1234</field>
+    </record>
+    <record id="report_design_share_var_sizes" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share"/>
+        <field name="name">sizes</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">20</field>
+        <field name="demo_value">M, L, XL</field>
+    </record>
+    <record id="report_design_share_var_price" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share"/>
+        <field name="name">price</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">30</field>
+        <field name="demo_value">Rs 1,500</field>
+    </record>
+    <record id="report_design_share_var_price_per_set" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share"/>
+        <field name="name">price_per_set</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">40</field>
+        <field name="demo_value">Rs 500</field>
+    </record>
+</odoo>

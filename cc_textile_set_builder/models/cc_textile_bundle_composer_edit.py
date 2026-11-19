@@ -1,6 +1,10 @@
+import re
+
 from odoo import _, api, models
 from odoo.exceptions import UserError
 from odoo.fields import Command
+
+from .cc_textile_bundle import cc_textile_extract_design_no
 
 
 class CcTextileBundleComposerEdit(models.TransientModel):
@@ -99,6 +103,7 @@ class CcTextileBundleComposerEdit(models.TransientModel):
                 'set_images': self._cc_textile_composer_product_images(set_template),
                 'components': components,
             })
+        self._cc_textile_composer_split_shared_on_hand(set_rows)
 
         publish = (
             bool(template.website_published)
@@ -107,6 +112,7 @@ class CcTextileBundleComposerEdit(models.TransientModel):
         return {
             'bundle_id': bundle.id,
             'bundle_name': bundle.name,
+            'design_no': bundle.design_no or cc_textile_extract_design_no(bundle.name) or '',
             'bundle_price': template.list_price,
             'bundle_ct_prices': self._cc_textile_composer_template_ct_prices(template),
             'bundle_images': self._cc_textile_composer_product_images(template),
@@ -116,6 +122,37 @@ class CcTextileBundleComposerEdit(models.TransientModel):
             'location_id': location_id,
             'sets': set_rows,
         }
+
+    @api.model
+    def _cc_textile_composer_split_shared_on_hand(self, set_rows):
+        """Give every component row its share of the variant's stock.
+
+        A variant used in several sets (e.g. a size-less dupatta) has ONE
+        stock figure. The On-hand column holds each row's contribution and
+        the save sums the rows, so the rows must add up to the real stock:
+        30 dupattas over 3 sets show 10 each, not 30 each.
+        Shares follow the per-set quantity; the first row takes the rounding
+        remainder. ``on_hand_qty`` keeps the full stock (At Location column).
+        """
+        rows_by_variant = {}
+        for set_row in set_rows:
+            for component in set_row['components']:
+                component['on_hand_share'] = component['on_hand_qty']
+                rows_by_variant.setdefault(component['variant_id'], []).append(component)
+        for rows in rows_by_variant.values():
+            if len(rows) < 2:
+                continue
+            total = rows[0]['on_hand_qty'] or 0.0
+            weights = [max(row['quantity'] or 0.0, 0.0) or 1.0 for row in rows]
+            weight_sum = sum(weights)
+            whole = float(total).is_integer()
+            shares = []
+            for weight in weights:
+                share = total * weight / weight_sum
+                shares.append(float(int(share)) if whole else round(share, 2))
+            shares[0] = round(shares[0] + total - sum(shares), 2)
+            for row, share in zip(rows, shares):
+                row['on_hand_share'] = share
 
     # ------------------------------------------------------------------
     # Update
@@ -135,6 +172,11 @@ class CcTextileBundleComposerEdit(models.TransientModel):
             raise UserError(_('Keep at least one set in the bundle.'))
         location = self._cc_textile_composer_resolve_location(payload.get('location_id'))
         ctx = self._cc_textile_composer_new_build_ctx(only_touched_stock=True)
+
+        payload, design_no = self._cc_textile_composer_apply_design_change(bundle, payload)
+        # The design change swaps the old number out of the set/garment names
+        # in a new payload: read the sets from it, not the stale list above.
+        sets = payload.get('sets') or []
 
         self._cc_textile_composer_update_bundle_header(bundle, payload)
 
@@ -222,6 +264,11 @@ class CcTextileBundleComposerEdit(models.TransientModel):
         if len(ctx['templates_used']) == 1:
             bundle.cc_textile_template_id = ctx['templates_used'].id
 
+        if design_no:
+            (bundle | new_sets).filtered(lambda b: b.design_no != design_no).write(
+                {'design_no': design_no}
+            )
+
         if new_sets:
             new_sets.product_id._cc_textile_assign_missing_barcodes()
 
@@ -247,6 +294,141 @@ class CcTextileBundleComposerEdit(models.TransientModel):
             'view_mode': 'form',
             'views': [[False, 'form']],
         }
+
+    # ------------------------------------------------------------------
+    # Design number: check + rename in place
+    # ------------------------------------------------------------------
+    @api.model
+    def _cc_textile_swap_design_token(self, text, old, new):
+        """Replace ``old`` as a whole token (case-insensitive) with ``new``."""
+        if not text or not old:
+            return text
+        pattern = r'(?<![A-Za-z0-9])%s(?![A-Za-z0-9])' % re.escape(old)
+        return re.sub(pattern, lambda m: new, text, flags=re.IGNORECASE)
+
+    @api.model
+    def _cc_textile_composer_design_family(self, bundle):
+        """Records tied to a bundle's garments.
+
+        Returns ``(sets, garments, all_sets, other_bundles)``: the bundle's own
+        set kits, their garment templates, every set kit using any of those
+        garments, and every OTHER bundle built from those set kits.
+        """
+        Bundle = self.env['cc.textile.bundle']
+        sets = Bundle
+        for line in bundle.line_ids:
+            kit = line.product_id.product_tmpl_id.cc_textile_bundle_id
+            if kit and kit.kind == 'set':
+                sets |= kit
+        garments = sets.line_ids.product_id.product_tmpl_id
+        all_sets = sets
+        other_bundles = Bundle
+        if garments:
+            all_sets |= Bundle.search([
+                ('kind', '=', 'set'),
+                ('line_ids.product_id.product_tmpl_id', 'in', garments.ids),
+            ])
+            other_bundles = Bundle.search([
+                ('kind', '=', 'bundle'),
+                ('id', '!=', bundle.id),
+                ('line_ids.product_id.product_tmpl_id.cc_textile_bundle_id', 'in', all_sets.ids),
+            ])
+        return sets, garments, all_sets, other_bundles
+
+    @api.model
+    def composer_check_design(self, design_no, bundle_id=False):
+        design = (design_no or '').strip()
+        result = {'design_no': design, 'bundles': [], 'garments': [], 'shared_bundles': []}
+        Bundle = self.env['cc.textile.bundle']
+        own = Bundle.browse(bundle_id).exists() if bundle_id else Bundle
+        own_garments = self.env['product.template']
+        if own:
+            if own.kind == 'bundle':
+                _sets, own_garments, _all_sets, others = self._cc_textile_composer_design_family(own)
+                result['shared_bundles'] = [
+                    {'id': b.id, 'name': b.name, 'code': b.code or ''} for b in others
+                ]
+        if not design:
+            return result
+        domain = [('kind', '=', 'bundle'), ('design_no', '=ilike', design)]
+        if own:
+            domain.append(('id', '!=', own.id))
+        result['bundles'] = [
+            {'id': b.id, 'name': b.name, 'code': b.code or ''}
+            for b in Bundle.search(domain, limit=20)
+        ]
+        candidates = self.env['product.template'].search([
+            ('name', '=ilike', '% ' + design),
+            ('cc_textile_bundle_id', '=', False),
+            ('cc_textile_set_id', '=', False),
+            ('cc_textile_set_option_id', '=', False),
+        ], limit=100) - own_garments
+        garments = candidates.filtered(
+            lambda t: (t.name or '').split()[-1:] and t.name.split()[-1].lower() == design.lower()
+        )[:20]
+        result['garments'] = [{'id': t.id, 'name': t.name} for t in garments]
+        return result
+
+    @api.model
+    def _cc_textile_composer_apply_design_change(self, bundle, payload):
+        """Rename the design everywhere when the payload changes it.
+
+        Returns ``(payload, effective_design_no)``; the returned payload has the
+        old token swapped for the new one so the diff does not write old names
+        back.
+        """
+        old = bundle.design_no or cc_textile_extract_design_no(bundle.name)
+        new = (payload.get('design_no') or '').strip()
+        if not new:
+            return payload, old
+        if not old or old.lower() == new.lower():
+            return payload, new
+        found = self.composer_check_design(new, bundle.id)
+        if found['bundles'] or found['garments']:
+            where = ', '.join(
+                [b['name'] for b in found['bundles']] + [g['name'] for g in found['garments']]
+            )
+            raise UserError(_(
+                'Design %(new)s already exists (%(where)s). '
+                'Pick another number or open that design.',
+                new=new, where=where,
+            ))
+        swap = self._cc_textile_swap_design_token
+        _sets, garments, all_sets, other_bundles = self._cc_textile_composer_design_family(bundle)
+        for record in garments:
+            name = swap(record.name, old, new)
+            if name != record.name:
+                record.name = name
+        for kit in all_sets | bundle | other_bundles:
+            name = swap(kit.name, old, new)
+            if name != kit.name:
+                kit.name = name
+            template = kit.product_tmpl_id
+            if template:
+                tname = swap(template.name, old, new)
+                if tname != template.name:
+                    template.name = tname
+        same_design = (all_sets | other_bundles).filtered(
+            lambda r: (
+                (r.design_no or cc_textile_extract_design_no(r.name) or '').lower()
+                == old.lower()
+            )
+        )
+        (bundle | same_design).write({'design_no': new})
+
+        payload = dict(payload)
+        payload['bundle_name'] = swap(payload.get('bundle_name'), old, new)
+        new_sets = []
+        for set_data in payload.get('sets') or []:
+            set_data = dict(set_data)
+            set_data['set_name'] = swap(set_data.get('set_name'), old, new)
+            set_data['components'] = [
+                dict(c, garment_name=swap(c.get('garment_name'), old, new))
+                for c in (set_data.get('components') or [])
+            ]
+            new_sets.append(set_data)
+        payload['sets'] = new_sets
+        return payload, new
 
     @api.model
     def _cc_textile_composer_update_bundle_header(self, bundle, payload):

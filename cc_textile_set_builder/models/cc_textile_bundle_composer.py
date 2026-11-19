@@ -3,6 +3,8 @@ from odoo.exceptions import UserError
 from odoo.fields import Command
 from odoo.tools import float_compare
 
+from .cc_textile_bundle import cc_textile_extract_design_no
+
 
 class CcTextileBundleComposer(models.TransientModel):
     """Backend for the top-down bundle composer OWL screen.
@@ -106,7 +108,28 @@ class CcTextileBundleComposer(models.TransientModel):
                 result['draft'] = {'id': draft.id, 'name': draft.name, 'payload': draft.payload}
         if options.get('bundle_id'):
             result['edit'] = self._cc_textile_composer_edit_state_payload(options['bundle_id'])
+        if options.get('copy_from_bundle_id'):
+            result['copy'] = self._cc_textile_composer_copy_state(
+                options['copy_from_bundle_id']
+            )
         return result
+
+    @api.model
+    def _cc_textile_composer_copy_state(self, bundle_id):
+        """Create-mode state cloned from an existing bundle (no variants, no stock)."""
+        state = self._cc_textile_composer_edit_state_payload(bundle_id)
+        if not state:
+            return False
+        state.pop('bundle_id', None)
+        for set_row in state.get('sets') or []:
+            set_row.update({'mode': 'new', 'set_bundle_id': False, 'shared_count': 0})
+            for component in set_row.get('components') or []:
+                component.update({
+                    'variant_id': False,
+                    'on_hand_qty': '',
+                    'available_at_location': 0,
+                })
+        return state
 
     @api.model
     def _cc_textile_composer_edit_state_payload(self, bundle_id):
@@ -818,15 +841,22 @@ class CcTextileBundleComposer(models.TransientModel):
         The same variant appearing in several sets SUMS its on-hand values:
         each row is that set's contribution to the physical stock (e.g. the
         same dupatta bought 10 + 20 + 30 across three sets = 60 pieces).
+
+        In edit mode (``only_touched_stock``) a variant's stock is re-set only
+        when one of its rows was changed, and then to the sum of ALL its rows:
+        the untouched rows still hold their share of the current stock.
         """
         on_hand = component.get('on_hand_qty')
-        if on_hand not in (None, '', False) and (
-            not ctx['only_touched_stock'] or component.get('on_hand_touched')
-        ):
+        if on_hand in (None, '', False):
+            on_hand = None
+        else:
             on_hand = float(on_hand)
-            ctx['qty_by_variant'][variant.id] = (
-                ctx['qty_by_variant'].get(variant.id, 0.0) + on_hand
-            )
+            all_rows = ctx.setdefault('all_qty_by_variant', {})
+            all_rows[variant.id] = all_rows.get(variant.id, 0.0) + on_hand
+            if not ctx['only_touched_stock'] or component.get('on_hand_touched'):
+                ctx.setdefault('touched_variant_ids', set()).add(variant.id)
+            if variant.id in ctx.get('touched_variant_ids', ()):
+                ctx['qty_by_variant'][variant.id] = all_rows[variant.id]
         cost = component.get('cost_price')
         if cost not in (None, '', False) and float(cost) > 0:
             ctx['cost_by_variant'][variant.id] = float(cost)
@@ -997,6 +1027,13 @@ class CcTextileBundleComposer(models.TransientModel):
         )
         if len(ctx['templates_used']) == 1:
             bundle.cc_textile_template_id = ctx['templates_used'].id
+
+        design_no = (
+            (payload.get('design_no') or '').strip()
+            or cc_textile_extract_design_no(bundle_name)
+        )
+        if design_no:
+            (bundle | new_sets).write({'design_no': design_no})
 
         products = bundle.product_id | new_sets.mapped('product_id')
         products._cc_textile_assign_missing_barcodes()

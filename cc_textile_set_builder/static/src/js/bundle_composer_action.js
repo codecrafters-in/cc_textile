@@ -2,6 +2,7 @@ import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { Component, onWillStart, useState } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
+import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { standardActionServiceProps } from "@web/webclient/actions/action_service";
 
 let uidCounter = 1;
@@ -15,6 +16,9 @@ export class CcTextileBundleComposer extends Component {
         this.orm = useService("orm");
         this.action = useService("action");
         this.notification = useService("notification");
+        this.dialog = useService("dialog");
+        this.confirmedDesign = "";
+        this.lastHeaderDesign = "";
         this.searchTimers = {};
         this.defaultRoles = ["Kurti", "Bottom", "Dupatta"];
 
@@ -57,8 +61,11 @@ export class CcTextileBundleComposer extends Component {
                 size_text: "",
                 colour_text: "",
             },
+            designCheck: null,
+            originalDesignNo: "",
             bundle: {
                 name: "",
+                design_no: "",
                 price: 0,
                 price_overridden: false,
                 ct_prices: {},
@@ -79,6 +86,9 @@ export class CcTextileBundleComposer extends Component {
             if (context.cc_bc_bundle_id) {
                 options.bundle_id = context.cc_bc_bundle_id;
             }
+            if (context.cc_bc_copy_from) {
+                options.copy_from_bundle_id = context.cc_bc_copy_from;
+            }
             const data = await this.orm.call(
                 "cc.textile.bundle.composer", "composer_load", [options]
             );
@@ -98,7 +108,9 @@ export class CcTextileBundleComposer extends Component {
                 ? this.state.templates[0].id : false;
             this.initLocationFromId(data.default_location_id);
 
-            if (data.edit) {
+            if (data.copy) {
+                this.restoreCopyState(data.copy);
+            } else if (data.edit) {
                 this.restoreEditState(data.edit);
             } else if (data.draft && data.draft.payload) {
                 this.state.draftId = data.draft.id;
@@ -109,6 +121,9 @@ export class CcTextileBundleComposer extends Component {
             this.recomputeTotals();
             this.state.loading = false;
             this.refreshLocationInfo();
+            if ((this.state.bundle.design_no || "").trim()) {
+                this.checkDesign();
+            }
         });
     }
 
@@ -368,6 +383,10 @@ export class CcTextileBundleComposer extends Component {
             }
         }
 
+        if (!(this.state.bundle.design_no || "").trim()) {
+            this.state.bundle.design_no = design;
+            this.lastHeaderDesign = design;
+        }
         const created = [];
         for (const colour of colours) {
             for (const size of sizes) {
@@ -404,14 +423,7 @@ export class CcTextileBundleComposer extends Component {
         }
 
         if (!(this.state.bundle.name || "").trim()) {
-            const parts = ["Design " + design];
-            if (quick.sizes.length) {
-                parts.push(quick.sizes.map((entry) => entry.name).join(", "));
-            }
-            if (quick.colours.length) {
-                parts.push(quick.colours.map((entry) => entry.name).join(", "));
-            }
-            this.state.bundle.name = parts.join(" — ");
+            this.state.bundle.name = "Design " + design;
         }
 
         this.recomputeTotals();
@@ -1438,6 +1450,7 @@ export class CcTextileBundleComposer extends Component {
         const purchase = this.state.purchase;
         return {
             bundle_name: this.state.bundle.name,
+            design_no: (this.state.bundle.design_no || "").trim(),
             bundle_price: parseFloat(this.state.bundle.price) || 0,
             bundle_ct_prices: this.ctPayload(this.state.bundle.ct_prices),
             category_id: this.state.bundle.category_id || false,
@@ -1570,6 +1583,11 @@ export class CcTextileBundleComposer extends Component {
         this.state.bundleId = edit.bundle_id;
         const bundle = this.state.bundle;
         bundle.name = edit.bundle_name || "";
+        bundle.design_no = edit.design_no || "";
+        // Keep Quick Generate's design box in step with the header.
+        this.state.quick.design = bundle.design_no;
+        this.lastHeaderDesign = bundle.design_no;
+        this.state.originalDesignNo = bundle.design_no;
         bundle.price = this.round2(edit.bundle_price);
         // A real price loads as manual; a legacy 0 stays on auto so the
         // customer-type fallback can derive it on the next save.
@@ -1640,7 +1658,10 @@ export class CcTextileBundleComposer extends Component {
                 component.price = this.round2(row.price);
                 component.price_overridden = this.num(row.price) > 0;
                 component.cost_price = this.round2(row.cost_price);
-                component.on_hand_qty = row.on_hand_qty === null ? "" : row.on_hand_qty;
+                // A garment shared by several sets (e.g. a dupatta) shows its
+                // share here, so the rows add up to the real stock.
+                const share = row.on_hand_share ?? row.on_hand_qty;
+                component.on_hand_qty = share === null ? "" : share;
                 component.on_hand_touched = false;
                 component.qty_at_location = row.on_hand_qty;
                 component.resolved = {
@@ -1662,13 +1683,85 @@ export class CcTextileBundleComposer extends Component {
         });
     }
 
+    // Duplicate-from-bundle: load like edit, then switch to create semantics.
+    restoreCopyState(copy) {
+        this.restoreEditState(copy);
+        this.state.mode = "create";
+        this.state.bundleId = false;
+        this.state.originalDesignNo = "";
+        this.state.draftId = false;
+        for (const setBlock of this.state.sets) {
+            setBlock.mode = "new";
+            setBlock.set_bundle_id = false;
+            setBlock.shared_count = 0;
+            for (const component of setBlock.components) {
+                component.variant_id = false;
+                component.resolved = null;
+                component.on_hand_qty = "";
+                component.on_hand_touched = false;
+                component.qty_at_location = null;
+            }
+        }
+        for (const setBlock of this.state.sets) {
+            for (const component of setBlock.components) {
+                this.resolveComponent(component);
+            }
+        }
+        this.notification.add(
+            _t("Copied from %s. Change size or colour, then create.", copy.bundle_name || ""),
+            { type: "info" }
+        );
+    }
+
+    // ── design number check ────────────────────────────────────────────
+    onHeaderDesignInput(ev) {
+        const value = ev.target.value;
+        const quick = this.state.quick;
+        if (!(quick.design || "").trim() || quick.design === this.lastHeaderDesign) {
+            quick.design = value;
+        }
+        this.lastHeaderDesign = value;
+        this.state.bundle.design_no = value;
+    }
+
+    async checkDesign(design) {
+        const value = (design !== undefined ? design : this.state.bundle.design_no || "").trim();
+        if (!value) {
+            this.state.designCheck = null;
+            return null;
+        }
+        const result = await this.orm.call(
+            "cc.textile.bundle.composer", "composer_check_design",
+            [value, this.state.mode === "edit" ? this.state.bundleId : false]
+        );
+        this.state.designCheck = result;
+        return result;
+    }
+
+    askConfirm(body, title) {
+        return new Promise((resolve) => {
+            this.dialog.add(ConfirmationDialog, {
+                title: title || _t("Please confirm"),
+                body,
+                confirm: () => resolve(true),
+                cancel: () => resolve(false),
+                dismiss: () => resolve(false),
+            });
+        });
+    }
+
     // ── create / update / save & new ───────────────────────────────────
     resetState() {
         this.state.mode = "create";
         this.state.bundleId = false;
         this.state.draftId = false;
+        this.state.designCheck = null;
+        this.state.originalDesignNo = "";
+        this.confirmedDesign = "";
+        this.lastHeaderDesign = "";
         const bundle = this.state.bundle;
         bundle.name = "";
+        bundle.design_no = "";
         bundle.price = 0;
         bundle.price_overridden = false;
         bundle.ct_prices = {};
@@ -1701,6 +1794,20 @@ export class CcTextileBundleComposer extends Component {
             this.notifyIncomplete();
             return;
         }
+        const design = (this.state.bundle.design_no || "").trim();
+        if (design && design.toLowerCase() !== this.confirmedDesign.toLowerCase()) {
+            const check = await this.checkDesign(design);
+            const count = check ? check.bundles.length : 0;
+            if (check && (count || check.garments.length)) {
+                const ok = await this.askConfirm(
+                    _t("Design %s is already used in %s bundle(s). Build it again anyway?",
+                        design, count));
+                if (!ok) {
+                    return;
+                }
+            }
+            this.confirmedDesign = design;
+        }
         this.state.saving = true;
         try {
             const action = await this.orm.call(
@@ -1728,6 +1835,27 @@ export class CcTextileBundleComposer extends Component {
         if (!this.canCreate || this.state.saving) {
             this.notifyIncomplete();
             return;
+        }
+        const newDesign = (this.state.bundle.design_no || "").trim();
+        const oldDesign = (this.state.originalDesignNo || "").trim();
+        if (newDesign && oldDesign && newDesign.toLowerCase() !== oldDesign.toLowerCase()) {
+            const check = await this.checkDesign(newDesign);
+            if (check && (check.bundles.length || check.garments.length)) {
+                this.notification.add(
+                    _t("Design %s already exists — pick another number", newDesign),
+                    { type: "danger" }
+                );
+                return;
+            }
+            const shared = check ? check.shared_bundles || [] : [];
+            const body = shared.length
+                ? _t("Changing the design number renames this bundle's sets and garments from %s to %s. %s other bundle(s) use the same garments and will be renamed too: %s. Continue?",
+                    oldDesign, newDesign, shared.length, shared.map((b) => b.name).join(", "))
+                : _t("Rename design %s to %s for this bundle, its sets and garments?",
+                    oldDesign, newDesign);
+            if (!(await this.askConfirm(body))) {
+                return;
+            }
         }
         this.state.saving = true;
         try {

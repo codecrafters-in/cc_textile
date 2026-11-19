@@ -2,7 +2,7 @@ import json
 import re
 
 from odoo import _, api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Command
 from odoo.tools import format_amount
 
@@ -40,6 +40,39 @@ COLOUR_SWATCHES = {
     'yellow': '#f5c518',
 }
 
+# Design-number extraction (kept local: set_builder must not depend on the
+# website watermark module). Mirrors ``cc_textile_design_code`` there.
+_TOKEN_SPLIT_RE = re.compile(r"[\s,;|]+")
+_TRIM_RE = re.compile(r"^[^\w]+|[^\w]+$")
+_DIGIT_RUN_RE = re.compile(r"\d+")
+_MIN_DESIGN_DIGITS = 3
+_DESIGN_PREFIX_RE = re.compile(r"^\s*(?:Design|Set)\s+(\S+)", re.IGNORECASE)
+
+
+def cc_textile_extract_design_no(name):
+    """Return the design number inside ``name``, or '' when it has none.
+
+    An explicit "Design 101 ..." / "Set 101 ..." prefix wins. Otherwise the
+    first token holding a run of >= 3 digits is used, then the first token
+    with any digit.
+    """
+    match = _DESIGN_PREFIX_RE.match(name or "")
+    if match:
+        token = _TRIM_RE.sub("", match.group(1))
+        if token:
+            return token
+    numbered = []
+    for raw_token in _TOKEN_SPLIT_RE.split(name or ""):
+        token = _TRIM_RE.sub("", raw_token)
+        if token and _DIGIT_RUN_RE.search(token):
+            numbered.append(token)
+    if not numbered:
+        return ""
+    for token in numbered:
+        if max(len(run) for run in _DIGIT_RUN_RE.findall(token)) >= _MIN_DESIGN_DIGITS:
+            return token
+    return numbered[0]
+
 
 class CcTextileBundle(models.Model):
     _name = 'cc.textile.bundle'
@@ -48,6 +81,12 @@ class CcTextileBundle(models.Model):
 
     name = fields.Char(required=True)
     code = fields.Char(required=True, copy=False, index=True)
+    design_no = fields.Char(
+        string='Design No',
+        index=True,
+        copy=False,
+        help="Design number shared by the bundle, its sets and garments.",
+    )
     active = fields.Boolean(default=True)
     company_id = fields.Many2one('res.company', default=lambda self: self.env.company)
     product_tmpl_id = fields.Many2one(
@@ -81,6 +120,12 @@ class CcTextileBundle(models.Model):
         string='Sales Price',
         related='product_tmpl_id.list_price',
         readonly=False,
+    )
+    price_per_set = fields.Monetary(
+        string='Price / Set',
+        currency_field='currency_id',
+        compute='_compute_price_per_set',
+        store=True,
     )
     barcode = fields.Char(
         string='Bundle Barcode',
@@ -170,6 +215,27 @@ class CcTextileBundle(models.Model):
              "website category (Bundles/Sets > template name) and lets the "
              "builder reopen the kit with its roles preselected.",
     )
+
+    @api.depends('kind', 'product_tmpl_id.list_price', 'line_ids.quantity')
+    def _compute_price_per_set(self):
+        for bundle in self:
+            count = bundle._cc_textile_set_count() if bundle.kind == 'bundle' else 0
+            bundle.price_per_set = (bundle.list_price / count) if count > 0 else 0.0
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if not vals.get('code'):
+                vals['code'] = self.env['ir.sequence'].next_by_code('cc.textile.bundle') or _('New')
+            if not vals.get('design_no') and vals.get('name'):
+                vals['design_no'] = cc_textile_extract_design_no(vals['name']) or False
+        return super().create(vals_list)
+
+    def copy(self, default=None):
+        raise UserError(_(
+            "A bundle can't be copied directly. "
+            "Use \"Duplicate in Builder\" to start a new bundle from this one."
+        ))
 
     def _compute_line_count(self):
         for bundle in self:
@@ -706,6 +772,18 @@ class CcTextileBundle(models.Model):
             'tag': 'cc_textile_bundle_composer',
             'name': _('Edit %s', self.name),
             'context': {'cc_bc_bundle_id': self.id},
+        }
+
+    def action_duplicate_in_composer(self):
+        """Open the builder prefilled from this bundle, to save as a new one."""
+        self.ensure_one()
+        if self.kind != 'bundle' or not self.product_tmpl_id:
+            raise UserError(_("Only built bundles can be duplicated in the builder."))
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'cc_textile_bundle_composer',
+            'name': _('Duplicate %s', self.name),
+            'context': {'cc_bc_copy_from': self.id},
         }
 
     def website_publish_button(self):

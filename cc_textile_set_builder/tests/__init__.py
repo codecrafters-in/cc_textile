@@ -8,3 +8,6 @@ from . import test_bundle_composer_categories
 from . import test_bundle_composer_backfill
 from . import test_label_quantity
 from . import test_bundle_composer_split
+from . import test_bundle_design_fields
+from . import test_bundle_composer_design
+from . import test_bundle_feedback_tour

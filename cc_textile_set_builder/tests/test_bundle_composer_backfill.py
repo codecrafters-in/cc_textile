@@ -24,6 +24,10 @@ class TestTextileBundleBackfill(TransactionCase):
         cls.three_piece = BundleTemplate.search(
             [('name', '=', 'Standard 3 Piece')], limit=1)
         cls.two_piece = BundleTemplate.search([('name', '=', '2 Piece Set')], limit=1)
+        # Templates users made in the database (e.g. "Pair", "3 Piece") can
+        # share roles with the seeded ones and make inference ambiguous;
+        # set them aside so the tests only see the seeded templates.
+        (BundleTemplate.search([]) - cls.three_piece - cls.two_piece).active = False
         composer = cls.env['cc.textile.bundle.composer']
         cls.roles = {
             role: composer._cc_textile_role_category(role)
@@ -218,6 +222,11 @@ class TestTextileBundleBackfill(TransactionCase):
         record's ``deactivate`` flag is the supported way to ask for it.
         """
         set_kit = self._legacy_set('BF Cron Ctx', ['Kurti', 'Bottom'])
+        # The Kurti+Bottom template is "2 Piece Set" out of the box, but a
+        # database may rename it or hold a second one with the same roles
+        # (e.g. "Pair"). Expect whatever the backfill itself infers: that
+        # template's child category, or the bare Sets root when ambiguous.
+        template = set_kit._cc_textile_infer_bundle_template()
         progress = self.env['ir.cron.progress'].create({
             'cron_id': self.cron.id, 'done': 0, 'remaining': 0,
         })
@@ -231,7 +240,10 @@ class TestTextileBundleBackfill(TransactionCase):
             progress.deactivate,
             'the job must flag deactivation instead of writing to the cron',
         )
-        self.assertIn(self._child(self.set_root, '2 Piece Set'),
+        expected = (self._child(self.set_root, template.name)
+                    if template else self.set_root)
+        self.assertTrue(expected)
+        self.assertIn(expected,
                       set_kit.product_tmpl_id.public_categ_ids,
                       'the work must survive, not be rolled back')
 

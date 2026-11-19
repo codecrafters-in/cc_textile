@@ -6,6 +6,7 @@
         <field name="arch" type="xml">
             <list>
                 <field name="code"/>
+                <field name="design_no" optional="show"/>
                 <field name="name"/>
                 <field name="kind" optional="show"/>
                 <field name="product_tmpl_id"/>
@@ -15,6 +16,8 @@
                 <field name="qty_available" optional="show" groups="stock.group_stock_user"/>
                 <field name="sellable_qty" optional="show" groups="stock.group_stock_user"/>
                 <field name="list_price" optional="show"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="price_per_set" widget="monetary" optional="show"/>
                 <field name="is_published" optional="show"/>
                 <field name="company_id" groups="base.group_multi_company"/>
             </list>
@@ -55,10 +58,11 @@
         <field name="name">cc.textile.bundle.form</field>
         <field name="model">cc.textile.bundle</field>
         <field name="arch" type="xml">
-            <form>
+            <form duplicate="0">
                 <header>
                     <field name="kind" invisible="1"/>
                     <button name="action_open_in_composer" string="Edit in Builder" type="object" class="btn-primary" invisible="kind != 'bundle' or not product_tmpl_id"/>
+                    <button name="action_duplicate_in_composer" string="Duplicate in Builder" type="object" class="btn-secondary" invisible="kind != 'bundle' or not product_tmpl_id"/>
                     <button name="action_open_bundle_product" string="Open Bundle Product" type="object" class="btn-primary" invisible="not product_tmpl_id"/>
                     <button name="action_open_barcode_wizard" string="Barcodes &amp; Labels" type="object" class="btn-secondary" invisible="not product_id"/>
                     <button name="action_print_barcode_labels" string="Print Labels" type="object" class="btn-secondary" invisible="not product_id"/>
@@ -86,12 +90,14 @@
                     <group>
                         <group>
                             <field name="code" readonly="1"/>
+                            <field name="design_no"/>
                             <field name="product_tmpl_id" readonly="1"/>
                             <field name="product_id" readonly="1"/>
                             <field name="barcode"/>
                             <field name="bom_id" readonly="1"/>
                             <field name="currency_id" invisible="1"/>
                             <field name="list_price" widget="monetary" options="{'currency_field': 'currency_id'}" invisible="not product_tmpl_id"/>
+                            <field name="price_per_set" widget="monetary" options="{'currency_field': 'currency_id'}" readonly="1" invisible="kind != 'bundle' or not product_tmpl_id"/>
                             <field name="qty_available" readonly="1" invisible="not product_tmpl_id" groups="stock.group_stock_user"/>
                             <field name="sellable_qty" readonly="1" invisible="not product_tmpl_id" groups="stock.group_stock_user"/>
                             <field name="categ_id" invisible="not product_tmpl_id"/>
@@ -184,6 +190,7 @@
         <field name="model">cc.textile.bundle</field>
         <field name="arch" type="xml">
             <search>
+                <field name="design_no" filter_domain="[('design_no', 'ilike', self)]"/>
                 <field name="name"/>
                 <field name="code"/>
                 <field name="product_tmpl_id"/>

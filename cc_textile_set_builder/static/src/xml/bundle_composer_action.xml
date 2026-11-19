@@ -30,7 +30,14 @@
                             <div class="o_cc_bc_header_fields">
                                 <div class="o_cc_bc_field o_cc_bc_grow">
                                     <label>Bundle Name <span class="o_cc_bc_req">*</span></label>
-                                    <input type="text" t-model="state.bundle.name" placeholder="e.g. Design 101 — All Sizes, Red"/>
+                                    <input type="text" t-model="state.bundle.name" placeholder="e.g. Design 101"/>
+                                </div>
+                                <div class="o_cc_bc_field">
+                                    <label>Design No</label>
+                                    <input type="text" t-att-value="state.bundle.design_no"
+                                           t-on-input="(ev) => this.onHeaderDesignInput(ev)"
+                                           t-on-blur="() => this.checkDesign()"
+                                           placeholder="e.g. 101"/>
                                 </div>
                                 <div class="o_cc_bc_field">
                                     <label>Sales Price (Per Bundle)</label>
@@ -48,6 +55,22 @@
                                         <span>Publish on Website</span>
                                     </label>
                                 </div>
+                            </div>
+                            <div t-if="state.designCheck and (state.designCheck.bundles.length or state.designCheck.garments.length)"
+                                 class="alert alert-warning o_cc_bc_design_warning" role="alert">
+                                Design <b t-esc="state.designCheck.design_no"/> is already used:
+                                <t t-foreach="state.designCheck.bundles" t-as="b" t-key="b.id">
+                                    <a t-att-href="'/odoo/action-cc_textile_set_builder.cc_textile_bundle_action/' + b.id"
+                                       target="_blank"><t t-esc="b.name"/> (<t t-esc="b.code"/>)</a><t t-if="!b_last">, </t>
+                                </t>
+                                <t t-if="state.designCheck.garments.length">
+                                    <span t-if="state.designCheck.bundles.length"> · </span>
+                                    <span>Garments: </span>
+                                    <t t-foreach="state.designCheck.garments" t-as="g" t-key="g.id">
+                                        <a t-att-href="'/odoo/action-product.product_template_action/' + g.id"
+                                           target="_blank"><t t-esc="g.name"/></a><t t-if="!g_last">, </t>
+                                    </t>
+                                </t>
                             </div>
                         </div>
 
@@ -169,7 +192,7 @@
                                 <div class="o_cc_bc_quick_row">
                                     <div class="o_cc_bc_field">
                                         <label>Design No. <span class="o_cc_bc_req">*</span></label>
-                                        <input type="text" t-model="state.quick.design" placeholder="e.g. 101"/>
+                                        <input type="text" t-model="state.quick.design" t-on-blur="() => this.checkDesign(this.state.quick.design)" placeholder="e.g. 101"/>
                                     </div>
                                     <div class="o_cc_bc_field">
                                         <label>Template</label>
