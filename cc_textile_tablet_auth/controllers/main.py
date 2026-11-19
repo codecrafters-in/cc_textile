@@ -19,9 +19,10 @@ class CCTextileTabletAuth(http.Controller):
     """Public, stateless OTP login endpoints for the Fabtoryx tablet app.
 
     The app has no API key yet at login time, so these routes are ``auth="none"``
-    and pick the database explicitly from the JSON body (the app is multi-tenant
-    and the user types their own URL + database). We run on a fresh registry
-    cursor as superuser and commit once, rather than relying on session/db state.
+    and open the database named in the JSON body or ``X-Odoo-Database`` header,
+    falling back to the one Odoo resolves for this host (single database or
+    ``dbfilter``) so staff usually only type the URL. We run on a fresh registry
+    cursor as superuser and commit once, rather than relying on session state.
     """
 
     def _read_json(self):
@@ -31,10 +32,20 @@ class CCTextileTabletAuth(http.Controller):
         except (ValueError, TypeError):
             return {}
 
-    def _run(self, db, method, **kwargs):
-        db = (db or "").strip()
+    def _dbname(self, data):
+        return (
+            (data.get("db") or "").strip()
+            or (request.httprequest.headers.get("X-Odoo-Database") or "").strip()
+            or (request.db or "")
+        )
+
+    def _run(self, data, method, **kwargs):
+        db = self._dbname(data)
         if not db:
-            return {"ok": False, "error": "Database is required."}
+            return {
+                "ok": False,
+                "error": "This server hosts several databases. Enter yours under Advanced.",
+            }
         try:
             registry = Registry(db)
         except Exception:
@@ -45,6 +56,9 @@ class CCTextileTabletAuth(http.Controller):
                 otp_model = env["cc.textile.whatsapp.login.otp"]
                 result = getattr(otp_model, method)(**kwargs)
                 cr.commit()
+                if result.get("api_key"):
+                    # The app stores this for its X-Odoo-Database header.
+                    result["db"] = db
                 return result
         except (UserError, AccessDenied) as err:
             # Expected, user-facing — surface the message but no internals.
@@ -60,7 +74,7 @@ class CCTextileTabletAuth(http.Controller):
     def otp_send(self, **kw):
         data = self._read_json()
         phone = data.get("phone") or data.get("login") or ""
-        result = self._run(data.get("db"), "tablet_send_otp", phone=phone)
+        result = self._run(data, "tablet_send_otp", phone=phone)
         return request.make_json_response(result)
 
     @http.route(
@@ -70,9 +84,23 @@ class CCTextileTabletAuth(http.Controller):
     def otp_verify(self, **kw):
         data = self._read_json()
         result = self._run(
-            data.get("db"),
+            data,
             "tablet_verify_otp",
             token=data.get("token") or "",
             code=str(data.get("code") or ""),
+        )
+        return request.make_json_response(result)
+
+    @http.route(
+        "/cc_textile/tablet/password/login",
+        type="http", auth="none", csrf=False, methods=["POST"], save_session=False,
+    )
+    def password_login(self, **kw):
+        data = self._read_json()
+        result = self._run(
+            data,
+            "tablet_password_login",
+            login=data.get("login") or "",
+            password=data.get("password") or "",
         )
         return request.make_json_response(result)

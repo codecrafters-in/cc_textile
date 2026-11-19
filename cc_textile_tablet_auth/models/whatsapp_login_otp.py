@@ -141,6 +141,55 @@ class CCTextileWhatsAppLoginOtp(models.Model):
             raise AccessDenied(_("This account can no longer sign in here."))
         otp.write({"state": "verified"})
 
+        return self._tablet_issue_key(user)
+
+    # ── public flow: email/login + password ───────────────────────────────────
+    @api.model
+    def tablet_password_login(self, login, password):
+        """Check an internal user's Odoo password and mint an API key for them.
+
+        Accepts the user's login or, when it differs, their email. Goes through
+        ``res.users._login`` so Odoo's failed-login cooldown and any auth
+        overrides (LDAP, …) still apply.
+        """
+        if not self._tablet_enabled():
+            raise UserError(_("Tablet login is disabled."))
+        login = (login or "").strip()
+        if not login or not password:
+            raise UserError(_("Enter your email and password."))
+
+        Users = self.env["res.users"].sudo()
+        if not Users.search_count(Users._get_login_domain(login)):
+            # Login is often the email already; otherwise fall back to the
+            # single internal user carrying that email address.
+            by_email = Users.search([("email", "=ilike", login)]).filtered(
+                lambda u: u.active and u._is_internal()
+            )
+            if len(by_email) == 1:
+                login = by_email.login
+
+        denied = AccessDenied(_("Incorrect email or password."))
+        try:
+            auth_info = Users._login(
+                {"type": "password", "login": login, "password": password},
+                user_agent_env={"interactive": False},
+            )
+        except AccessDenied:
+            raise denied from None
+
+        user = Users.browse(auth_info["uid"])
+        if not user.active or not user._is_internal():
+            raise denied
+        if user._mfa_type():
+            raise AccessDenied(_(
+                "Two-factor authentication is enabled on this account. Sign in "
+                "with a mobile OTP or an API key instead."
+            ))
+        return self._tablet_issue_key(user)
+
+    # ── shared: mint the API key returned to the app ─────────────────────────
+    @api.model
+    def _tablet_issue_key(self, user):
         # Mint a persistent, full-scope key *for the resolved user*. ``_generate``
         # keys ``self.env.user``, and a no-expiration key needs a system/sudo env.
         api_key = self.env["res.users.apikeys"].with_user(user).sudo()._generate(
