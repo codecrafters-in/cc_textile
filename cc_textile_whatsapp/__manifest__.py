@@ -4,7 +4,7 @@
     "description": "Reusable WhatsApp engine on the Interakt API: account config, "
     "template registry (cc.wp.reports), message log with delivery states, and a "
     "WhatsApp button in the chatter. Any module can send messages through it.",
-    "version": "19.0.1.0.2",
+    "version": "19.0.1.0.3",
     "category": "Marketing/WhatsApp",
     "license": "LGPL-3",
     "author": "CodeCrafters",

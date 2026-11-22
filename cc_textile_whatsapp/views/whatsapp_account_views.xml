@@ -32,6 +32,7 @@
                     <group string="Webhook (optional)">
                         <field name="webhook_enabled"/>
                         <field name="webhook_token" invisible="not webhook_enabled"/>
+                        <field name="webhook_secret" password="True" invisible="not webhook_enabled"/>
                         <field name="callback_url" widget="CopyClipboardChar" invisible="not webhook_enabled"/>
                     </group>
                 </sheet>

@@ -144,21 +144,45 @@ class CcWpMessage(models.Model):
     # ------------------------------------------------------------------
     @api.model
     def record_webhook(self, payload):
-        uid = payload.get("id") or payload.get("messageId") or payload.get("message_id")
+        """Apply an Interakt status webhook to the matching message.
+
+        Interakt sends ``{"type": "message_api_failed", "data": {"customer":
+        {...}, "message": {"id", "message_status", "channel_failure_reason",
+        "channel_error_code", ...}}}``. Older/flat shapes (``{"id", "status"}``)
+        are still accepted. A late "sent"/"delivered" never downgrades a
+        message that is already further along (e.g. read).
+        """
+        if not isinstance(payload, dict):
+            return False
+        data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+        msg = data.get("message") if isinstance(data.get("message"), dict) else data
+        uid = msg.get("id") or msg.get("messageId") or msg.get("message_id")
         if not uid:
             return False
         message = self.search([("interakt_msg_uid", "=", uid)], limit=1)
         if not message:
             return False
-        status = (payload.get("status") or payload.get("event") or payload.get("type") or "").lower()
-        mapping = {"sent": "sent", "delivered": "delivered", "read": "read", "failed": "error"}
+        status = (
+            msg.get("message_status") or msg.get("status")
+            or payload.get("type") or msg.get("event") or msg.get("type") or ""
+        ).lower()
+        if status.startswith("message_api_"):
+            status = status[len("message_api_"):]
         vals = {
             "webhook_status": status,
             "webhook_payload": json.dumps(payload, sort_keys=True),
         }
-        if status in mapping:
-            vals["state"] = mapping[status]
-            if status == "failed":
-                vals["failure_type"] = "whatsapp_unrecoverable"
+        if status == "failed":
+            code = msg.get("channel_error_code")
+            reason = msg.get("channel_failure_reason") or _("WhatsApp did not deliver the message.")
+            vals.update({
+                "state": "error",
+                "failure_type": "whatsapp_unrecoverable",
+                "failure_reason": ("%s - %s" % (code, reason) if code else reason)[:500],
+            })
+        else:
+            rank = {"outgoing": 0, "sent": 1, "delivered": 2, "read": 3}
+            if status in rank and message.state in rank and rank[status] > rank[message.state]:
+                vals["state"] = status
         message.write(vals)
         return True

@@ -48,11 +48,14 @@ class CcWpWebhook(http.Controller):
         )
         if not token or not account:
             return request.make_json_response({"ok": False}, status=403)
+        raw = request.httprequest.get_data() or b"{}"
+        if not account._check_webhook_signature(
+            raw, request.httprequest.headers.get("Interakt-Signature")
+        ):
+            return request.make_json_response({"ok": False}, status=403)
         try:
-            payload = json.loads(request.httprequest.get_data() or b"{}")
+            payload = json.loads(raw)
         except (ValueError, TypeError):
             return request.make_json_response({"ok": False}, status=400)
-        # Interakt may wrap status objects under "data" or send them flat.
-        data = payload.get("data") if isinstance(payload, dict) else None
-        request.env["cc.wp.message"].sudo().record_webhook(data if isinstance(data, dict) else payload)
+        request.env["cc.wp.message"].sudo().record_webhook(payload)
         return request.make_json_response({"ok": True})

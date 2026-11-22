@@ -9,7 +9,15 @@
                     <field name="warning" readonly="1" nolabel="1"/>
                 </div>
                 <group>
+                    <field name="send_mode" widget="radio"/>
+                    <div colspan="2" class="text-muted small">
+                        <field name="mode_help" readonly="1" nolabel="1"/>
+                    </div>
                     <field name="report_id" options="{'no_create': True}"
+                           invisible="send_mode != 'single'"
+                           groups="cc_textile_whatsapp.group_cc_whatsapp_admin"/>
+                    <field name="carousel_report_id" readonly="1"
+                           invisible="send_mode != 'carousel'"
                            groups="cc_textile_whatsapp.group_cc_whatsapp_admin"/>
                     <field name="bundle_ids" widget="many2many_tags"/>
                     <field name="partner_ids" widget="many2many_tags" options="{'no_create': True}"/>

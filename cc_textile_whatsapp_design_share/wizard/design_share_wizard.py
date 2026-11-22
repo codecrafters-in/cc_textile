@@ -22,7 +22,12 @@ from odoo.addons.cc_textile_website_watermark.models.watermark_label import (
 
 _logger = logging.getLogger(__name__)
 
+from ..models.cc_wp_reports import CAROUSEL_MAX_CARDS, CAROUSEL_MIN_CARDS
+
 MAX_MESSAGES = 200
+# WhatsApp (Meta) caps how many marketing messages one person receives in a
+# short time and silently drops the rest; 5 designs per send stays under it.
+MAX_INDIVIDUAL_DESIGNS = 5
 
 
 class CcTextileDesignShareWizard(models.TransientModel):
@@ -45,10 +50,24 @@ class CcTextileDesignShareWizard(models.TransientModel):
     partner_ids = fields.Many2many(
         "res.partner", string="Customers", domain="[('phone', '!=', False)]",
     )
+    send_mode = fields.Selection(
+        [
+            ("single", "One photo per design (max %s designs)" % MAX_INDIVIDUAL_DESIGNS),
+            ("carousel", "One carousel message (%s-%s designs)" % (
+                CAROUSEL_MIN_CARDS, CAROUSEL_MAX_CARDS)),
+        ],
+        string="Send as", default="single", required=True,
+    )
     report_id = fields.Many2one(
         "cc.wp.reports", string="WhatsApp Template", default=_default_report_id,
-        domain="[('model', '=', 'res.partner'), ('header_type', '=', 'image')]",
+        domain="[('model', '=', 'res.partner'), ('header_type', '=', 'image'), "
+        "('carousel_cards', '=', 0)]",
     )
+    carousel_report_id = fields.Many2one(
+        "cc.wp.reports", string="Carousel Template", compute="_compute_carousel_report",
+    )
+    design_count = fields.Integer(compute="_compute_carousel_report")
+    mode_help = fields.Text(compute="_compute_preview")
     preview = fields.Text(compute="_compute_preview")
     warning = fields.Text(compute="_compute_preview")
 
@@ -142,30 +161,158 @@ class CcTextileDesignShareWizard(models.TransientModel):
     # ------------------------------------------------------------------
     # UI
     # ------------------------------------------------------------------
-    @api.depends("bundle_ids", "report_id")
+    @api.model
+    def _carousel_reports(self):
+        return self.env["cc.wp.reports"].sudo().search([
+            ("model", "=", "res.partner"),
+            ("carousel_cards", ">=", CAROUSEL_MIN_CARDS),
+            ("carousel_cards", "<=", CAROUSEL_MAX_CARDS),
+        ], order="carousel_cards, id")
+
+    @api.depends("bundle_ids")
+    def _compute_carousel_report(self):
+        reports = self._carousel_reports()
+        for wizard in self:
+            count = len(wizard.bundle_ids)
+            wizard.design_count = count
+            wizard.carousel_report_id = reports.filtered(
+                lambda r: r.carousel_cards == count
+            )[:1]
+
+    def _mode_problem(self):
+        """Why the current selection cannot be sent, or False."""
+        self.ensure_one()
+        count = len(self.bundle_ids)
+        if self.send_mode == "single":
+            if count > MAX_INDIVIDUAL_DESIGNS:
+                return _(
+                    "You selected %(count)s designs. One-by-one sending allows %(max)s at a "
+                    "time, because WhatsApp drops extra marketing messages to the same "
+                    "customer without telling us. Remove %(extra)s, or choose "
+                    "\"One carousel message\" (up to %(cmax)s).",
+                    count=count, max=MAX_INDIVIDUAL_DESIGNS,
+                    extra=count - MAX_INDIVIDUAL_DESIGNS, cmax=CAROUSEL_MAX_CARDS,
+                )
+            return False
+        if count < CAROUSEL_MIN_CARDS or count > CAROUSEL_MAX_CARDS:
+            return _(
+                "A carousel holds %(min)s to %(max)s designs. You selected %(count)s.",
+                min=CAROUSEL_MIN_CARDS, max=CAROUSEL_MAX_CARDS, count=count,
+            )
+        if not self.carousel_report_id:
+            available = self._carousel_reports().mapped("carousel_cards")
+            if available:
+                return _(
+                    "No carousel template is set up for %(count)s designs. WhatsApp needs "
+                    "a template with exactly that many cards. Ready now: %(ready)s designs.",
+                    count=count, ready=", ".join(str(n) for n in sorted(set(available))),
+                )
+            return _(
+                "No carousel template is set up yet. Ask your admin to activate one "
+                "in WhatsApp > Templates after Interakt approves it."
+            )
+        missing = self.bundle_ids.filtered(lambda b: not b.image_1920)
+        if missing:
+            return _(
+                "Every design in a carousel needs a photo. Missing: %s",
+                ", ".join(missing.mapped("display_name")),
+            )
+        return False
+
+    @api.depends("bundle_ids", "report_id", "send_mode")
     def _compute_preview(self):
         for wizard in self:
             bundles = wizard.bundle_ids
-            report = wizard.report_id.sudo()
+            count = len(bundles)
+            if wizard.send_mode == "carousel":
+                report = wizard.carousel_report_id.sudo()
+                wizard.mode_help = _(
+                    "Each customer gets ONE message with a card per design (%(count)s "
+                    "selected, %(min)s-%(max)s allowed). Best for many designs.",
+                    count=count, min=CAROUSEL_MIN_CARDS, max=CAROUSEL_MAX_CARDS,
+                )
+            else:
+                report = wizard.report_id.sudo()
+                wizard.mode_help = _(
+                    "Each customer gets one photo message per design (%(count)s selected, "
+                    "max %(max)s). WhatsApp blocks more marketing messages at once.",
+                    count=count, max=MAX_INDIVIDUAL_DESIGNS,
+                )
             if bundles and report:
                 wizard.preview = report._render_body(
                     report.body, self._bundle_values(bundles[0])
                 )
             else:
                 wizard.preview = False
+            problem = wizard._mode_problem() if bundles else False
             missing = bundles.filtered(lambda b: not b.image_1920)
-            wizard.warning = (
-                _("No image, will be skipped: %s", ", ".join(missing.mapped("display_name")))
-                if missing else False
-            )
+            if not problem and missing and wizard.send_mode == "single":
+                problem = _(
+                    "No image, will be skipped: %s", ", ".join(missing.mapped("display_name"))
+                )
+            wizard.warning = problem or False
+
+    def _make_attachment(self, bundle, partner, values):
+        data = self._watermarked_jpeg(
+            bundle.image_1920, partner, bundle.product_tmpl_id.name or bundle.name or ""
+        )
+        return self.env["ir.attachment"].sudo().create({
+            "name": "design-%s-%s.jpg" % (
+                str(values["design"]).replace("/", "-").replace(" ", "_"), partner.id,
+            ),
+            "datas": base64.b64encode(data),
+            "mimetype": "image/jpeg",
+            "res_model": "cc.textile.bundle",
+            "res_id": bundle.id,
+        })
 
     def action_send(self):
         self.ensure_one()
+        if not self.bundle_ids or not self.partner_ids:
+            raise UserError(_("Select at least one bundle and one customer."))
+        problem = self._mode_problem()
+        if problem:
+            raise UserError(problem)
+        if self.send_mode == "carousel":
+            sent, skipped, failed = self._send_carousel()
+        else:
+            sent, skipped, failed = self._send_single()
+        return self._result_notification(sent, skipped, failed)
+
+    def _send_carousel(self):
+        report = self.carousel_report_id.sudo()
+        if len(self.partner_ids) > MAX_MESSAGES:
+            raise UserError(_(
+                "This would send %(total)s messages; the limit is %(max)s per click.",
+                total=len(self.partner_ids), max=MAX_MESSAGES,
+            ))
+        sent = skipped = failed = 0
+        bundle_values = [(bundle, self._bundle_values(bundle)) for bundle in self.bundle_ids]
+        for partner in self.partner_ids:
+            if not partner._whatsapp_phone():
+                skipped += 1
+                continue
+            try:
+                with self.env.cr.savepoint():
+                    cards = [
+                        {"attachment": self._make_attachment(bundle, partner, values),
+                         "values": values}
+                        for bundle, values in bundle_values
+                    ]
+                    message = report.send_carousel(partner, cards)
+                if message and message.state != "error":
+                    sent += 1
+                else:
+                    failed += 1
+            except Exception:  # noqa: BLE001 - never crash the batch
+                _logger.exception("Design carousel failed for partner %s", partner.id)
+                failed += 1
+        return sent, skipped, failed
+
+    def _send_single(self):
         report = self.report_id.sudo()
         if not report:
             raise UserError(_("Select a WhatsApp template."))
-        if not self.bundle_ids or not self.partner_ids:
-            raise UserError(_("Select at least one bundle and one customer."))
         total = len(self.bundle_ids) * len(self.partner_ids)
         if total > MAX_MESSAGES:
             raise UserError(_(
@@ -173,30 +320,18 @@ class CcTextileDesignShareWizard(models.TransientModel):
                 "Select fewer bundles or customers.", total=total, max=MAX_MESSAGES,
             ))
         sent = skipped = failed = 0
-        Attachment = self.env["ir.attachment"].sudo()
         for bundle in self.bundle_ids:
             if not bundle.image_1920:
                 skipped += len(self.partner_ids)
                 continue
             values = self._bundle_values(bundle)
-            product_name = bundle.product_tmpl_id.name or bundle.name or ""
             for partner in self.partner_ids:
                 if not partner._whatsapp_phone():
                     skipped += 1
                     continue
                 try:
                     with self.env.cr.savepoint():
-                        data = self._watermarked_jpeg(bundle.image_1920, partner, product_name)
-                        attachment = Attachment.create({
-                            "name": "design-%s-%s.jpg" % (
-                                str(values["design"]).replace("/", "-").replace(" ", "_"),
-                                partner.id,
-                            ),
-                            "datas": base64.b64encode(data),
-                            "mimetype": "image/jpeg",
-                            "res_model": "cc.textile.bundle",
-                            "res_id": bundle.id,
-                        })
+                        attachment = self._make_attachment(bundle, partner, values)
                         messages = report.send(partner, values=values, attachments=attachment)
                     if messages and all(m.state != "error" for m in messages):
                         sent += 1
@@ -207,6 +342,9 @@ class CcTextileDesignShareWizard(models.TransientModel):
                         "Design share failed for bundle %s / partner %s", bundle.id, partner.id
                     )
                     failed += 1
+        return sent, skipped, failed
+
+    def _result_notification(self, sent, skipped, failed):
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",

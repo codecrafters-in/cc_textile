@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import secrets
 
 from odoo import _, api, fields, models
@@ -37,6 +39,12 @@ class CcWpAccount(models.Model):
         copy=False,
         help="Shared secret required as ?token= on the webhook URL.",
     )
+    webhook_secret = fields.Char(
+        groups="cc_textile_whatsapp.group_cc_whatsapp_admin",
+        copy=False,
+        help="Optional. The secret Interakt shows in Developer Settings > Webhook. "
+        "When set, every callback must carry a valid Interakt-Signature.",
+    )
     callback_url = fields.Char(compute="_compute_callback_url")
     debug_logging = fields.Boolean(
         string="Debug Logging",
@@ -49,6 +57,20 @@ class CcWpAccount(models.Model):
         for account in self:
             token = account.webhook_token or ""
             account.callback_url = f"{base_url}/cc_whatsapp/webhook?token={token}" if token else False
+
+    def _check_webhook_signature(self, raw_body, signature):
+        """True when no secret is set, or the HMAC-SHA256 of the raw body
+        keyed with the secret matches the ``Interakt-Signature`` header
+        (``sha256=<hex>``)."""
+        self.ensure_one()
+        secret = self.sudo().webhook_secret
+        if not secret:
+            return True
+        if not signature:
+            return False
+        expected = hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
+        received = signature.split("=", 1)[1] if "=" in signature else signature
+        return hmac.compare_digest(expected, received.strip().lower())
 
     @api.model_create_multi
     def create(self, vals_list):

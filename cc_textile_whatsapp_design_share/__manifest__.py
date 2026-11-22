@@ -4,7 +4,7 @@
     "description": "Select bundles, pick customers and send each customer the "
     "product photo watermarked with their own ID, plus design number, sizes "
     "and price, through the Interakt engine of cc_textile_whatsapp.",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Sales/Sales",
     "license": "LGPL-3",
     "author": "CodeCrafters",

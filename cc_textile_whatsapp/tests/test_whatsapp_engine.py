@@ -159,6 +159,54 @@ class TestWhatsAppEngine(TransactionCase):
         message.invalidate_recordset()
         self.assertEqual(message.state, "delivered")
 
+    def _interakt_hook(self, uid, kind, status, code=None, reason=None):
+        return {
+            "version": "1.0", "timestamp": "2026-11-22T08:11:13Z",
+            "type": "message_api_%s" % kind,
+            "data": {
+                "customer": {"id": "c1", "channel_phone_number": "917043831200"},
+                "message": {
+                    "id": uid, "message_status": status,
+                    "channel_error_code": code, "channel_failure_reason": reason,
+                },
+            },
+        }
+
+    def test_record_webhook_interakt_nested_failed(self):
+        with patch(SEND_PATH, return_value="wamid-fail"):
+            message = self.approved_report.send(self.partner)
+        ok = self.env["cc.wp.message"].record_webhook(self._interakt_hook(
+            "wamid-fail", "failed", "Failed", "131049",
+            "Message failed to send to maintain healthy ecosystem engagement",
+        ))
+        self.assertTrue(ok)
+        self.assertEqual(message.state, "error")
+        self.assertEqual(message.webhook_status, "failed")
+        self.assertIn("131049", message.failure_reason)
+        self.assertIn("healthy ecosystem", message.failure_reason)
+
+    def test_record_webhook_interakt_nested_never_downgrades(self):
+        with patch(SEND_PATH, return_value="wamid-read"):
+            message = self.approved_report.send(self.partner)
+        Message = self.env["cc.wp.message"]
+        Message.record_webhook(self._interakt_hook("wamid-read", "read", "Read"))
+        self.assertEqual(message.state, "read")
+        Message.record_webhook(self._interakt_hook("wamid-read", "delivered", "Delivered"))
+        self.assertEqual(message.state, "read", "a late delivered must not undo read")
+        self.assertFalse(Message.record_webhook(self._interakt_hook("unknown-id", "read", "Read")))
+
+    def test_webhook_signature(self):
+        import hashlib
+        import hmac
+        body = b'{"type": "message_api_read"}'
+        self.account.webhook_secret = False
+        self.assertTrue(self.account._check_webhook_signature(body, None))
+        self.account.webhook_secret = "s3cret"
+        good = "sha256=" + hmac.new(b"s3cret", body, hashlib.sha256).hexdigest()
+        self.assertTrue(self.account._check_webhook_signature(body, good))
+        self.assertFalse(self.account._check_webhook_signature(body, "sha256=00"))
+        self.assertFalse(self.account._check_webhook_signature(body, None))
+
     def test_api_send_raw_failure_type_mapping(self):
         api = InteraktApi(self.account)
         self.assertEqual(api._failure_type_from_status(401), "account")

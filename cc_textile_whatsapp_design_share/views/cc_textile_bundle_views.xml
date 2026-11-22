@@ -13,4 +13,15 @@
             </xpath>
         </field>
     </record>
+
+    <record id="cc_wp_reports_view_form_carousel" model="ir.ui.view">
+        <field name="name">cc.wp.reports.form.carousel</field>
+        <field name="model">cc.wp.reports</field>
+        <field name="inherit_id" ref="cc_textile_whatsapp.cc_wp_reports_view_form"/>
+        <field name="arch" type="xml">
+            <field name="lang_code" position="after">
+                <field name="carousel_cards" invisible="report_type != 'template'"/>
+            </field>
+        </field>
+    </record>
 </odoo>

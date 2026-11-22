@@ -45,4 +45,427 @@ Price: {{price}} ({{price_per_set}} per set)</field>
         <field name="sequence">40</field>
         <field name="demo_value">Rs 500</field>
     </record>
+    <record id="report_design_share_carousel_2" model="cc.wp.reports">
+        <field name="name">Design Carousel (2 designs)</field>
+        <field name="code">design_share_carousel_2</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">design_share_carousel_2</field>
+        <field name="lang_code">en</field>
+        <field name="header_type">image</field>
+        <field name="category">manual</field>
+        <field name="carousel_cards">2</field>
+        <field name="active" eval="False"/>
+        <field name="body">Design {{design}}
+Sizes: {{sizes}}
+Price: {{price}} ({{price_per_set}}/set)</field>
+    </record>
+    <record id="report_design_share_carousel_2_var_design" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_2"/>
+        <field name="name">design</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">10</field>
+        <field name="demo_value">1234</field>
+    </record>
+    <record id="report_design_share_carousel_2_var_sizes" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_2"/>
+        <field name="name">sizes</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">20</field>
+        <field name="demo_value">M, L, XL</field>
+    </record>
+    <record id="report_design_share_carousel_2_var_price" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_2"/>
+        <field name="name">price</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">30</field>
+        <field name="demo_value">Rs 1,500</field>
+    </record>
+    <record id="report_design_share_carousel_2_var_price_per_set" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_2"/>
+        <field name="name">price_per_set</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">40</field>
+        <field name="demo_value">Rs 500</field>
+    </record>
+    <record id="report_design_share_carousel_3" model="cc.wp.reports">
+        <field name="name">Design Carousel (3 designs)</field>
+        <field name="code">design_share_carousel_3</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">design_share_carousel_3</field>
+        <field name="lang_code">en</field>
+        <field name="header_type">image</field>
+        <field name="category">manual</field>
+        <field name="carousel_cards">3</field>
+        <field name="active" eval="False"/>
+        <field name="body">Design {{design}}
+Sizes: {{sizes}}
+Price: {{price}} ({{price_per_set}}/set)</field>
+    </record>
+    <record id="report_design_share_carousel_3_var_design" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_3"/>
+        <field name="name">design</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">10</field>
+        <field name="demo_value">1234</field>
+    </record>
+    <record id="report_design_share_carousel_3_var_sizes" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_3"/>
+        <field name="name">sizes</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">20</field>
+        <field name="demo_value">M, L, XL</field>
+    </record>
+    <record id="report_design_share_carousel_3_var_price" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_3"/>
+        <field name="name">price</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">30</field>
+        <field name="demo_value">Rs 1,500</field>
+    </record>
+    <record id="report_design_share_carousel_3_var_price_per_set" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_3"/>
+        <field name="name">price_per_set</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">40</field>
+        <field name="demo_value">Rs 500</field>
+    </record>
+    <record id="report_design_share_carousel_4" model="cc.wp.reports">
+        <field name="name">Design Carousel (4 designs)</field>
+        <field name="code">design_share_carousel_4</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">design_share_carousel_4</field>
+        <field name="lang_code">en</field>
+        <field name="header_type">image</field>
+        <field name="category">manual</field>
+        <field name="carousel_cards">4</field>
+        <field name="active" eval="False"/>
+        <field name="body">Design {{design}}
+Sizes: {{sizes}}
+Price: {{price}} ({{price_per_set}}/set)</field>
+    </record>
+    <record id="report_design_share_carousel_4_var_design" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_4"/>
+        <field name="name">design</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">10</field>
+        <field name="demo_value">1234</field>
+    </record>
+    <record id="report_design_share_carousel_4_var_sizes" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_4"/>
+        <field name="name">sizes</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">20</field>
+        <field name="demo_value">M, L, XL</field>
+    </record>
+    <record id="report_design_share_carousel_4_var_price" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_4"/>
+        <field name="name">price</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">30</field>
+        <field name="demo_value">Rs 1,500</field>
+    </record>
+    <record id="report_design_share_carousel_4_var_price_per_set" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_4"/>
+        <field name="name">price_per_set</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">40</field>
+        <field name="demo_value">Rs 500</field>
+    </record>
+    <record id="report_design_share_carousel_5" model="cc.wp.reports">
+        <field name="name">Design Carousel (5 designs)</field>
+        <field name="code">design_share_carousel_5</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">design_share_carousel_5</field>
+        <field name="lang_code">en</field>
+        <field name="header_type">image</field>
+        <field name="category">manual</field>
+        <field name="carousel_cards">5</field>
+        <field name="active" eval="False"/>
+        <field name="body">Design {{design}}
+Sizes: {{sizes}}
+Price: {{price}} ({{price_per_set}}/set)</field>
+    </record>
+    <record id="report_design_share_carousel_5_var_design" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_5"/>
+        <field name="name">design</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">10</field>
+        <field name="demo_value">1234</field>
+    </record>
+    <record id="report_design_share_carousel_5_var_sizes" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_5"/>
+        <field name="name">sizes</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">20</field>
+        <field name="demo_value">M, L, XL</field>
+    </record>
+    <record id="report_design_share_carousel_5_var_price" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_5"/>
+        <field name="name">price</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">30</field>
+        <field name="demo_value">Rs 1,500</field>
+    </record>
+    <record id="report_design_share_carousel_5_var_price_per_set" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_5"/>
+        <field name="name">price_per_set</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">40</field>
+        <field name="demo_value">Rs 500</field>
+    </record>
+    <record id="report_design_share_carousel_6" model="cc.wp.reports">
+        <field name="name">Design Carousel (6 designs)</field>
+        <field name="code">design_share_carousel_6</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">design_share_carousel_6</field>
+        <field name="lang_code">en</field>
+        <field name="header_type">image</field>
+        <field name="category">manual</field>
+        <field name="carousel_cards">6</field>
+        <field name="active" eval="False"/>
+        <field name="body">Design {{design}}
+Sizes: {{sizes}}
+Price: {{price}} ({{price_per_set}}/set)</field>
+    </record>
+    <record id="report_design_share_carousel_6_var_design" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_6"/>
+        <field name="name">design</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">10</field>
+        <field name="demo_value">1234</field>
+    </record>
+    <record id="report_design_share_carousel_6_var_sizes" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_6"/>
+        <field name="name">sizes</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">20</field>
+        <field name="demo_value">M, L, XL</field>
+    </record>
+    <record id="report_design_share_carousel_6_var_price" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_6"/>
+        <field name="name">price</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">30</field>
+        <field name="demo_value">Rs 1,500</field>
+    </record>
+    <record id="report_design_share_carousel_6_var_price_per_set" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_6"/>
+        <field name="name">price_per_set</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">40</field>
+        <field name="demo_value">Rs 500</field>
+    </record>
+    <record id="report_design_share_carousel_7" model="cc.wp.reports">
+        <field name="name">Design Carousel (7 designs)</field>
+        <field name="code">design_share_carousel_7</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">design_share_carousel_7</field>
+        <field name="lang_code">en</field>
+        <field name="header_type">image</field>
+        <field name="category">manual</field>
+        <field name="carousel_cards">7</field>
+        <field name="active" eval="False"/>
+        <field name="body">Design {{design}}
+Sizes: {{sizes}}
+Price: {{price}} ({{price_per_set}}/set)</field>
+    </record>
+    <record id="report_design_share_carousel_7_var_design" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_7"/>
+        <field name="name">design</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">10</field>
+        <field name="demo_value">1234</field>
+    </record>
+    <record id="report_design_share_carousel_7_var_sizes" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_7"/>
+        <field name="name">sizes</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">20</field>
+        <field name="demo_value">M, L, XL</field>
+    </record>
+    <record id="report_design_share_carousel_7_var_price" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_7"/>
+        <field name="name">price</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">30</field>
+        <field name="demo_value">Rs 1,500</field>
+    </record>
+    <record id="report_design_share_carousel_7_var_price_per_set" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_7"/>
+        <field name="name">price_per_set</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">40</field>
+        <field name="demo_value">Rs 500</field>
+    </record>
+    <record id="report_design_share_carousel_8" model="cc.wp.reports">
+        <field name="name">Design Carousel (8 designs)</field>
+        <field name="code">design_share_carousel_8</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">design_share_carousel_8</field>
+        <field name="lang_code">en</field>
+        <field name="header_type">image</field>
+        <field name="category">manual</field>
+        <field name="carousel_cards">8</field>
+        <field name="active" eval="False"/>
+        <field name="body">Design {{design}}
+Sizes: {{sizes}}
+Price: {{price}} ({{price_per_set}}/set)</field>
+    </record>
+    <record id="report_design_share_carousel_8_var_design" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_8"/>
+        <field name="name">design</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">10</field>
+        <field name="demo_value">1234</field>
+    </record>
+    <record id="report_design_share_carousel_8_var_sizes" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_8"/>
+        <field name="name">sizes</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">20</field>
+        <field name="demo_value">M, L, XL</field>
+    </record>
+    <record id="report_design_share_carousel_8_var_price" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_8"/>
+        <field name="name">price</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">30</field>
+        <field name="demo_value">Rs 1,500</field>
+    </record>
+    <record id="report_design_share_carousel_8_var_price_per_set" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_8"/>
+        <field name="name">price_per_set</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">40</field>
+        <field name="demo_value">Rs 500</field>
+    </record>
+    <record id="report_design_share_carousel_9" model="cc.wp.reports">
+        <field name="name">Design Carousel (9 designs)</field>
+        <field name="code">design_share_carousel_9</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">design_share_carousel_9</field>
+        <field name="lang_code">en</field>
+        <field name="header_type">image</field>
+        <field name="category">manual</field>
+        <field name="carousel_cards">9</field>
+        <field name="active" eval="False"/>
+        <field name="body">Design {{design}}
+Sizes: {{sizes}}
+Price: {{price}} ({{price_per_set}}/set)</field>
+    </record>
+    <record id="report_design_share_carousel_9_var_design" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_9"/>
+        <field name="name">design</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">10</field>
+        <field name="demo_value">1234</field>
+    </record>
+    <record id="report_design_share_carousel_9_var_sizes" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_9"/>
+        <field name="name">sizes</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">20</field>
+        <field name="demo_value">M, L, XL</field>
+    </record>
+    <record id="report_design_share_carousel_9_var_price" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_9"/>
+        <field name="name">price</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">30</field>
+        <field name="demo_value">Rs 1,500</field>
+    </record>
+    <record id="report_design_share_carousel_9_var_price_per_set" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_9"/>
+        <field name="name">price_per_set</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">40</field>
+        <field name="demo_value">Rs 500</field>
+    </record>
+    <record id="report_design_share_carousel_10" model="cc.wp.reports">
+        <field name="name">Design Carousel (10 designs)</field>
+        <field name="code">design_share_carousel_10</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="report_type">template</field>
+        <field name="interakt_template_name">design_share_carousel_10</field>
+        <field name="lang_code">en</field>
+        <field name="header_type">image</field>
+        <field name="category">manual</field>
+        <field name="carousel_cards">10</field>
+        <field name="active" eval="False"/>
+        <field name="body">Design {{design}}
+Sizes: {{sizes}}
+Price: {{price}} ({{price_per_set}}/set)</field>
+    </record>
+    <record id="report_design_share_carousel_10_var_design" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_10"/>
+        <field name="name">design</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">10</field>
+        <field name="demo_value">1234</field>
+    </record>
+    <record id="report_design_share_carousel_10_var_sizes" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_10"/>
+        <field name="name">sizes</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">20</field>
+        <field name="demo_value">M, L, XL</field>
+    </record>
+    <record id="report_design_share_carousel_10_var_price" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_10"/>
+        <field name="name">price</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">30</field>
+        <field name="demo_value">Rs 1,500</field>
+    </record>
+    <record id="report_design_share_carousel_10_var_price_per_set" model="cc.wp.reports.variable">
+        <field name="report_id" ref="report_design_share_carousel_10"/>
+        <field name="name">price_per_set</field>
+        <field name="line_type">body</field>
+        <field name="field_type">free_text</field>
+        <field name="sequence">40</field>
+        <field name="demo_value">Rs 500</field>
+    </record>
 </odoo>
