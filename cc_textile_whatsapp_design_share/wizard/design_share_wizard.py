@@ -204,12 +204,14 @@ class CcTextileDesignShareWizard(models.TransientModel):
             if available:
                 return _(
                     "No carousel template is set up for %(count)s designs. WhatsApp needs "
-                    "a template with exactly that many cards. Ready now: %(ready)s designs.",
+                    "a template with exactly that many cards. Ready now: %(ready)s designs. "
+                    "(Admin: WhatsApp > Configuration > Reports, filters Carousel + Archived.)",
                     count=count, ready=", ".join(str(n) for n in sorted(set(available))),
                 )
             return _(
-                "No carousel template is set up yet. Ask your admin to activate one "
-                "in WhatsApp > Templates after Interakt approves it."
+                "No carousel template is set up yet. After Interakt approves one, your "
+                "admin activates it in WhatsApp > Configuration > Reports "
+                "(filters: Carousel + Archived)."
             )
         missing = self.bundle_ids.filtered(lambda b: not b.image_1920)
         if missing:

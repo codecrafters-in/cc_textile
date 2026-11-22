@@ -91,6 +91,8 @@
                 <filter name="templates" string="Templates" domain="[('report_type', '=', 'template')]"/>
                 <filter name="free_text" string="Free Text" domain="[('report_type', '=', 'free_text')]"/>
                 <separator/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+                <separator/>
                 <filter name="group_model" string="Model" context="{'group_by': 'model_id'}"/>
                 <filter name="group_category" string="Category" context="{'group_by': 'category'}"/>
             </search>

@@ -24,4 +24,15 @@
             </field>
         </field>
     </record>
+
+    <record id="cc_wp_reports_view_search_carousel" model="ir.ui.view">
+        <field name="name">cc.wp.reports.search.carousel</field>
+        <field name="model">cc.wp.reports</field>
+        <field name="inherit_id" ref="cc_textile_whatsapp.cc_wp_reports_view_search"/>
+        <field name="arch" type="xml">
+            <filter name="free_text" position="after">
+                <filter name="carousel" string="Carousel" domain="[('carousel_cards', '>', 0)]"/>
+            </filter>
+        </field>
+    </record>
 </odoo>
