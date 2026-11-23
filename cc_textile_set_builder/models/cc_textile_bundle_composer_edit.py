@@ -40,7 +40,6 @@ class CcTextileBundleComposerEdit(models.TransientModel):
         if not bundle or bundle.kind != 'bundle' or not bundle.product_tmpl_id:
             return False
         template = bundle.product_tmpl_id
-        location_id = self._cc_textile_composer_default_location_id()
         colour_attr, size_attr = self._cc_textile_axis_attributes()
 
         entries = []
@@ -51,6 +50,15 @@ class CcTextileBundleComposerEdit(models.TransientModel):
                 continue
             entries.append((line, set_kit))
             variant_ids.update(set_kit.line_ids.product_id.ids)
+        stock_by_location = self._cc_textile_composer_bundle_stock_by_location(
+            bundle, list(variant_ids)
+        )
+        # Edit the stock where the bundle actually lies (the main location
+        # chosen at creation keeps the most pieces), not the last-used one.
+        location_id = (
+            stock_by_location[0]['location_id'] if stock_by_location
+            else self._cc_textile_composer_default_location_id()
+        )
         stock = self.composer_stock_at_location(list(variant_ids), location_id)
 
         BundleLine = self.env['cc.textile.bundle.line']
@@ -120,8 +128,56 @@ class CcTextileBundleComposerEdit(models.TransientModel):
             'public_categ_ids': template.public_categ_ids.ids,
             'publish': publish,
             'location_id': location_id,
+            'stock_by_location': stock_by_location,
             'sets': set_rows,
         }
+
+    @api.model
+    def _cc_textile_composer_bundle_stock_by_location(self, bundle, variant_ids):
+        """Where this bundle's pieces are: one row per internal location.
+
+        ``bundles`` is how many complete bundles the pieces there make (the
+        split chosen at creation); ``pieces`` counts every piece, loose ones
+        included. Most pieces first, so row 0 is the main location.
+        """
+        if not variant_ids:
+            return []
+        per_bundle = {
+            variant_id: qty
+            for variant_id, qty in self._cc_textile_bundle_pieces_per_unit(bundle).items()
+            if qty > 0
+        }
+        groups = self.env['stock.quant']._read_group(
+            [
+                ('product_id', 'in', variant_ids),
+                ('location_id.usage', '=', 'internal'),
+                ('quantity', '!=', 0),
+            ],
+            groupby=['location_id', 'product_id'],
+            aggregates=['quantity:sum'],
+        )
+        qty_by_location = {}
+        for location, product, quantity in groups:
+            qty_by_location.setdefault(location, {})[product.id] = quantity
+        rows = []
+        for location, quantities in qty_by_location.items():
+            pieces = sum(quantities.values())
+            if pieces <= 0:
+                continue
+            bundles = 0
+            if per_bundle:
+                bundles = max(0, min(
+                    int(quantities.get(variant_id, 0.0) / per_unit + 1e-9)
+                    for variant_id, per_unit in per_bundle.items()
+                ))
+            rows.append({
+                'location_id': location.id,
+                'name': location.complete_name or location.name,
+                'bundles': bundles,
+                'pieces': pieces,
+            })
+        rows.sort(key=lambda row: (-row['pieces'], row['name']))
+        return rows
 
     @api.model
     def _cc_textile_composer_split_shared_on_hand(self, set_rows):

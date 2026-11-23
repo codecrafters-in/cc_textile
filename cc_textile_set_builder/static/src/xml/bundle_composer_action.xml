@@ -109,6 +109,42 @@
                                     </div>
                                 </div>
                             </div>
+                            <div t-if="state.mode === 'edit'" class="o_cc_bc_split is-open">
+                                <div class="o_cc_bc_split_head">
+                                    <div class="o_cc_bc_split_title">
+                                        <i class="fa fa-map-marker me-1"/>
+                                        <span>This bundle's stock by location</span>
+                                    </div>
+                                </div>
+                                <t t-if="state.stockByLocation.length">
+                                    <div t-foreach="state.stockByLocation" t-as="row" t-key="row.location_id"
+                                         class="o_cc_bc_split_row" t-att-class="{'o_cc_bc_split_main': row.location_id === currentLocationId}">
+                                        <div class="o_cc_bc_split_loc">
+                                            <span t-esc="row.name"/>
+                                            <span t-if="row.location_id === currentLocationId" class="o_cc_bc_split_tag">Editing</span>
+                                        </div>
+                                        <div class="o_cc_bc_split_qty">
+                                            <strong t-esc="row.bundles"/>
+                                            <span class="o_cc_bc_split_unit">bundles ·</span>
+                                            <t t-esc="row.pieces"/>
+                                            <span class="o_cc_bc_split_unit">pcs</span>
+                                        </div>
+                                        <div class="o_cc_bc_split_action">
+                                            <button t-if="row.location_id !== currentLocationId" type="button"
+                                                    class="btn btn-sm btn-light" title="Show and edit the stock of this location below"
+                                                    t-on-click="() => this.useStockLocation(row.location_id)">
+                                                <i class="fa fa-pencil"/>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="o_cc_bc_split_foot">
+                                        <i class="fa fa-info-circle me-1"/>The On-hand column below shows the stock of the location marked "Editing". Saving changes only that location; click <i class="fa fa-pencil"/> to edit another one.
+                                    </div>
+                                </t>
+                                <div t-else="" class="o_cc_bc_split_foot">
+                                    <i class="fa fa-info-circle me-1"/>No stock of this bundle in any location yet.
+                                </div>
+                            </div>
                             <div t-if="state.mode !== 'edit'" class="o_cc_bc_split" t-att-class="{'is-open': state.splits.length}">
                                 <div class="o_cc_bc_split_head">
                                     <div class="o_cc_bc_split_title">

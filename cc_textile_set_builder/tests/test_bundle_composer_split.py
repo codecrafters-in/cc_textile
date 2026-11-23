@@ -166,3 +166,21 @@ class TestTextileBundleComposerSplit(TransactionCase):
                 'enabled': True, 'vendor_id': self.vendor.id,
                 'granularity': 'bundle', 'bundle_qty': 10, 'bundle_price': 300.0,
             }))
+
+    def test_edit_state_shows_stock_per_location(self):
+        """Editing a split bundle shows every location, main one first."""
+        bundle, kurti, bottom = self._create(self._payload(
+            'SP Edit', kurti=25, bottom=20,
+            splits=[{'location_id': self.godown.id, 'bundles': 6},
+                    {'location_id': self.shop.id, 'bundles': 4}],
+        ))
+        # Last-used location elsewhere must not hide the bundle's stock.
+        self.composer._cc_textile_composer_remember_location(self.shop)
+        state = self.composer.composer_load({'bundle_id': bundle.id})['edit']
+        rows = {row['location_id']: row for row in state['stock_by_location']}
+        self.assertEqual(state['location_id'], self.stock.id)
+        self.assertEqual((rows[self.stock.id]['bundles'], rows[self.stock.id]['pieces']), (10, 25))
+        self.assertEqual((rows[self.godown.id]['bundles'], rows[self.godown.id]['pieces']), (6, 12))
+        self.assertEqual((rows[self.shop.id]['bundles'], rows[self.shop.id]['pieces']), (4, 8))
+        on_hand = {c['variant_id']: c['on_hand_qty'] for c in state['sets'][0]['components']}
+        self.assertEqual(on_hand, {kurti.id: 15, bottom.id: 10})

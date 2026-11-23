@@ -41,6 +41,9 @@ export class CcTextileBundleComposer extends Component {
             // Extra locations that each get N complete bundles; the main
             // location keeps the rest. [{key, location_id, bundles}]
             splits: [],
+            // Edit mode: where this bundle's stock lies today.
+            // [{location_id, name, bundles, pieces}]
+            stockByLocation: [],
             purchase: {
                 enabled: false,
                 vendor_id: false,
@@ -745,6 +748,59 @@ export class CcTextileBundleComposer extends Component {
             const entry = stock[component.variant_id];
             component.qty_at_location = entry ? entry.qty : 0;
         }
+        if (this.state.mode === "edit") {
+            // Another location: its stock replaces what was typed for the old one.
+            if (this.editStockLocationId && this.editStockLocationId !== locationId) {
+                for (const component of components) {
+                    component.on_hand_touched = false;
+                }
+            }
+            this.editStockLocationId = locationId;
+            this.applyEditOnHandShares();
+        }
+    }
+
+    /**
+     * Edit mode: the On-hand column shows the stock at the chosen location.
+     * A garment used in several sets (e.g. a dupatta) is split over its rows
+     * so they add up to the real stock. Rows of a garment the user already
+     * typed into are left alone.
+     */
+    applyEditOnHandShares() {
+        const rowsByVariant = {};
+        for (const setBlock of this.state.sets) {
+            if (setBlock.mode !== "edit") {
+                continue;
+            }
+            for (const component of setBlock.components || []) {
+                if (component.variant_id) {
+                    (rowsByVariant[component.variant_id] ||= []).push(component);
+                }
+            }
+        }
+        for (const rows of Object.values(rowsByVariant)) {
+            if (rows.some((row) => row.on_hand_touched)) {
+                continue;
+            }
+            const total = this.num(rows[0].qty_at_location);
+            const weights = rows.map((row) => Math.max(this.num(row.quantity), 0) || 1);
+            const weightSum = weights.reduce((a, b) => a + b, 0);
+            const whole = Number.isInteger(total);
+            const shares = weights.map((weight) => {
+                const share = (total * weight) / weightSum;
+                return whole ? Math.floor(share) : this.round2(share);
+            });
+            shares[0] = this.round2(shares[0] + total - shares.reduce((a, b) => a + b, 0));
+            rows.forEach((row, index) => {
+                row.on_hand_qty = shares[index];
+            });
+        }
+    }
+
+    /** Edit mode: switch the stock location to one row of the stock table. */
+    useStockLocation(locationId) {
+        this.initLocationFromId(locationId);
+        this.refreshLocationInfo();
     }
 
     // ── split over several locations ───────────────────────────────────
@@ -1607,6 +1663,7 @@ export class CcTextileBundleComposer extends Component {
         if (edit.location_id) {
             this.initLocationFromId(edit.location_id);
         }
+        this.state.stockByLocation = edit.stock_by_location || [];
         this.state.sets = (edit.sets || []).map((setRow) => {
             const setBlock = {
                 key: nextId(),
@@ -1690,6 +1747,7 @@ export class CcTextileBundleComposer extends Component {
         this.state.bundleId = false;
         this.state.originalDesignNo = "";
         this.state.draftId = false;
+        this.state.stockByLocation = [];
         for (const setBlock of this.state.sets) {
             setBlock.mode = "new";
             setBlock.set_bundle_id = false;
@@ -1738,16 +1796,58 @@ export class CcTextileBundleComposer extends Component {
         return result;
     }
 
-    askConfirm(body, title) {
+    askConfirm(body, title, labels = {}) {
         return new Promise((resolve) => {
             this.dialog.add(ConfirmationDialog, {
                 title: title || _t("Please confirm"),
                 body,
+                ...labels,
                 confirm: () => resolve(true),
                 cancel: () => resolve(false),
                 dismiss: () => resolve(false),
             });
         });
+    }
+
+    /** What has no sale price yet: the bundle, sets and garments. */
+    get missingPrices() {
+        const missing = [];
+        if (this.num(this.state.bundle.price) <= 0) {
+            missing.push(_t("Bundle price"));
+        }
+        const seen = new Set();
+        for (const setBlock of this.state.sets) {
+            if (setBlock.mode === "existing") {
+                continue;
+            }
+            if (this.num(setBlock.price) <= 0) {
+                missing.push(setBlock.name || _t("a set"));
+            }
+            for (const component of setBlock.components || []) {
+                const name = (component.garment_name || "").trim();
+                if (name && this.num(component.price) <= 0 && !seen.has(name)) {
+                    seen.add(name);
+                    missing.push(name);
+                }
+            }
+        }
+        return missing;
+    }
+
+    /** Price is optional: warn when it is missing, let the user go on. */
+    async confirmMissingPrice(continueLabel) {
+        const missing = this.missingPrices;
+        if (!missing.length) {
+            return true;
+        }
+        const shown = missing.slice(0, 8).join(", ") +
+            (missing.length > 8 ? _t(" and %s more", missing.length - 8) : "");
+        return this.askConfirm(
+            _t("Price is missing for: %s. Add it now, or continue without a price (you can add it later).",
+                shown),
+            _t("Price missing"),
+            { confirmLabel: continueLabel, cancelLabel: _t("Add price") }
+        );
     }
 
     // ── create / update / save & new ───────────────────────────────────
@@ -1757,6 +1857,7 @@ export class CcTextileBundleComposer extends Component {
         this.state.draftId = false;
         this.state.designCheck = null;
         this.state.originalDesignNo = "";
+        this.state.stockByLocation = [];
         this.confirmedDesign = "";
         this.lastHeaderDesign = "";
         const bundle = this.state.bundle;
@@ -1792,6 +1893,9 @@ export class CcTextileBundleComposer extends Component {
     async createBundle(stay = false) {
         if (!this.canCreate || this.state.saving) {
             this.notifyIncomplete();
+            return;
+        }
+        if (!(await this.confirmMissingPrice(_t("Create without price")))) {
             return;
         }
         const design = (this.state.bundle.design_no || "").trim();
@@ -1834,6 +1938,9 @@ export class CcTextileBundleComposer extends Component {
     async updateBundle() {
         if (!this.canCreate || this.state.saving) {
             this.notifyIncomplete();
+            return;
+        }
+        if (!(await this.confirmMissingPrice(_t("Update without price")))) {
             return;
         }
         const newDesign = (this.state.bundle.design_no || "").trim();
