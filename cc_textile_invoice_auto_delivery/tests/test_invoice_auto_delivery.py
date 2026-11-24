@@ -128,18 +128,24 @@ class TestInvoiceAutoDelivery(TransactionCase):
         invoice.action_post()
         self.assertEqual(invoice.state, "posted")
 
-    def test_posting_blocked_without_lr_no(self):
-        from odoo.exceptions import UserError
-
-        product = self._create_product("LR Gated", qty=10.0)
+    def test_posting_allowed_without_lr_no_flags_lr_missing(self):
+        product = self._create_product("LR Optional", qty=10.0)
         order = self._create_order(product, qty=2.0)
         invoice = order._create_invoices()
+        self.assertFalse(invoice.cc_textile_lr_missing, "draft invoices are not flagged")
 
-        with self.assertRaises(UserError):
-            invoice.action_post()
+        invoice.action_post()
 
-        self.assertEqual(invoice.state, "draft")
-        self.assertEqual(order.picking_ids.state, "assigned")
+        self.assertEqual(invoice.state, "posted")
+        self.assertEqual(order.picking_ids.state, "done")
+        self.assertTrue(invoice.cc_textile_lr_missing)
+        self.assertEqual(invoice.cc_textile_lr_display, "LR Missing")
+        self.assertIn(invoice, self.env["account.move"].search([("cc_textile_lr_missing", "=", True)]))
+
+        # adding the LR No later clears the flag
+        invoice.cc_textile_lr_no = "LR-LATE-1"
+        self.assertFalse(invoice.cc_textile_lr_missing)
+        self.assertEqual(invoice.cc_textile_lr_display, "LR-LATE-1")
 
     def test_delivery_details_saved_on_invoice(self):
         product = self._create_product("LR Detailed", qty=10.0)

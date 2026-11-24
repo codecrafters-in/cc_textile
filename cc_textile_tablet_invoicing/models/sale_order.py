@@ -274,12 +274,12 @@ class SaleOrder(models.Model):
     ):
         """Create + post the customer invoice for a confirmed order.
 
-        Captures the dispatch details (LR No required, packages / total set
-        optional) and any dispatch PDFs, which are stored in the "WhatsApp
+        Captures the dispatch details (LR No, packages / total set; the LR No
+        is required for cash bills only) and any dispatch PDFs, which are stored in the "WhatsApp
         Documents" field so they merge with the invoice. The transport partner
         name flows automatically from the sale order. Posting runs
-        ``cc_textile_invoice_auto_delivery``'s ``_post`` hook, which requires the
-        LR No and then auto-validates the linked delivery.
+        ``cc_textile_invoice_auto_delivery``'s ``_post`` hook, which auto-validates
+        the linked delivery (an invoice without LR No is flagged LR Missing).
         """
         order = self.browse(order_id).exists()
         if not order:

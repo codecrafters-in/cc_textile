@@ -1,5 +1,4 @@
-from odoo import _, fields, models
-from odoo.exceptions import UserError
+from odoo import api, fields, models
 
 
 class AccountMove(models.Model):
@@ -12,9 +11,57 @@ class AccountMove(models.Model):
     cc_textile_lr_no = fields.Char(string="LR No", copy=False)
     cc_textile_package_count = fields.Integer(string="No of Packages", copy=False)
     cc_textile_total_set = fields.Integer(string="Total Set", copy=False)
+    cc_textile_lr_missing = fields.Boolean(
+        string="LR Missing",
+        compute="_compute_cc_textile_lr_missing",
+        store=True,
+        help="Confirmed customer invoice that dispatched goods (sale order with "
+        "a delivery) but has no LR No yet. Add it in the Delivery Details tab "
+        "or ask the transporter for it.",
+    )
+
+    cc_textile_lr_display = fields.Char(
+        string="LR No (list)",
+        compute="_compute_cc_textile_lr_display",
+    )
+
+    @api.depends("cc_textile_lr_no", "cc_textile_lr_missing")
+    def _compute_cc_textile_lr_display(self):
+        for move in self:
+            if move.cc_textile_lr_missing:
+                move.cc_textile_lr_display = self.env._("LR Missing")
+            else:
+                move.cc_textile_lr_display = move.cc_textile_lr_no or False
+
+    @api.depends(
+        "move_type",
+        "state",
+        "cc_textile_lr_no",
+        "line_ids.sale_line_ids.is_downpayment",
+        "line_ids.sale_line_ids.order_id.picking_ids",
+    )
+    def _compute_cc_textile_lr_missing(self):
+        for move in self:
+            move.cc_textile_lr_missing = (
+                move.move_type == "out_invoice"
+                and move.state == "posted"
+                and not (move.cc_textile_lr_no or "").strip()
+                and move._cc_textile_has_dispatch()
+            )
+
+    def _cc_textile_has_dispatch(self):
+        """True when the invoice is for goods of a sale order with a delivery
+        (not a pure down payment)."""
+        self.ensure_one()
+        sale_lines = self.line_ids.sale_line_ids.filtered(lambda line: not line.is_downpayment)
+        return any(
+            picking.picking_type_code == "outgoing" and picking.state != "cancel"
+            for picking in sale_lines.order_id.picking_ids
+        )
 
     def _post(self, soft=True):
-        self._cc_textile_check_lr_no()
+        # The LR No is optional: invoices without it are flagged "LR Missing"
+        # (list badge, filter, form banner) so it can be added later.
         posted = super()._post(soft=soft)
         posted._cc_textile_auto_validate_linked_deliveries()
         return posted
@@ -36,20 +83,6 @@ class AccountMove(models.Model):
             lambda picking: picking.picking_type_code == "outgoing"
             and picking.state not in ("done", "cancel")
         )
-
-    def _cc_textile_check_lr_no(self):
-        """Confirming the invoice validates its delivery, so require the LR No
-        (proof of dispatch) whenever there is still a delivery to validate."""
-        for move in self:
-            if move.cc_textile_lr_no or move.state == "posted":
-                continue
-            if move._cc_textile_deliveries_to_validate():
-                raise UserError(_(
-                    "Set the LR No in the Delivery Details tab of %(invoice)s "
-                    "before confirming: confirming this invoice validates its "
-                    "delivery, so the LR No is required as proof of dispatch.",
-                    invoice=move.display_name,
-                ))
 
     def _cc_textile_auto_validate_linked_deliveries(self):
         """Validate the outgoing deliveries of the invoiced sale orders.
