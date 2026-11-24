@@ -5,7 +5,7 @@
         <field name="model">cc.textile.bundle</field>
         <field name="inherit_id" ref="cc_textile_set_builder.cc_textile_bundle_view_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//page[field[@name='pricelist_rule_ids']]" position="before">
+            <xpath expr="//page[@name='summary']" position="after">
                 <page
                     string="Customer Type Prices"
                     name="cc_textile_customer_type_prices"

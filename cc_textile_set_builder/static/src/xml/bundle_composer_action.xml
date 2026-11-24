@@ -48,6 +48,11 @@
                                         manual ·
                                         <a href="#" t-on-click.prevent="() => this.resetBundlePrice()">reset to auto</a>
                                     </small>
+                                    <small t-if="hasManualSetPrices" class="o_cc_bc_manual d-block">
+                                        Some set / customer-type prices are manual ·
+                                        <a href="#" t-on-click.prevent="() => this.recalculatePrices()"
+                                           title="Set every set price, the bundle price and their customer-type prices back to the sum of the garment prices">recalculate all</a>
+                                    </small>
                                 </div>
                                 <div class="o_cc_bc_field o_cc_bc_checkbox">
                                     <label class="o_cc_bc_switch">
@@ -127,7 +132,7 @@
                                             <strong t-esc="row.bundles"/>
                                             <span class="o_cc_bc_split_unit">bundles ·</span>
                                             <t t-esc="row.pieces"/>
-                                            <span class="o_cc_bc_split_unit">pcs</span>
+                                            <span class="o_cc_bc_split_unit">garments</span>
                                         </div>
                                         <div class="o_cc_bc_split_action">
                                             <button t-if="row.location_id !== currentLocationId" type="button"
@@ -684,7 +689,7 @@
                                         </button>
                                         <button t-att-class="{'active': state.purchase.granularity === 'piece'}"
                                                 t-on-click="() => { state.purchase.granularity = 'piece'; }">
-                                            <i class="fa fa-tag me-1"/>Pieces
+                                            <i class="fa fa-tag me-1"/>Garments
                                         </button>
                                     </div>
                                 </div>
@@ -776,7 +781,7 @@
                                     </div>
                                 </div>
                                 <div class="o_cc_bc_summary_row">
-                                    <label>Total Pieces (Stock)</label>
+                                    <label>Total Garments (Stock)</label>
                                     <div t-esc="stockPieces || '—'"/>
                                 </div>
                                 <div class="o_cc_bc_summary_row">
@@ -842,7 +847,7 @@
                 <div class="o_cc_bc_footer">
                     <div class="o_cc_bc_totals">
                         <div class="o_cc_bc_total">
-                            <label>Total Pieces</label>
+                            <label>Total Garments</label>
                             <div t-esc="stockPieces || piecesPerBundle || 0"/>
                         </div>
                         <div class="o_cc_bc_total">

@@ -48,39 +48,30 @@ class AccountMove(models.Model):
         return self.partner_bank_id or self.company_id.bank_ids[:1]
 
     def _cc_textile_print_rows(self):
-        """Printable item rows for the tax invoice.
+        """Printable rows of the tax invoice, one per invoice line:
+        ``No · HSN · Description · Design No · Size · Pcs · Rate/pc · Amount``.
 
-        A bundle line is printed as a SINGLE row (the bundle itself), carrying a
-        ``set_count`` = total member sets it contains (sets per bundle x sold
-        bundle qty). ``quantity`` stays the bundle quantity and Rate is the
-        discounted per-bundle rate. Every other line is emitted as-is with no
-        set count. The ``kind`` check is required because member-set kit
-        products also carry ``cc_textile_bundle_id`` (pointing at their own
-        ``kind='set'`` record)."""
+        A bundle/set line is counted in pieces (2 bundles of 4 sets = 8 pcs)
+        and rated per piece, from the net (after-discount) line amount; see
+        ``cc.textile.bundle._cc_textile_doc_row``."""
         self.ensure_one()
+        Kit = self.env["cc.textile.bundle"]
         rows = []
-        lines = self.invoice_line_ids.filtered(
-            lambda l: l.display_type in (False, "product")
-        )
-        for line in lines:
-            qty = line.quantity
-            bundle = line.product_id.product_tmpl_id.cc_textile_bundle_id
-            is_bundle = bool(bundle and bundle.kind == "bundle")
-            rows.append({
-                "product": line.product_id,
-                "name": (
-                    line.product_id.with_context(display_default_code=False).display_name
-                    if is_bundle else line.name
-                ),
-                "set_count": (bundle._cc_textile_set_count() * qty) if is_bundle else 0,
-                "quantity": qty,
-                "rate": line.price_unit,
-                "disc_rate": (line.price_subtotal / qty) if qty else 0.0,
-                "amount": line.price_subtotal,
-                "uom": line.product_uom_id.name or "",
-                "is_bundle": is_bundle,
-            })
+        for line in self.invoice_line_ids.filtered(lambda l: l.display_type in (False, "product")):
+            row = Kit._cc_textile_doc_row(
+                line.product_id, line.quantity, line.price_subtotal, name=line.name.split("\n")[0] if line.name else "",
+            )
+            row.update(product=line.product_id, quantity=line.quantity, uom=line.product_uom_id.name or "")
+            rows.append(row)
         return rows
+
+    def _cc_textile_total_pcs(self, rows=None):
+        """Header "Total Set": the typed value, else the pieces on the bill."""
+        self.ensure_one()
+        if self.cc_textile_total_set:
+            return self.cc_textile_total_set
+        rows = rows if rows is not None else self._cc_textile_print_rows()
+        return sum(row["pcs"] for row in rows if row["is_kit"])
 
     def _cc_textile_previous_outstanding(self):
         """Customer's open receivable from OTHER posted invoices (excluding this

@@ -10,4 +10,39 @@
             </xpath>
         </field>
     </record>
+
+    <!-- Bundles are traded per piece: design, size, colours, pieces and the
+         editable per-piece price, shown only on orders that sell bundles. -->
+    <record id="view_order_form_inherit_textile_pieces" model="ir.ui.view">
+        <field name="name">sale.order.form.textile.pieces</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='order_line']" position="before">
+                <field name="cc_textile_has_kit_lines" invisible="1"/>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='product_template_id']" position="attributes">
+                <attribute name="context">{
+                    'default_list_price': price_unit,
+                    'default_uom_id': product_uom_id,
+                    'partner_id': parent.partner_id,
+                    'cc_textile_kit_attrs': True,
+                }</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='product_template_id']" position="after">
+                <field name="cc_textile_design_no" optional="show" column_invisible="not parent.cc_textile_has_kit_lines"/>
+                <field name="cc_textile_size_names" optional="show" column_invisible="not parent.cc_textile_has_kit_lines"/>
+                <field name="cc_textile_colour_names" optional="hide" column_invisible="not parent.cc_textile_has_kit_lines"/>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='product_uom_qty']" position="after">
+                <field name="cc_textile_pcs_per_unit" optional="hide" column_invisible="not parent.cc_textile_has_kit_lines"/>
+                <field name="cc_textile_pcs_qty" optional="show" sum="Total Pcs" column_invisible="not parent.cc_textile_has_kit_lines"/>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="after">
+                <field name="cc_textile_price_per_pc" optional="show"
+                       column_invisible="not parent.cc_textile_has_kit_lines"
+                       readonly="not cc_textile_pcs_per_unit or (qty_invoiced &gt; 0)"/>
+            </xpath>
+        </field>
+    </record>
 </odoo>

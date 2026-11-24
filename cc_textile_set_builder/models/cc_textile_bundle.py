@@ -186,6 +186,35 @@ class CcTextileBundle(models.Model):
         digits='Product Unit',
         help='Unreserved kit quantity available to sell now.',
     )
+    size_names = fields.Char(
+        string='Sizes',
+        readonly=True,
+        copy=False,
+        help='Sizes of the garments in this kit, e.g. "M, L, XL". Kept up to '
+             'date by the bundle builder.',
+    )
+    size_range = fields.Char(
+        string='Size Range',
+        readonly=True,
+        copy=False,
+        help='Sizes as printed on bills: "M to XXL" for a continuous run.',
+    )
+    colour_names = fields.Char(
+        string='Colours',
+        readonly=True,
+        copy=False,
+        help='Colours of the garments in this kit, e.g. "Pink, Blue".',
+    )
+    stock_by_location = fields.Char(
+        string='Stock by Location',
+        compute='_compute_stock_by_location',
+        help='Complete kits in each internal location, e.g. "WH/Stock 10 · Godown 6".',
+    )
+    stock_kits_total = fields.Integer(
+        string='In Stock',
+        compute='_compute_stock_by_location',
+        help='Complete kits over all internal locations.',
+    )
     line_ids = fields.One2many('cc.textile.bundle.line', 'bundle_id', string='Products')
     line_count = fields.Integer(compute='_compute_line_count')
     component_summary = fields.Text(compute='_compute_component_summary')
@@ -240,6 +269,125 @@ class CcTextileBundle(models.Model):
     def _compute_line_count(self):
         for bundle in self:
             bundle.line_count = len(bundle.line_ids)
+
+    def _cc_textile_pieces_per_kit(self):
+        """Garment pieces in ONE unit of this kit: ``{variant_id: qty}``.
+
+        Read from the lines (bundle -> set kits -> garments), not by
+        exploding the BoM, so a list page stays cheap.
+        """
+        self.ensure_one()
+        pieces = {}
+        for line in self.line_ids:
+            kit = line.product_id.product_tmpl_id.cc_textile_bundle_id
+            if self.kind == 'bundle' and kit and kit.kind == 'set':
+                for set_line in kit.line_ids:
+                    variant_id = set_line.product_id.id
+                    pieces[variant_id] = pieces.get(variant_id, 0.0) + line.quantity * set_line.quantity
+            elif line.product_id:
+                pieces[line.product_id.id] = pieces.get(line.product_id.id, 0.0) + line.quantity
+        return {variant_id: qty for variant_id, qty in pieces.items() if qty > 0}
+
+    def _cc_textile_stock_rows(self):
+        """``{kit_id: [{location_id, name, bundles, pieces}]}`` -- most pieces first.
+
+        ``bundles`` = complete kits the pieces in that location make; ``pieces``
+        counts this kit's garments there, loose ones included. One quant query
+        for all records.
+        """
+        per_kit = {kit.id: kit._cc_textile_pieces_per_kit() for kit in self}
+        variant_ids = {vid for pieces in per_kit.values() for vid in pieces}
+        result = {kit.id: [] for kit in self}
+        if not variant_ids:
+            return result
+        groups = self.env['stock.quant'].sudo()._read_group(
+            [
+                ('product_id', 'in', list(variant_ids)),
+                ('location_id.usage', '=', 'internal'),
+                ('quantity', '!=', 0),
+            ],
+            groupby=['location_id', 'product_id'],
+            aggregates=['quantity:sum'],
+        )
+        qty_by_location = {}
+        for location, product, quantity in groups:
+            qty_by_location.setdefault(location, {})[product.id] = quantity
+        for kit in self:
+            pieces_needed = per_kit[kit.id]
+            rows = []
+            for location, quantities in qty_by_location.items():
+                pieces = sum(quantities.get(vid, 0.0) for vid in pieces_needed)
+                if pieces <= 0:
+                    continue
+                bundles = max(0, min(
+                    int(quantities.get(vid, 0.0) / per_unit + 1e-9)
+                    for vid, per_unit in pieces_needed.items()
+                ))
+                rows.append({
+                    'location_id': location.id,
+                    'name': location.complete_name or location.name,
+                    'bundles': bundles,
+                    'pieces': pieces,
+                })
+            rows.sort(key=lambda row: (-row['pieces'], row['name']))
+            result[kit.id] = rows
+        return result
+
+    def _compute_stock_by_location(self):
+        rows_by_kit = self._cc_textile_stock_rows()
+        for kit in self:
+            rows = [row for row in rows_by_kit.get(kit.id, []) if row['bundles']]
+            kit.stock_by_location = ' · '.join(
+                '%s %s' % (row['name'], row['bundles']) for row in rows
+            )
+            kit.stock_kits_total = sum(row['bundles'] for row in rows)
+
+    def _cc_textile_refresh_attribute_names(self):
+        """Store the kit's sizes and colours ("M, L, XL" / "Pink, Blue"),
+        plus the printable size range ("M to XXL"), in attribute order."""
+        colour_attr, size_attr = self.env['cc.textile.bundle.composer']._cc_textile_axis_attributes()
+        variant_ids_by_kit = {kit.id: list(kit._cc_textile_pieces_per_kit()) for kit in self}
+        # Size and colour of every variant involved, read in one go.
+        all_variants = self.env['product.product'].browse(
+            {vid for ids in variant_ids_by_kit.values() for vid in ids}
+        )
+        size_by_variant = {}
+        colour_by_variant = {}
+        for variant in all_variants:
+            for ptav in variant.product_template_attribute_value_ids:
+                if size_attr and ptav.attribute_id == size_attr:
+                    size_by_variant[variant.id] = ptav.product_attribute_value_id
+                elif colour_attr and ptav.attribute_id == colour_attr:
+                    colour_by_variant[variant.id] = ptav.product_attribute_value_id
+        Value = self.env['product.attribute.value']
+        order = lambda value: (value.sequence, value.id)  # noqa: E731
+        for kit in self:
+            ids = variant_ids_by_kit[kit.id]
+            sizes = Value.union(*[size_by_variant[vid] for vid in ids if vid in size_by_variant]).sorted(order)
+            colours = Value.union(*[colour_by_variant[vid] for vid in ids if vid in colour_by_variant]).sorted(order)
+            vals = {
+                'size_names': ', '.join(sizes.mapped('name')) or False,
+                'size_range': self._cc_textile_size_range_text(sizes) or False,
+                'colour_names': ', '.join(colours.mapped('name')) or False,
+            }
+            changed = {key: value for key, value in vals.items() if kit[key] != value}
+            if changed:
+                kit.write(changed)
+
+    @api.model
+    def _cc_textile_size_range_text(self, sizes):
+        """``"M to XXL"`` for 3+ consecutive sizes, else ``"M, XL"``."""
+        if len(sizes) >= 3:
+            ordered = sizes.attribute_id.value_ids.sorted(lambda v: (v.sequence, v.id)).ids
+            positions = [ordered.index(size.id) for size in sizes if size.id in ordered]
+            if len(positions) == len(sizes) and positions[-1] - positions[0] + 1 == len(positions):
+                return '%s to %s' % (sizes[0].name, sizes[-1].name)
+        return ', '.join(sizes.mapped('name'))
+
+    def _cc_textile_after_kit_change(self):
+        """Refresh what is derived from a kit's garments: sizes, colours, HSN."""
+        self._cc_textile_refresh_attribute_names()
+        self._cc_textile_fill_hsn()
 
     @api.depends('kind', 'line_ids.product_id')
     def _compute_member_set_ids(self):
@@ -375,6 +523,8 @@ class CcTextileBundle(models.Model):
         })
         if assign_barcode:
             product._cc_textile_assign_missing_barcodes()
+        if not self.env.context.get('cc_textile_skip_size_refresh'):
+            bundle._cc_textile_after_kit_change()
         return bundle
 
     @api.depends('product_tmpl_id.product_template_image_ids')
@@ -423,6 +573,29 @@ class CcTextileBundle(models.Model):
         """
         self.ensure_one()
         return sum(self.line_ids.mapped('quantity'))
+
+    def _cc_textile_line_pieces(self, line):
+        """Pieces in one unit of ``line``.
+
+        A piece is one wearable outfit: a Kurti+Bottom+Dupatta set is 1 pc,
+        a set of 2 kurtis is 2 pcs -- the highest garment quantity in the set.
+        """
+        kit = line.product_id.product_tmpl_id.cc_textile_bundle_id
+        if self.kind == 'bundle' and kit and kit.kind == 'set':
+            return max(kit.line_ids.mapped('quantity') or [1.0]) or 1.0
+        return 1.0
+
+    def _cc_textile_piece_count(self):
+        """Pieces in one unit of this kit -- the shop's and the bills' "pcs".
+
+        Unlike :meth:`_cc_textile_set_count` this looks inside each member
+        set: 4 suit sets = 4 pcs, 2 sets of 2 kurtis = 4 pcs.
+        A set kit itself is 1 outfit times its highest garment quantity.
+        """
+        self.ensure_one()
+        if self.kind == 'set':
+            return max(self.line_ids.mapped('quantity') or [1.0]) or 1.0
+        return sum(line.quantity * self._cc_textile_line_pieces(line) for line in self.line_ids)
 
     def _cc_textile_sold_set_rows(self, sold_qty, net_amount):
         """One printable row per member set for a bundle actually sold.
@@ -662,7 +835,7 @@ class CcTextileBundle(models.Model):
                 extra_lines.append(line)
                 continue
             key = (row_value.id if row_value else 0, col_value.id)
-            cell_qty[key] = cell_qty.get(key, 0.0) + line.quantity
+            cell_qty[key] = cell_qty.get(key, 0.0) + line.quantity * self._cc_textile_line_pieces(line)
 
         used_column_ids = {col_id for _row_id, col_id in cell_qty}
         used_row_ids = {row_id for row_id, _col_id in cell_qty}
@@ -688,7 +861,7 @@ class CcTextileBundle(models.Model):
         def swatch(value, is_colour_axis):
             return self._cc_textile_attribute_value_swatch(value) if is_colour_axis else ''
 
-        total_qty = sum(line.quantity for line in lines)
+        total_qty = self._cc_textile_piece_count() if self.kind == 'bundle' else self._cc_textile_set_count()
         return {
             'col_attribute': col_attribute.name,
             'row_attribute': row_attribute.name if row_attribute else '',
@@ -707,8 +880,10 @@ class CcTextileBundle(models.Model):
             'extras': [
                 {
                     'name': line.product_id.display_name,
-                    'qty': line.quantity,
-                    'label': self._cc_textile_format_matrix_qty(line.quantity),
+                    'qty': line.quantity * self._cc_textile_line_pieces(line),
+                    'label': self._cc_textile_format_matrix_qty(
+                        line.quantity * self._cc_textile_line_pieces(line)
+                    ),
                 }
                 for line in extra_lines
             ],
@@ -717,6 +892,17 @@ class CcTextileBundle(models.Model):
                 'label': self._cc_textile_format_matrix_qty(total_qty),
             },
         }
+
+    def action_open_stock_quants(self):
+        """Odoo's On Hand screen for this kit's garments (count/adjust there)."""
+        self.ensure_one()
+        variant_ids = list(self._cc_textile_pieces_per_kit())
+        if not variant_ids:
+            raise UserError(_("%s has no garments yet.", self.display_name))
+        action = self.env['product.product'].browse(variant_ids).action_open_quants()
+        action['name'] = _('On Hand: %s', self.display_name)
+        action.setdefault('context', {}).pop('default_product_tmpl_id', None)
+        return action
 
     def action_open_bundle_product(self):
         self.ensure_one()
@@ -847,13 +1033,22 @@ class CcTextileBundleLine(models.Model):
             if line.quantity <= 0:
                 raise ValidationError(_('Bundle product quantity must be greater than zero.'))
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        lines = super().create(vals_list)
+        lines._cc_textile_kits_to_resize()._cc_textile_after_kit_change()
+        return lines
+
     def write(self, vals):
         result = super().write(vals)
         if {'quantity', 'product_id', 'sequence'} & set(vals):
             self._sync_bom_line_quantity()
+        if 'product_id' in vals:
+            self._cc_textile_kits_to_resize()._cc_textile_after_kit_change()
         return result
 
     def unlink(self):
+        kits = self._cc_textile_kits_to_resize()
         # Keep the phantom BoM in step: a removed bundle/set line must also
         # drop its kit component, or the kit would keep exploding into it.
         # The BoM mirror is internal bookkeeping, so it runs as sudo -- the
@@ -862,7 +1057,20 @@ class CcTextileBundleLine(models.Model):
             bom_line = line._get_matching_bom_line()
             if bom_line:
                 bom_line.unlink()
-        return super().unlink()
+        result = super().unlink()
+        kits.exists()._cc_textile_after_kit_change()
+        return result
+
+    def _cc_textile_kits_to_resize(self):
+        """Kits whose ``size_names`` these lines feed: their own kit and, for
+        a set, every bundle that contains it."""
+        if self.env.context.get('cc_textile_skip_size_refresh'):
+            return self.env['cc.textile.bundle']
+        kits = self.sudo().bundle_id
+        sets = kits.filtered(lambda kit: kit.kind == 'set' and kit.product_id)
+        if sets:
+            kits |= self.sudo().search([('product_id', 'in', sets.product_id.ids)]).bundle_id
+        return kits
 
     def _sync_bom_line_quantity(self):
         for line in self.sudo():

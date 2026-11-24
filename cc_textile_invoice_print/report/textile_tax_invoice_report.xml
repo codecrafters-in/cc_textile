@@ -20,7 +20,7 @@
         <t t-set="partner" t-value="o.partner_id"/>
         <t t-set="shipping" t-value="o.partner_shipping_id or o.partner_id"/>
         <t t-set="rows" t-value="o._cc_textile_print_rows()"/>
-        <t t-set="set_total" t-value="sum([r['set_count'] for r in rows])"/>
+        <t t-set="pcs_total" t-value="sum([r['pcs'] for r in rows])"/>
         <t t-set="bank" t-value="o._cc_textile_company_bank()"/>
         <t t-set="agent" t-value="o._cc_textile_invoice_agent()"/>
         <t t-set="cur" t-value="o.currency_id"/>
@@ -110,7 +110,7 @@
                         <td>Agent: <span t-out="agent.name or ''"/></td>
                         <td>Order No: <span t-out="o._cc_textile_order_no()"/></td>
                         <td>No of Parcel: <span t-out="o.cc_textile_package_count or 0"/></td>
-                        <td>Total Set: <span t-out="o.cc_textile_total_set or 0"/></td>
+                        <td>Total Pcs: <span t-out="'%g' % o._cc_textile_total_pcs(rows)"/></td>
                     </tr>
                 </table>
 
@@ -119,33 +119,31 @@
                     <thead>
                         <tr>
                             <th width="4%">No</th>
-                            <th width="10%">HSN</th>
+                            <th width="9%">HSN</th>
                             <th>Description</th>
-                            <th width="7%">Sets</th>
-                            <th width="7%">Qty</th>
-                            <th width="8%">UOM</th>
-                            <th width="13%">Rate</th>
+                            <th width="11%">Design No</th>
+                            <th width="11%">Size</th>
+                            <th width="7%">Pcs</th>
+                            <th width="12%">Rate / Pc</th>
                             <th width="14%">Amount</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr t-foreach="rows" t-as="r">
                             <td class="ctr" t-out="r_index + 1"/>
-                            <td class="ctr" t-out="r['product'].l10n_in_hsn_code or ''"/>
-                            <td class="ld" t-out="r['name']"/>
-                            <td class="num"><t t-if="r['is_bundle']" t-out="'%.0f' % r['set_count']"/></td>
-                            <td class="num" t-out="'%.0f' % r['quantity']"/>
-                            <td class="ctr" t-out="r['uom']"/>
-                            <td class="num"><span t-out="r['disc_rate']" t-options="money"/></td>
+                            <td class="ctr" t-out="r['hsn']"/>
+                            <td class="ld" t-out="r['description']"/>
+                            <td class="ctr" t-out="r['design_no']"/>
+                            <td class="ctr" t-out="r['size']"/>
+                            <td class="num" t-out="'%g' % r['pcs']"/>
+                            <td class="num"><span t-out="r['rate']" t-options="money"/></td>
                             <td class="num"><span t-out="r['amount']" t-options="money"/></td>
                         </tr>
                     </tbody>
                     <tfoot>
                         <tr class="tot">
-                            <td colspan="3" class="num">TOTAL</td>
-                            <td class="num"><t t-if="set_total" t-out="'%.0f' % set_total"/></td>
-                            <td class="num" t-out="'%.0f' % sum([r['quantity'] for r in rows])"/>
-                            <td/>
+                            <td colspan="5" class="num">TOTAL</td>
+                            <td class="num" t-out="'%g' % pcs_total"/>
                             <td/>
                             <td class="num"><span t-out="o.amount_untaxed" t-options="money"/></td>
                         </tr>
@@ -170,15 +168,12 @@
                                     <span t-out="cur.amount_to_text(o.amount_total)"/></div>
                             </td>
                             <td width="40%" style="padding:0;">
-                                <table class="sum">
-                                    <tr><td>Taxable Amount</td><td class="num"><span t-out="o.amount_untaxed" t-options="money"/></td></tr>
-                                    <tr><td>Discount Amount</td><td class="num"><span t-out="o._cc_textile_discount_total()" t-options="money"/></td></tr>
-                                    <tr t-foreach="o._cc_textile_tax_groups()" t-as="g">
-                                        <td t-out="g[0]"/>
-                                        <td class="num"><span t-out="g[1]" t-options="money"/></td>
-                                    </tr>
-                                    <tr><td>Round Off</td><td class="num"><span t-out="o.amount_total - o.amount_untaxed - o.amount_tax" t-options="money"/></td></tr>
-                                    <tr class="net"><td>Net Amount</td><td class="num"><span t-out="o.amount_total" t-options="money"/></td></tr>
+                                <!-- Odoo's standard tax summary (untaxed, each GST, rounding, total). -->
+                                <table class="sum o_total_table">
+                                    <t t-if="o.tax_totals" t-call="account.document_tax_totals">
+                                        <t t-set="tax_totals" t-value="o.tax_totals"/>
+                                        <t t-set="currency" t-value="o.currency_id"/>
+                                    </t>
                                 </table>
                             </td>
                         </tr>

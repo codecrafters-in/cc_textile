@@ -61,14 +61,19 @@ class CcTextileBundleComposerEdit(models.TransientModel):
         )
         stock = self.composer_stock_at_location(list(variant_ids), location_id)
 
-        BundleLine = self.env['cc.textile.bundle.line']
-        set_rows = []
-        for line, set_kit in entries:
-            shared_count = BundleLine.search_count([
-                ('product_id', '=', line.product_id.id),
+        # How many OTHER bundles use each set: one grouped query for all sets.
+        shared_counts = dict(self.env['cc.textile.bundle.line']._read_group(
+            [
+                ('product_id', 'in', [line.product_id.id for line, _kit in entries]),
                 ('bundle_id', '!=', bundle.id),
                 ('bundle_id.kind', '=', 'bundle'),
-            ])
+            ],
+            groupby=['product_id'],
+            aggregates=['__count'],
+        ))
+        set_rows = []
+        for line, set_kit in entries:
+            shared_count = shared_counts.get(line.product_id, 0)
             components = []
             for set_line in set_kit.line_ids.sorted(lambda l: (l.sequence, l.id)):
                 variant = set_line.product_id
@@ -133,51 +138,9 @@ class CcTextileBundleComposerEdit(models.TransientModel):
         }
 
     @api.model
-    def _cc_textile_composer_bundle_stock_by_location(self, bundle, variant_ids):
-        """Where this bundle's pieces are: one row per internal location.
-
-        ``bundles`` is how many complete bundles the pieces there make (the
-        split chosen at creation); ``pieces`` counts every piece, loose ones
-        included. Most pieces first, so row 0 is the main location.
-        """
-        if not variant_ids:
-            return []
-        per_bundle = {
-            variant_id: qty
-            for variant_id, qty in self._cc_textile_bundle_pieces_per_unit(bundle).items()
-            if qty > 0
-        }
-        groups = self.env['stock.quant']._read_group(
-            [
-                ('product_id', 'in', variant_ids),
-                ('location_id.usage', '=', 'internal'),
-                ('quantity', '!=', 0),
-            ],
-            groupby=['location_id', 'product_id'],
-            aggregates=['quantity:sum'],
-        )
-        qty_by_location = {}
-        for location, product, quantity in groups:
-            qty_by_location.setdefault(location, {})[product.id] = quantity
-        rows = []
-        for location, quantities in qty_by_location.items():
-            pieces = sum(quantities.values())
-            if pieces <= 0:
-                continue
-            bundles = 0
-            if per_bundle:
-                bundles = max(0, min(
-                    int(quantities.get(variant_id, 0.0) / per_unit + 1e-9)
-                    for variant_id, per_unit in per_bundle.items()
-                ))
-            rows.append({
-                'location_id': location.id,
-                'name': location.complete_name or location.name,
-                'bundles': bundles,
-                'pieces': pieces,
-            })
-        rows.sort(key=lambda row: (-row['pieces'], row['name']))
-        return rows
+    def _cc_textile_composer_bundle_stock_by_location(self, bundle, variant_ids=None):
+        """Where this bundle's pieces are, main location (most pieces) first."""
+        return bundle._cc_textile_stock_rows()[bundle.id]
 
     @api.model
     def _cc_textile_composer_split_shared_on_hand(self, set_rows):
@@ -216,6 +179,8 @@ class CcTextileBundleComposerEdit(models.TransientModel):
     @api.model
     def composer_update(self, bundle_id, payload):
         """Apply the edited composer state to an existing bundle as a diff."""
+        # Sizes are refreshed once at the end, not by every line written.
+        self = self.with_context(cc_textile_skip_size_refresh=True)
         payload = payload or {}
         bundle = self.env['cc.textile.bundle'].browse(bundle_id).exists()
         if not bundle or bundle.kind != 'bundle' or not bundle.product_tmpl_id:
@@ -226,6 +191,7 @@ class CcTextileBundleComposerEdit(models.TransientModel):
         sets = payload.get('sets') or []
         if not sets:
             raise UserError(_('Keep at least one set in the bundle.'))
+        self._cc_textile_composer_check_required(payload)
         location = self._cc_textile_composer_resolve_location(payload.get('location_id'))
         ctx = self._cc_textile_composer_new_build_ctx(only_touched_stock=True)
 
@@ -340,6 +306,7 @@ class CcTextileBundleComposerEdit(models.TransientModel):
         self._cc_textile_composer_apply_costs(update_result)
         self._cc_textile_composer_apply_inventory_update(update_result, payload)
         self._cc_textile_composer_after_update(update_result, payload)
+        (bundle | bundle.member_set_ids)._cc_textile_after_kit_change()
         self._cc_textile_composer_remember_location(location)
 
         return {
@@ -390,6 +357,66 @@ class CcTextileBundleComposerEdit(models.TransientModel):
                 ('line_ids.product_id.product_tmpl_id.cc_textile_bundle_id', 'in', all_sets.ids),
             ])
         return sets, garments, all_sets, other_bundles
+
+    @api.model
+    def composer_check_duplicate(self, sets, bundle_id=False):
+        """Active bundles made of exactly these sets (same garments, same
+        quantities) -- the bundle the user is about to build already exists.
+
+        ``sets``: ``[{'quantity', 'set_id'}]`` for a picked existing set, or
+        ``[{'quantity', 'components': [[variant_id, qty], ...]}]``. Rows with
+        a garment that does not exist yet cannot be duplicates.
+        """
+        Kit = self.env['cc.textile.bundle']
+        Line = self.env['cc.textile.bundle.line']
+
+        def signature(pairs):
+            return tuple(sorted((int(variant_id), float(qty)) for variant_id, qty in pairs))
+
+        existing = Kit.browse([row['set_id'] for row in sets or [] if row.get('set_id')]).exists()
+        target = []
+        for row in sets or []:
+            if row.get('set_id'):
+                kit = existing.filtered(lambda k: k.id == row['set_id'])
+                pairs = [(line.product_id.id, line.quantity) for line in kit.line_ids]
+            else:
+                pairs = row.get('components') or []
+            if not pairs or not all(variant_id for variant_id, _qty in pairs):
+                return []
+            target.append((signature(pairs), float(row.get('quantity') or 1.0)))
+        if not target:
+            return []
+        target.sort()
+
+        variant_ids = list({vid for sig, _q in target for vid, _qty in sig})
+        set_kits = Line.search([
+            ('product_id', 'in', variant_ids),
+            ('bundle_id.kind', '=', 'set'),
+            ('bundle_id.active', '=', True),
+        ]).bundle_id.filtered('product_id')
+        if not set_kits:
+            return []
+        set_signature = {
+            kit.product_id.id: signature((line.product_id.id, line.quantity) for line in kit.line_ids)
+            for kit in set_kits
+        }
+        bundles = Line.search([
+            ('product_id', 'in', list(set_signature)),
+            ('bundle_id.kind', '=', 'bundle'),
+            ('bundle_id.active', '=', True),
+        ]).bundle_id - Kit.browse(bundle_id or [])
+        found = []
+        for bundle in bundles:
+            parts = [
+                (set_signature.get(line.product_id.id), float(line.quantity))
+                for line in bundle.line_ids
+            ]
+            if all(sig for sig, _q in parts) and sorted(parts) == target:
+                found.append({
+                    'id': bundle.id, 'name': bundle.name, 'code': bundle.code or '',
+                    'sizes': bundle.size_names or '', 'colours': bundle.colour_names or '',
+                })
+        return found
 
     @api.model
     def composer_check_design(self, design_no, bundle_id=False):
@@ -454,7 +481,7 @@ class CcTextileBundleComposerEdit(models.TransientModel):
         for record in garments:
             name = swap(record.name, old, new)
             if name != record.name:
-                record.name = name
+                self._cc_textile_set_name_all_langs(record, name)
         for kit in all_sets | bundle | other_bundles:
             name = swap(kit.name, old, new)
             if name != kit.name:
@@ -463,7 +490,7 @@ class CcTextileBundleComposerEdit(models.TransientModel):
             if template:
                 tname = swap(template.name, old, new)
                 if tname != template.name:
-                    template.name = tname
+                    self._cc_textile_set_name_all_langs(template, tname)
         same_design = (all_sets | other_bundles).filtered(
             lambda r: (
                 (r.design_no or cc_textile_extract_design_no(r.name) or '').lower()
@@ -487,13 +514,34 @@ class CcTextileBundleComposerEdit(models.TransientModel):
         return payload, new
 
     @api.model
+    def _cc_textile_set_name_all_langs(self, records, name):
+        """Write a product name in EVERY installed language.
+
+        ``name`` is translated: a plain write only changes the user's language
+        (e.g. en_IN) while the website reads its own (en_US) and keeps showing
+        the old name. Renames from the builder must land everywhere.
+        """
+        # The user's language and the website's (en_US) are the two that can
+        # disagree; checking just those avoids one read per language.
+        stale = records.filtered(
+            lambda record: record.name != name
+            or record.with_context(lang='en_US').name != name
+        )
+        if not stale:
+            return
+        translations = dict.fromkeys(
+            [code for code, _label in self.env['res.lang'].get_installed()], name
+        )
+        for record in stale:
+            record.update_field_translations('name', translations)
+
+    @api.model
     def _cc_textile_composer_update_bundle_header(self, bundle, payload):
         template = bundle.product_tmpl_id
         name = payload['bundle_name'].strip()
         if bundle.name != name:
             bundle.name = name
-        if template.name != name:
-            template.name = name
+        self._cc_textile_set_name_all_langs(template, name)
         price = payload.get('bundle_price') or 0.0
         if template.list_price != price:
             template.list_price = price
@@ -525,8 +573,8 @@ class CcTextileBundleComposerEdit(models.TransientModel):
         if set_bundle.name != set_name:
             set_bundle.name = set_name
         set_template = set_bundle.product_tmpl_id
-        if set_template and set_template.name != set_name:
-            set_template.name = set_name
+        if set_template:
+            self._cc_textile_set_name_all_langs(set_template, set_name)
         set_price = set_data.get('set_price') or 0.0
         if set_template and set_template.list_price != set_price:
             set_template.list_price = set_price

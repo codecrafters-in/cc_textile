@@ -68,8 +68,8 @@
                         <span class="cc_textile_bundle_total_badge">
                             <span
                                 class="cc_textile_bundle_matrix_qty"
-                                t-att-data-cc-bundle-base-qty="cc_textile_bundle._cc_textile_set_count()"
-                                t-out="cc_textile_bundle._cc_textile_format_matrix_qty(cc_textile_bundle._cc_textile_set_count())"
+                                t-att-data-cc-bundle-base-qty="cc_textile_bundle._cc_textile_piece_count() if cc_textile_bundle.kind == 'bundle' else cc_textile_bundle._cc_textile_set_count()"
+                                t-out="cc_textile_bundle._cc_textile_format_matrix_qty(cc_textile_bundle._cc_textile_piece_count() if cc_textile_bundle.kind == 'bundle' else cc_textile_bundle._cc_textile_set_count())"
                             />
                             <t t-if="cc_textile_bundle.kind == 'set'"> garments</t>
                             <t t-else=""> pcs</t>
@@ -178,7 +178,7 @@
         A bundle of 4 member sets priced 1,580 therefore reads on the shop as
         a headline "395/pc" with "4 pcs/set - 1,580 per set" beneath it. Only
         the labels differ; the arithmetic is the bundle price divided by
-        ``_cc_textile_set_count()`` either way. Model/backend wording (Bundle,
+        ``_cc_textile_piece_count()`` (garments, looking inside each member set) either way. Model/backend wording (Bundle,
         Set, member set) is untouched.
     -->
 
@@ -199,7 +199,7 @@
             />
             <t
                 t-set="cc_textile_price_pcs"
-                t-value="cc_textile_price_bundle._cc_textile_set_count() if cc_textile_price_bundle and cc_textile_price_bundle.kind == 'bundle' else 0"
+                t-value="cc_textile_price_bundle._cc_textile_piece_count() if cc_textile_price_bundle and cc_textile_price_bundle.kind == 'bundle' else 0"
             />
             <t t-set="cc_textile_price_split" t-value="cc_textile_price_pcs &gt; 1"/>
             <!-- Value and "/pc" are written adjacent (no whitespace between the
@@ -245,7 +245,7 @@
             />
             <t
                 t-set="cc_textile_tile_pcs"
-                t-value="cc_textile_tile_bundle._cc_textile_set_count() if cc_textile_tile_bundle and cc_textile_tile_bundle.kind == 'bundle' else 0"
+                t-value="cc_textile_tile_bundle._cc_textile_piece_count() if cc_textile_tile_bundle and cc_textile_tile_bundle.kind == 'bundle' else 0"
             />
             <t t-set="cc_textile_tile_split" t-value="cc_textile_tile_pcs &gt; 1"/>
         </xpath>
@@ -305,7 +305,7 @@
             />
             <t
                 t-set="cc_textile_snip_pcs"
-                t-value="cc_textile_snip_bundle._cc_textile_set_count() if cc_textile_snip_bundle and cc_textile_snip_bundle.kind == 'bundle' else 0"
+                t-value="cc_textile_snip_bundle._cc_textile_piece_count() if cc_textile_snip_bundle and cc_textile_snip_bundle.kind == 'bundle' else 0"
             />
             <t t-set="cc_textile_snip_split" t-value="cc_textile_snip_pcs &gt; 1"/>
         </xpath>

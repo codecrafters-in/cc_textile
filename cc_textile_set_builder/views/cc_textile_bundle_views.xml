@@ -5,21 +5,23 @@
         <field name="model">cc.textile.bundle</field>
         <field name="arch" type="xml">
             <list>
-                <field name="code"/>
-                <field name="design_no" optional="show"/>
+                <field name="design_no"/>
                 <field name="name"/>
-                <field name="kind" optional="show"/>
-                <field name="product_tmpl_id"/>
-                <field name="bom_id"/>
-                <field name="barcode" optional="show"/>
-                <field name="line_count"/>
-                <field name="qty_available" optional="show" groups="stock.group_stock_user"/>
-                <field name="sellable_qty" optional="show" groups="stock.group_stock_user"/>
-                <field name="list_price" optional="show"/>
+                <field name="size_names"/>
+                <field name="colour_names"/>
                 <field name="currency_id" column_invisible="1"/>
+                <field name="list_price" widget="monetary"/>
                 <field name="price_per_set" widget="monetary" optional="show"/>
-                <field name="is_published" optional="show"/>
-                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="stock_by_location" groups="stock.group_stock_user"/>
+                <field name="stock_kits_total" groups="stock.group_stock_user"/>
+                <field name="code" optional="hide"/>
+                <field name="kind" optional="hide"/>
+                <field name="product_tmpl_id" optional="hide"/>
+                <field name="barcode" optional="hide"/>
+                <field name="line_count" optional="hide"/>
+                <field name="sellable_qty" optional="hide" groups="stock.group_stock_user"/>
+                <field name="is_published" optional="hide"/>
+                <field name="company_id" optional="hide" groups="base.group_multi_company"/>
             </list>
         </field>
     </record>
@@ -30,8 +32,7 @@
         <field name="arch" type="xml">
             <kanban class="o_kanban_mobile" sample="1">
                 <field name="currency_id"/>
-                <field name="qty_available"/>
-                <field name="sellable_qty"/>
+                <field name="stock_kits_total"/>
                 <templates>
                     <t t-name="card">
                         <div class="d-flex align-items-start gap-2">
@@ -44,8 +45,11 @@
                             <span class="text-muted">
                                 <field name="line_count"/> products
                             </span>
+                            <span class="text-muted ms-2">
+                                <field name="size_names"/>
+                            </span>
                             <span class="text-muted ms-2" groups="stock.group_stock_user">
-                                Sellable <field name="sellable_qty"/>
+                                In stock <field name="stock_kits_total"/>
                             </span>
                         </footer>
                     </t>
@@ -70,6 +74,12 @@
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
+                        <button name="action_open_stock_quants" type="object" class="oe_stat_button" icon="fa-cubes" invisible="not product_tmpl_id" groups="stock.group_stock_user">
+                            <div class="o_field_widget o_stat_info">
+                                <span class="o_stat_value"><field name="stock_kits_total"/> <span invisible="kind != 'bundle'">Bundles</span><span invisible="kind == 'bundle'">Sets</span></span>
+                                <span class="o_stat_text">On Hand</span>
+                            </div>
+                        </button>
                         <button name="website_publish_button" type="object" class="oe_stat_button" icon="fa-globe" invisible="not product_tmpl_id">
                             <field name="is_published" widget="website_publish_button"/>
                         </button>
@@ -89,24 +99,18 @@
                     </div>
                     <group>
                         <group>
-                            <field name="code" readonly="1"/>
                             <field name="design_no"/>
-                            <field name="product_tmpl_id" readonly="1"/>
-                            <field name="product_id" readonly="1"/>
-                            <field name="barcode"/>
-                            <field name="bom_id" readonly="1"/>
+                            <field name="size_names"/>
+                            <field name="colour_names"/>
+                            <field name="code" readonly="1"/>
                             <field name="currency_id" invisible="1"/>
                             <field name="list_price" widget="monetary" options="{'currency_field': 'currency_id'}" invisible="not product_tmpl_id"/>
                             <field name="price_per_set" widget="monetary" options="{'currency_field': 'currency_id'}" readonly="1" invisible="kind != 'bundle' or not product_tmpl_id"/>
-                            <field name="qty_available" readonly="1" invisible="not product_tmpl_id" groups="stock.group_stock_user"/>
-                            <field name="sellable_qty" readonly="1" invisible="not product_tmpl_id" groups="stock.group_stock_user"/>
-                            <field name="categ_id" invisible="not product_tmpl_id"/>
-                            <field name="public_categ_ids" widget="many2many_tags" invisible="not product_tmpl_id"/>
-                            <field name="cc_textile_template_id" invisible="not cc_textile_template_id"/>
                         </group>
                         <group>
-                            <field name="company_id" groups="base.group_multi_company"/>
-                            <field name="is_published" widget="boolean_toggle" invisible="not product_tmpl_id"/>
+                            <field name="stock_kits_total" invisible="not product_tmpl_id" groups="stock.group_stock_user"/>
+                            <field name="stock_by_location" invisible="not product_tmpl_id" groups="stock.group_stock_user"/>
+                            <field name="categ_id" invisible="not product_tmpl_id"/>
                             <field name="active"/>
                         </group>
                     </group>
@@ -149,35 +153,28 @@
                                 </kanban>
                             </field>
                         </page>
-                        <page string="Summary">
+                        <page string="Summary" name="summary">
                             <field name="component_summary" nolabel="1" readonly="1"/>
                         </page>
-                        <page string="Prices" groups="product.group_product_pricelist" invisible="not product_tmpl_id">
-                            <field
-                                name="pricelist_rule_ids"
-                                context="{
-                                    'form_view_ref': 'product.product_pricelist_item_product_template_form_view',
-                                    'default_product_tmpl_id': product_tmpl_id,
-                                    'default_applied_on': '1_product',
-                                    'default_display_applied_on': '1_product',
-                                    'default_compute_price': 'fixed',
-                                    'default_fixed_price': list_price,
-                                }"
-                            >
-                                <list>
-                                    <control>
-                                        <create name="add_product_price" string="Add a price"/>
-                                    </control>
-                                    <field name="pricelist_id" required="is_pricelist_required"/>
-                                    <field name="name" string="Applied On" column_invisible="parent.product_variant_count &lt; 2"/>
-                                    <field name="price"/>
-                                    <field name="min_quantity"/>
-                                    <field name="date_start" optional="hide"/>
-                                    <field name="date_end" optional="hide"/>
-                                    <field name="company_id" groups="base.group_multi_company" optional="hide"/>
-                                    <field name="product_tmpl_id" column_invisible="True"/>
-                                </list>
-                            </field>
+                        <page string="Website" name="website" invisible="not product_tmpl_id">
+                            <group>
+                                <group>
+                                    <field name="is_published" widget="boolean_toggle"/>
+                                    <field name="public_categ_ids" widget="many2many_tags"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Technical" name="technical" groups="base.group_no_one">
+                            <group>
+                                <group>
+                                    <field name="product_tmpl_id" readonly="1"/>
+                                    <field name="product_id" readonly="1"/>
+                                    <field name="bom_id" readonly="1"/>
+                                    <field name="barcode"/>
+                                    <field name="cc_textile_template_id"/>
+                                    <field name="company_id" groups="base.group_multi_company"/>
+                                </group>
+                            </group>
                         </page>
                     </notebook>
                 </sheet>
@@ -192,6 +189,8 @@
             <search>
                 <field name="design_no" filter_domain="[('design_no', 'ilike', self)]"/>
                 <field name="name"/>
+                <field name="size_names" string="Size"/>
+                <field name="colour_names" string="Colour"/>
                 <field name="code"/>
                 <field name="product_tmpl_id"/>
                 <filter name="filter_bundles" string="Bundles" domain="[('kind', '=', 'bundle')]"/>

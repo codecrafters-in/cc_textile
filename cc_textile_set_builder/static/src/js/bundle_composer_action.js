@@ -372,8 +372,12 @@ export class CcTextileBundleComposer extends Component {
         const roleLines = template
             ? template.lines
             : this.defaultRoles.map((role) => ({ role_name: role, default_qty: 1 }));
+        if (!quick.sizes.length) {
+            this.notification.add(_t("Pick at least one size first."), { type: "warning" });
+            return;
+        }
         const colours = quick.colours.length ? quick.colours : [null];
-        const sizes = quick.sizes.length ? quick.sizes : [null];
+        const sizes = quick.sizes;
 
         // Drop the initial untouched empty set so generation starts clean.
         if (this.state.sets.length === 1) {
@@ -1414,6 +1418,20 @@ export class CcTextileBundleComposer extends Component {
             },
             { label: _t("Stock location chosen"), ok: !!this.currentLocationId },
         ];
+        const missingPrices = this.missingPrices;
+        items.push({
+            label: missingPrices.length
+                ? _t("Price missing: %s", this.shortList(missingPrices))
+                : _t("Prices filled"),
+            ok: !missingPrices.length,
+        });
+        const missingSizes = this.missingSizes;
+        items.push({
+            label: missingSizes.length
+                ? _t("Size missing: %s", this.shortList(missingSizes))
+                : _t("Sizes filled"),
+            ok: !missingSizes.length,
+        });
         if (this.state.mode !== "edit" && this.state.splits.length) {
             items.push({ label: _t("Split locations and bundles"), ok: this.splitsValid });
         }
@@ -1738,6 +1756,61 @@ export class CcTextileBundleComposer extends Component {
             });
             return setBlock;
         });
+        // A saved price that still equals its automatic value loads as auto,
+        // so a later Qty/Set or garment price change keeps it up to date.
+        for (const setBlock of this.state.sets) {
+            if (setBlock.price_overridden
+                    && this.round2(this.setBaseTotal(setBlock)) === this.round2(setBlock.price)) {
+                setBlock.price_overridden = false;
+            }
+        }
+        if (bundle.price_overridden
+                && this.round2(this.bundleBaseTotal()) === this.round2(bundle.price)) {
+            bundle.price_overridden = false;
+        }
+        // Same for the customer-type prices (Retailer, Wholesaler, ...): a
+        // saved value equal to its automatic one stays automatic, otherwise
+        // a price change in edit would leave the pricelists on the old price.
+        const sameAs = (a, b) => this.round2(a) === this.round2(b);
+        for (const ct of this.state.customerTypes) {
+            for (const setBlock of this.state.sets) {
+                if (setBlock.mode === "existing") {
+                    continue;
+                }
+                for (const component of setBlock.components) {
+                    if (component.ct_overridden[ct.id]
+                            && sameAs(component.ct_prices[ct.id], component.price)) {
+                        component.ct_overridden[ct.id] = false;
+                    }
+                }
+                if (setBlock.ct_overridden[ct.id]
+                        && sameAs(setBlock.ct_prices[ct.id], this.setCtBaseTotal(setBlock, ct.id))) {
+                    setBlock.ct_overridden[ct.id] = false;
+                }
+            }
+            if (bundle.ct_overridden[ct.id]
+                    && sameAs(bundle.ct_prices[ct.id], this.bundleCtBaseTotal(ct.id))) {
+                bundle.ct_overridden[ct.id] = false;
+            }
+        }
+    }
+
+    get hasManualSetPrices() {
+        const anyCt = (overridden) => Object.values(overridden || {}).some(Boolean);
+        return anyCt(this.state.bundle.ct_overridden) || this.state.sets.some(
+            (setBlock) => setBlock.mode !== "existing"
+                && (setBlock.price_overridden || anyCt(setBlock.ct_overridden)));
+    }
+    /** Drop every manual set/bundle price and recompute them from the garments. */
+    recalculatePrices() {
+        for (const setBlock of this.state.sets) {
+            setBlock.price_overridden = false;
+            // Garment-level customer prices stay: those are typed on purpose.
+            setBlock.ct_overridden = {};
+        }
+        this.state.bundle.price_overridden = false;
+        this.state.bundle.ct_overridden = {};
+        this.recomputeTotals();
     }
 
     // Duplicate-from-bundle: load like edit, then switch to create semantics.
@@ -1796,6 +1869,58 @@ export class CcTextileBundleComposer extends Component {
         return result;
     }
 
+    /** Same garments + quantities as an existing active bundle? */
+    async findDuplicateBundles() {
+        const sets = [];
+        for (const setBlock of this.state.sets) {
+            if (setBlock.mode === "existing") {
+                if (!setBlock.existing_set) {
+                    return [];
+                }
+                sets.push({ set_id: setBlock.existing_set.id, quantity: this.num(setBlock.quantity) || 1 });
+                continue;
+            }
+            const components = [];
+            for (const component of setBlock.components || []) {
+                if (!component.variant_id) {
+                    return []; // a new garment/colour/size: cannot be a duplicate
+                }
+                components.push([component.variant_id, this.num(component.quantity) || 1]);
+            }
+            sets.push({ components, quantity: this.num(setBlock.quantity) || 1 });
+        }
+        if (!sets.length) {
+            return [];
+        }
+        return await this.orm.call(
+            "cc.textile.bundle.composer", "composer_check_duplicate", [sets]
+        );
+    }
+
+    openBundle(bundleId) {
+        this.action.doAction({
+            type: "ir.actions.act_window",
+            res_model: "cc.textile.bundle",
+            res_id: bundleId,
+            views: [[false, "form"]],
+            target: "current",
+        });
+    }
+
+    /** Confirm dialog that tells the two buttons apart: "confirm" | "cancel" | "dismiss". */
+    askChoice(body, title, labels = {}) {
+        return new Promise((resolve) => {
+            this.dialog.add(ConfirmationDialog, {
+                title,
+                body,
+                ...labels,
+                confirm: () => resolve("confirm"),
+                cancel: () => resolve("cancel"),
+                dismiss: () => resolve("dismiss"),
+            });
+        });
+    }
+
     askConfirm(body, title, labels = {}) {
         return new Promise((resolve) => {
             this.dialog.add(ConfirmationDialog, {
@@ -1834,20 +1959,32 @@ export class CcTextileBundleComposer extends Component {
         return missing;
     }
 
-    /** Price is optional: warn when it is missing, let the user go on. */
-    async confirmMissingPrice(continueLabel) {
-        const missing = this.missingPrices;
-        if (!missing.length) {
-            return true;
+    /**
+     * Garment rows without a size. Dupattas are one-size and rows of an
+     * already-saved garment (edit mode, variant kept) are left as they are:
+     * giving those a size would create a new product.
+     */
+    get missingSizes() {
+        const missing = [];
+        for (const setBlock of this.state.sets) {
+            if (setBlock.mode === "existing") {
+                continue;
+            }
+            for (const component of setBlock.components || []) {
+                const kept = setBlock.mode === "edit" && component.variant_id;
+                if (kept || this.isDupattaRole(component)
+                        || (component.size_name || "").trim()) {
+                    continue;
+                }
+                missing.push(component.garment_name || component.role_name || _t("a garment"));
+            }
         }
-        const shown = missing.slice(0, 8).join(", ") +
-            (missing.length > 8 ? _t(" and %s more", missing.length - 8) : "");
-        return this.askConfirm(
-            _t("Price is missing for: %s. Add it now, or continue without a price (you can add it later).",
-                shown),
-            _t("Price missing"),
-            { confirmLabel: continueLabel, cancelLabel: _t("Add price") }
-        );
+        return [...new Set(missing)];
+    }
+
+    shortList(names) {
+        return names.slice(0, 6).join(", ") +
+            (names.length > 6 ? _t(" and %s more", names.length - 6) : "");
     }
 
     // ── create / update / save & new ───────────────────────────────────
@@ -1895,10 +2032,27 @@ export class CcTextileBundleComposer extends Component {
             this.notifyIncomplete();
             return;
         }
-        if (!(await this.confirmMissingPrice(_t("Create without price")))) {
-            return;
-        }
         const design = (this.state.bundle.design_no || "").trim();
+        const duplicates = await this.findDuplicateBundles();
+        if (duplicates.length) {
+            const existing = duplicates[0];
+            const choice = await this.askChoice(
+                _t("This exact bundle already exists: %s (%s)%s. Building it again makes a duplicate product on the website and in sales.",
+                    existing.name, existing.code,
+                    existing.sizes ? " · " + existing.sizes : ""),
+                _t("Bundle already exists"),
+                { confirmLabel: _t("Create anyway"), cancelLabel: _t("Open existing") }
+            );
+            if (choice === "cancel") {
+                this.openBundle(existing.id);
+                return;
+            }
+            if (choice !== "confirm") {
+                return;
+            }
+            // Already confirmed: don't ask the softer "design used" question too.
+            this.confirmedDesign = design;
+        }
         if (design && design.toLowerCase() !== this.confirmedDesign.toLowerCase()) {
             const check = await this.checkDesign(design);
             const count = check ? check.bundles.length : 0;
@@ -1938,9 +2092,6 @@ export class CcTextileBundleComposer extends Component {
     async updateBundle() {
         if (!this.canCreate || this.state.saving) {
             this.notifyIncomplete();
-            return;
-        }
-        if (!(await this.confirmMissingPrice(_t("Update without price")))) {
             return;
         }
         const newDesign = (this.state.bundle.design_no || "").trim();

@@ -208,7 +208,16 @@ class TestTextileBundleMatrix(TransactionCase):
         self.assertEqual(matrix['row_attribute'], 'Test Color')
         self.assertEqual([column['name'] for column in matrix['columns']], ['M', 'XL'])
         self.assertEqual([row['name'] for row in matrix['rows']], ['Red'])
+        # A Kurti+Bottom+Dupatta set is ONE piece (an outfit), not 3.
         self.assertEqual([cell['qty'] for cell in matrix['rows'][0]['cells']], [1.0, 1.0])
+        self.assertEqual(matrix['total']['qty'], 2.0)
+        self.assertEqual(bundle._cc_textile_piece_count(), 2.0)
+        self.assertEqual(bundle._cc_textile_set_count(), 2.0)
+        # A set holding 2 kurtis counts as 2 pieces.
+        set_kit = bundle.member_set_ids[:1]
+        set_kit.line_ids[:1].quantity = 2.0
+        self.assertEqual(set_kit._cc_textile_piece_count(), 2.0)
+        self.assertEqual(bundle._cc_textile_piece_count(), 3.0)
         self.assertFalse(matrix['extras'])
 
     def test_mixed_size_kit_drops_the_ambiguous_attribute(self):

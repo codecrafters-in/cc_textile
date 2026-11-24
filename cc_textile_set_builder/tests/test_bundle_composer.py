@@ -70,6 +70,7 @@ class TestTextileBundleComposer(TransactionCase):
             'garment_tmpl_id': garment.id,
             'colour_value_id': colour.id,
             'size_value_id': size.id,
+            'price': 100,
             'quantity': 1,
             'on_hand_qty': on_hand,
         }
@@ -161,9 +162,10 @@ class TestTextileBundleComposer(TransactionCase):
         # two size variants; price + role-category captured once.
         payload = {
             'bundle_name': 'CCBC Names Bundle',
+            'bundle_price': 1800,
             'sets': [
                 {
-                    'mode': 'new', 'set_name': 'CCBC Names M', 'quantity': 1,
+                    'mode': 'new', 'set_name': 'CCBC Names M', 'set_price': 900, 'quantity': 1,
                     'components': [
                         self._named('Kurti Role', 'ZZ Kurti', 'ZZ Red', 'ZZ M', 450),
                         self._named('Bottom Role', 'ZZ Bottom', 'ZZ Red', 'ZZ M', 300),
@@ -171,7 +173,7 @@ class TestTextileBundleComposer(TransactionCase):
                     ],
                 },
                 {
-                    'mode': 'new', 'set_name': 'CCBC Names L', 'quantity': 1,
+                    'mode': 'new', 'set_name': 'CCBC Names L', 'set_price': 900, 'quantity': 1,
                     'components': [
                         self._named('Kurti Role', 'ZZ Kurti', 'ZZ Red', 'ZZ L', 450),
                         self._named('Bottom Role', 'ZZ Bottom', 'ZZ Red', 'ZZ L', 300),
@@ -198,8 +200,9 @@ class TestTextileBundleComposer(TransactionCase):
         # First build creates a reusable set.
         first = self.composer.composer_create({
             'bundle_name': 'CCBC First',
+            'bundle_price': 300,
             'sets': [{
-                'mode': 'new', 'set_name': 'CCBC Reusable M', 'quantity': 1,
+                'mode': 'new', 'set_name': 'CCBC Reusable M', 'set_price': 300, 'quantity': 1,
                 'components': [
                     self._component(self.kurti, self.blue, self.m, 4),
                     self._component(self.bottom, self.blue, self.m, 4),
@@ -215,6 +218,7 @@ class TestTextileBundleComposer(TransactionCase):
         # Second build references that existing set instead of recreating it.
         second = self.composer.composer_create({
             'bundle_name': 'CCBC Second',
+            'bundle_price': 600,
             'sets': [{
                 'mode': 'existing',
                 'existing_set_id': reusable_set.id,

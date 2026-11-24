@@ -203,7 +203,11 @@ class ProductProduct(models.Model):
         single piece has no set line."""
         self.ensure_one()
         currency = self.currency_id or self.env.company.currency_id
-        pieces = self._cc_textile_label_set_divisor()
+        # Garments, not member sets: 2 sets of 2 kurtis is 4 pcs, as on the website.
+        bundle = self.product_tmpl_id.cc_textile_bundle_id
+        pieces = (
+            bundle._cc_textile_piece_count() if bundle and bundle.kind == "bundle" else 1
+        ) or 1
 
         def rupees(amount):
             # Rounded to paise first so 650.0000001 stays 650.

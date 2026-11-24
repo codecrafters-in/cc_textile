@@ -663,7 +663,10 @@ class CcTextileBundleComposer(models.TransientModel):
         build, and the purchase extension can swap the plain inventory
         adjustment for a received purchase order.
         """
+        # Sizes are refreshed once at the end, not by every line written.
+        self = self.with_context(cc_textile_skip_size_refresh=True)
         payload = payload or {}
+        self._cc_textile_composer_check_required(payload)
         build_result = self._cc_textile_composer_build(payload)
         self._cc_textile_composer_apply_costs(build_result)
         self._cc_textile_composer_apply_inventory(build_result, payload)
@@ -671,6 +674,7 @@ class CcTextileBundleComposer(models.TransientModel):
         self._cc_textile_composer_finalize(build_result, payload)
 
         bundle = build_result['bundle']
+        (bundle | bundle.member_set_ids)._cc_textile_after_kit_change()
         return {
             'type': 'ir.actions.act_window',
             'name': bundle.product_tmpl_id.display_name,
@@ -679,6 +683,50 @@ class CcTextileBundleComposer(models.TransientModel):
             'view_mode': 'form',
             'views': [[False, 'form']],
         }
+
+    @api.model
+    def _cc_textile_composer_check_required(self, payload):
+        """Refuse a bundle without prices or sizes.
+
+        Prices: the bundle, every built set and every garment Sale/Pc.
+        Sizes: every garment row except dupattas (one-size) and, when editing,
+        rows of an already-saved garment -- sizing those would make a new
+        product. Picked existing sets keep their own data and are skipped.
+        """
+        missing_prices = []
+        missing_sizes = []
+        if (payload.get('bundle_price') or 0) <= 0:
+            missing_prices.append(_('Bundle price'))
+        for index, set_data in enumerate(payload.get('sets') or [], start=1):
+            mode = set_data.get('mode') or 'new'
+            if mode == 'existing':
+                continue
+            set_name = (set_data.get('set_name') or '').strip() or _('Set %s', index)
+            if (set_data.get('set_price') or 0) <= 0:
+                missing_prices.append(set_name)
+            for component in set_data.get('components') or []:
+                garment = (component.get('garment_name') or '').strip()
+                label = garment or component.get('role_name') or _('a garment')
+                if (component.get('price') or 0) <= 0 and label not in missing_prices:
+                    missing_prices.append(label)
+                kept = mode == 'edit' and component.get('variant_id')
+                has_size = component.get('size_value_id') or (
+                    component.get('size_name') or ''
+                ).strip()
+                if not (kept or has_size or self._cc_textile_is_dupatta_role(component)):
+                    if label not in missing_sizes:
+                        missing_sizes.append(label)
+        problems = []
+        if missing_prices:
+            problems.append(_('Add a price for: %s.', ', '.join(missing_prices)))
+        if missing_sizes:
+            problems.append(_('Add a size for: %s.', ', '.join(missing_sizes)))
+        if problems:
+            raise UserError('\n'.join(problems))
+
+    @api.model
+    def _cc_textile_is_dupatta_role(self, component):
+        return 'dupatta' in (component.get('role_name') or '').lower()
 
     @api.model
     def _cc_textile_composer_apply_costs(self, build_result):
@@ -919,6 +967,11 @@ class CcTextileBundleComposer(models.TransientModel):
         set_template = self._cc_textile_composer_track_template(
             set_data.get('template_id'), ctx
         )
+        same_set = self._cc_textile_composer_find_identical_set(component_lines, set_data)
+        if same_set:
+            # The exact same garments at the same prices already form a set:
+            # share it instead of creating "Set 9079 XXL PINK" twice.
+            return same_set, component_results
         set_bundle = self.env['cc.textile.bundle']._cc_textile_create_kit(
             name=set_name,
             price=set_data.get('set_price') or 0.0,
@@ -935,6 +988,34 @@ class CcTextileBundleComposer(models.TransientModel):
         if set_template:
             set_bundle.cc_textile_template_id = set_template.id
         return set_bundle, component_results
+
+    @api.model
+    def _cc_textile_composer_find_identical_set(self, component_lines, set_data):
+        """An active set kit with exactly these garments and quantities, the
+        same set price and the same customer-type prices -- or nothing."""
+        wanted = sorted((line['product_id'], float(line['quantity'])) for line in component_lines)
+        candidates = self.env['cc.textile.bundle.line'].search([
+            ('product_id', '=', wanted[0][0]),
+            ('bundle_id.kind', '=', 'set'),
+            ('bundle_id.active', '=', True),
+            ('bundle_id.product_id', '!=', False),
+        ]).bundle_id
+        price = float(set_data.get('set_price') or 0.0)
+        ct_prices = {
+            int(ct_id): round(float(value), 2)
+            for ct_id, value in (set_data.get('set_ct_prices') or {}).items()
+            if value not in (None, '', False)
+        }
+        for kit in candidates:
+            have = sorted((line.product_id.id, float(line.quantity)) for line in kit.line_ids)
+            if have != wanted or round(kit.product_tmpl_id.list_price, 2) != round(price, 2):
+                continue
+            existing_ct = self._cc_textile_composer_set_ct_prices(kit)
+            if any(round(float(existing_ct.get(ct_id, -1)), 2) != value
+                   for ct_id, value in ct_prices.items()):
+                continue
+            return kit
+        return self.env['cc.textile.bundle']
 
     @api.model
     def _cc_textile_composer_track_template(self, template_id, ctx):

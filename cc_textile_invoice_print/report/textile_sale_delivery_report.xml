@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Quotation / sale order: an order that sells textile bundles prints
+         the textile line table (No · HSN · Description · Design No · Size ·
+         Pcs · Rate/Pc · Amount). Odoo's own totals and tax summary below it
+         are kept; orders without bundles print the standard table. -->
+    <template id="report_saleorder_textile_lines" inherit_id="sale.report_saleorder_document">
+        <xpath expr="//table[hasclass('o_main_table')]" position="attributes">
+            <attribute name="t-if">not doc.cc_textile_has_kit_lines</attribute>
+        </xpath>
+        <xpath expr="//table[hasclass('o_main_table')]" position="before">
+            <t t-if="doc.cc_textile_has_kit_lines">
+                <t t-set="cc_kit" t-value="doc.env['cc.textile.bundle']"/>
+                <t t-set="cc_money" t-value="{'widget': 'monetary', 'display_currency': doc.currency_id}"/>
+                <t t-set="cc_no" t-value="0"/>
+                <t t-set="cc_pcs_total" t-value="0"/>
+                <table class="table table-sm o_main_table table-borderless cc_textile_lines">
+                    <thead style="display: table-row-group">
+                        <tr>
+                            <th class="text-start">No</th>
+                            <th class="text-start">HSN</th>
+                            <th class="text-start">Description</th>
+                            <th class="text-start">Design No</th>
+                            <th class="text-start">Size</th>
+                            <th class="text-end">Pcs</th>
+                            <th class="text-end">Rate / Pc</th>
+                            <th class="text-end">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <t t-foreach="doc._get_order_lines_to_report()" t-as="line">
+                            <tr t-if="line.display_type in ('line_section', 'line_subsection')" class="fw-bold o_line_section">
+                                <td colspan="8" t-out="line.name"/>
+                            </tr>
+                            <tr t-elif="line.display_type == 'line_note'" class="fst-italic o_line_note">
+                                <td colspan="8" t-out="line.name"/>
+                            </tr>
+                            <t t-elif="not line.combo_item_id">
+                                <t t-set="r" t-value="cc_kit._cc_textile_doc_row(line.product_id, line.product_uom_qty, line.price_subtotal, name=(line.name or '').split('\n')[0])"/>
+                                <t t-set="cc_no" t-value="cc_no + 1"/>
+                                <t t-set="cc_pcs_total" t-value="cc_pcs_total + r['pcs']"/>
+                                <tr>
+                                    <td t-out="cc_no"/>
+                                    <td t-out="r['hsn']"/>
+                                    <td t-out="r['description']"/>
+                                    <td t-out="r['design_no']"/>
+                                    <td t-out="r['size']"/>
+                                    <td class="text-end" t-out="'%g' % r['pcs']"/>
+                                    <td class="text-end"><span t-out="r['rate']" t-options="cc_money"/></td>
+                                    <td class="text-end"><span t-out="r['amount']" t-options="cc_money"/></td>
+                                </tr>
+                            </t>
+                        </t>
+                        <tr class="fw-bold border-top">
+                            <td colspan="5" class="text-end">Total Pcs</td>
+                            <td class="text-end" t-out="'%g' % cc_pcs_total"/>
+                            <td colspan="2"/>
+                        </tr>
+                    </tbody>
+                </table>
+            </t>
+        </xpath>
+    </template>
+
+    <!-- Delivery slip: a summary of the bundles in the parcel above Odoo's
+         garment-level move table (pickers still need the garment detail). -->
+    <template id="report_delivery_textile_summary" inherit_id="stock.report_delivery_document">
+        <!-- Before the move table's t-if (not between its t-if/t-elif), so
+             it prints for open and done deliveries alike. -->
+        <xpath expr="//table[@name='stock_move_table']" position="before">
+            <t t-call="cc_textile_invoice_print.report_delivery_textile_summary_table"/>
+        </xpath>
+    </template>
+
+    <template id="report_delivery_textile_summary_table">
+        <t t-set="cc_kit_rows" t-value="o._cc_textile_get_delivery_summary_rows()[0] if o.picking_type_code == 'outgoing' else []"/>
+        <t t-if="cc_kit_rows">
+            <t t-set="cc_kit" t-value="o.env['cc.textile.bundle']"/>
+            <t t-set="cc_pcs_total" t-value="0"/>
+            <table class="table table-sm table-borderless cc_textile_lines" name="cc_textile_bundle_table">
+                <thead>
+                    <tr>
+                        <th class="text-start">No</th>
+                        <th class="text-start">Description</th>
+                        <th class="text-start">Design No</th>
+                        <th class="text-start">Size</th>
+                        <th class="text-start">Colours</th>
+                        <th class="text-end">Pcs</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <t t-foreach="cc_kit_rows" t-as="kit_row">
+                        <t t-set="r" t-value="cc_kit._cc_textile_doc_row(kit_row['product'], kit_row['quantity'] if o.state == 'done' else kit_row['demand_qty'], 0.0, name=kit_row['name'])"/>
+                        <t t-set="cc_pcs_total" t-value="cc_pcs_total + r['pcs']"/>
+                        <tr>
+                            <td t-out="kit_row_index + 1"/>
+                            <td t-out="r['description']"/>
+                            <td t-out="r['design_no']"/>
+                            <td t-out="r['size']"/>
+                            <td t-out="r['colours']"/>
+                            <td class="text-end" t-out="'%g' % r['pcs']"/>
+                        </tr>
+                    </t>
+                    <tr class="fw-bold border-top">
+                        <td colspan="5" class="text-end">Total Pcs</td>
+                        <td class="text-end" t-out="'%g' % cc_pcs_total"/>
+                    </tr>
+                </tbody>
+            </table>
+        </t>
+    </template>
+</odoo>

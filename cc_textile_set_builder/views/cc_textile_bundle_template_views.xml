@@ -7,6 +7,7 @@
             <list>
                 <field name="sequence" widget="handle"/>
                 <field name="name"/>
+                <field name="hsn_code" optional="show"/>
                 <field name="line_ids" widget="many2many_tags" string="Roles"/>
                 <field name="company_id" groups="base.group_multi_company"/>
             </list>
@@ -24,6 +25,7 @@
                         <group>
                             <field name="active" invisible="1"/>
                             <field name="name" placeholder="e.g. Standard 3 Piece"/>
+                            <field name="hsn_code" placeholder="e.g. 6204"/>
                         </group>
                         <group>
                             <field name="sequence" groups="base.group_no_one"/>
@@ -70,4 +72,15 @@
         parent="stock.menu_stock_config_settings"
         action="action_cc_textile_bundle_template"
         sequence="30"/>
+
+    <record id="product_category_form_view_textile_hsn" model="ir.ui.view">
+        <field name="name">product.category.form.textile.hsn</field>
+        <field name="model">product.category</field>
+        <field name="inherit_id" ref="product.product_category_form_view"/>
+        <field name="arch" type="xml">
+            <field name="parent_id" position="after">
+                <field name="cc_textile_hsn_code" placeholder="e.g. 6211"/>
+            </field>
+        </field>
+    </record>
 </odoo>

@@ -1,3 +1,4 @@
+from odoo.exceptions import UserError
 from odoo.fields import Command
 from odoo.tests import tagged, TransactionCase
 
@@ -226,6 +227,7 @@ class TestTextileBundleComposerEdit(TransactionCase):
         set_kit = bundle.member_set_ids
         self.composer.composer_create({
             'bundle_name': 'ED Share Second',
+            'bundle_price': 700,
             'sets': [{'mode': 'existing', 'existing_set_id': set_kit.id, 'quantity': 1}],
         })
         state = self._edit_state(bundle)
@@ -333,3 +335,59 @@ class TestTextileBundleComposerEdit(TransactionCase):
         # Re-opening shows the new total split again.
         shares = [row['on_hand_share'] for row in self._dupatta_rows(self._edit_state(bundle))]
         self.assertEqual(sum(shares), 35)
+
+    # ------------------------------------------------------------------
+    # Names in every language, required prices/sizes, list fields
+    # ------------------------------------------------------------------
+    def test_rename_reaches_every_language(self):
+        """An en_IN user renames; the en_US website must see the new name."""
+        self.env['res.lang']._activate_lang('en_IN')
+        bundle = self._create_bundle('ED Lang')
+        state = self._edit_state(bundle)
+        payload = self._edit_payload(state)
+        payload['bundle_name'] = 'ED Lang Renamed'
+        payload['sets'][0]['set_name'] = 'ED Lang Renamed Set'
+        self.composer.with_context(lang='en_IN').composer_update(bundle.id, payload)
+        for lang in ('en_US', 'en_IN'):
+            self.assertEqual(bundle.product_tmpl_id.with_context(lang=lang).name, 'ED Lang Renamed')
+            self.assertEqual(
+                bundle.member_set_ids.product_tmpl_id.with_context(lang=lang).name,
+                'ED Lang Renamed Set',
+            )
+
+    def _new_payload(self, name, **overrides):
+        payload = {
+            'bundle_name': name, 'bundle_price': 700, 'location_id': self.rack.id,
+            'sets': [{
+                'mode': 'new', 'set_name': name + ' Set', 'set_price': 700, 'quantity': 1,
+                'components': [self._component(name + ' Kurti', self.red, 1)],
+            }],
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_missing_prices_block_create(self):
+        payload = self._new_payload('ED NoPrice', bundle_price=0)
+        payload['sets'][0]['components'][0]['price'] = 0
+        with self.assertRaisesRegex(UserError, 'Bundle price, ED NoPrice Kurti'):
+            self.composer.composer_create(payload)
+
+    def test_missing_size_blocks_create_except_dupatta(self):
+        payload = self._new_payload('ED NoSize')
+        payload['sets'][0]['components'][0]['size_value_id'] = False
+        with self.assertRaisesRegex(UserError, 'Add a size for: ED NoSize Kurti'):
+            self.composer.composer_create(payload)
+        dupatta = dict(
+            self._component('ED NoSize Dupatta', self.red, 1),
+            role_name='Dupatta', size_value_id=False,
+        )
+        payload = self._new_payload('ED NoSize2')
+        payload['sets'][0]['components'].append(dupatta)
+        self.composer.composer_create(payload)
+
+    def test_list_fields_sizes_and_stock(self):
+        bundle = self._create_bundle('ED List')
+        self.assertEqual(bundle.size_names, 'ED M')
+        self.assertEqual(bundle.member_set_ids.size_names, 'ED M')
+        self.assertEqual(bundle.stock_kits_total, 10)
+        self.assertEqual(bundle.stock_by_location, '%s 10' % self.rack.complete_name)

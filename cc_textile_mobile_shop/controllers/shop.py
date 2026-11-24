@@ -326,7 +326,7 @@ class FabtoryxShop(http.Controller):
             price = price_data.get("price_reduce")
             base = price_data.get("base_price")
             kind = self._kind(template)
-            pieces = sudo.cc_textile_bundle_id._cc_textile_set_count() if kind == "bundle" else 0
+            pieces = sudo.cc_textile_bundle_id._cc_textile_piece_count() if kind == "bundle" else 0
             ribbon = sudo.website_ribbon_id
             cards.append({
                 "id": template.id,
@@ -1110,7 +1110,7 @@ class FabtoryxShop(http.Controller):
                 component["price_unit"] = component["price_unit_display"] = None
         return {
             "kind": kit.kind,
-            "pieces": kit._cc_textile_set_count(),
+            "pieces": kit._cc_textile_piece_count() if kit.kind == "bundle" else kit._cc_textile_set_count(),
             "matrix": kit._cc_textile_get_website_matrix_data() or None,
             "components": components,
         }

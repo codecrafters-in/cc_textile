@@ -281,6 +281,7 @@ class TestTextileBundleComposerCategories(TransactionCase):
                         'variant_id': component['variant_id'],
                         'role_name': component['role_name'],
                         'garment_name': component['garment_name'],
+                        'price': component['price'],
                         'quantity': component['quantity'],
                     }
                     for component in set_row['components']
@@ -330,6 +331,7 @@ class TestTextileBundleComposerCategories(TransactionCase):
                         'variant_id': component['variant_id'],
                         'role_name': component['role_name'],
                         'garment_name': component['garment_name'],
+                        'price': component['price'],
                         'quantity': component['quantity'],
                     }
                     for component in set_row['components']

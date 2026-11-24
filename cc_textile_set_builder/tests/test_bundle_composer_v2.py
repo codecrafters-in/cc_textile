@@ -140,11 +140,12 @@ class TestTextileBundleComposerV2(TransactionCase):
         }
         self.composer.composer_create({
             'bundle_name': 'V2 Sum',
+            'bundle_price': 200,
             'location_id': self.rack.id,
             'sets': [
-                {'mode': 'new', 'set_name': 'V2 Sum A', 'quantity': 1,
+                {'mode': 'new', 'set_name': 'V2 Sum A', 'set_price': 100, 'quantity': 1,
                  'components': [dict(component, on_hand_qty=10)]},
-                {'mode': 'new', 'set_name': 'V2 Sum B', 'quantity': 1,
+                {'mode': 'new', 'set_name': 'V2 Sum B', 'set_price': 100, 'quantity': 1,
                  'components': [dict(component, on_hand_qty=20)]},
             ],
         })

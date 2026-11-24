@@ -11,3 +11,4 @@ from . import test_bundle_composer_split
 from . import test_bundle_design_fields
 from . import test_bundle_composer_design
 from . import test_bundle_feedback_tour
+from . import test_textile_selling

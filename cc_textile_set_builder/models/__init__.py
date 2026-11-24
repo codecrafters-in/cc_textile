@@ -2,6 +2,10 @@ from . import cc_textile_set
 from . import cc_textile_bundle
 from . import cc_textile_bundle_backfill
 from . import cc_textile_bundle_template
+from . import cc_textile_hsn
+from . import cc_textile_bundle_active
+from . import cc_textile_kit_display
+from . import cc_textile_doc_rows
 from . import cc_textile_bundle_composer
 from . import cc_textile_bundle_composer_inventory
 from . import cc_textile_bundle_composer_edit

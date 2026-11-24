@@ -325,6 +325,7 @@ class TestSetBundleCustomerTypePricing(TransactionCase):
                 "components": [
                     {
                         "garment_name": "Composer CT Kurti",
+                        "size_name": "CT M",
                         "price": 300.0,
                         "ct_prices": {
                             str(self.retailer_type.id): 310.0,
@@ -334,6 +335,7 @@ class TestSetBundleCustomerTypePricing(TransactionCase):
                     },
                     {
                         "garment_name": "Composer CT Bottom",
+                        "size_name": "CT M",
                         "price": 200.0,
                         "ct_prices": {
                             str(self.retailer_type.id): 210.0,
@@ -414,6 +416,7 @@ class TestSetBundleCustomerTypePricing(TransactionCase):
                 "quantity": 1,
                 "components": [{
                     "garment_name": "Composer CT Dupatta",
+                    "size_name": "CT M",
                     "price": 400.0,
                     "ct_prices": {str(self.retailer_type.id): 420.0},
                     "quantity": 1,
