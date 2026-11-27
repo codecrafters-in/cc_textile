@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_cheque_format_list" model="ir.ui.view">
+        <field name="name">cheque.format.list</field>
+        <field name="model">cheque.format</field>
+        <field name="arch" type="xml">
+            <list string="Cheque Formats">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="bank_id" optional="show"/>
+                <field name="cheque_width" optional="show"/>
+                <field name="cheque_height" optional="show"/>
+                <field name="paper_size" optional="show"/>
+                <field name="show_ac_payee" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_cheque_format_search" model="ir.ui.view">
+        <field name="name">cheque.format.search</field>
+        <field name="model">cheque.format</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="bank_id"/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_cheque_format_form" model="ir.ui.view">
+        <field name="name">cheque.format.form</field>
+        <field name="model">cheque.format</field>
+        <field name="arch" type="xml">
+            <form string="Cheque Format">
+                <header>
+                    <button name="action_print_test" type="object" string="Test Print"
+                            class="oe_highlight" data-hotkey="t"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. HDFC Bank CTS Cheque"/></h1>
+                    </div>
+                    <div class="alert alert-info" role="alert">
+                        All positions are in millimetres from the <b>top-left corner of the cheque leaf</b>.
+                        Use <b>Test Print</b> (with the mm grid) on plain paper, hold it over a real cheque
+                        against the light and adjust the values. Use the offsets to shift everything at once.
+                    </div>
+                    <group>
+                        <group string="Cheque">
+                            <field name="active" invisible="1"/>
+                            <field name="bank_id"/>
+                            <field name="cheque_width"/>
+                            <field name="cheque_height"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="Printing">
+                            <field name="paper_size"/>
+                            <field name="offset_top"/>
+                            <field name="offset_left"/>
+                            <label for="scale_factor"/>
+                            <div class="o_row">
+                                <field name="scale_factor"/>
+                                <span class="text-muted">in use: <field name="scale_factor_effective" class="oe_inline"/></span>
+                            </div>
+                            <field name="font_family"/>
+                            <field name="font_size"/>
+                            <field name="uppercase"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Date &amp; Payee" name="date_payee">
+                            <group>
+                                <group string="Date">
+                                    <field name="date_format"/>
+                                    <field name="date_top"/>
+                                    <field name="date_left"/>
+                                    <field name="date_char_spacing"/>
+                                </group>
+                                <group string="Payee">
+                                    <field name="payee_top"/>
+                                    <field name="payee_left"/>
+                                    <field name="payee_width"/>
+                                    <field name="payee_prefix"/>
+                                    <field name="payee_suffix"/>
+                                    <field name="show_bearer_strike"/>
+                                    <field name="bearer_top" invisible="not show_bearer_strike"/>
+                                    <field name="bearer_left" invisible="not show_bearer_strike"/>
+                                    <field name="bearer_width" invisible="not show_bearer_strike"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Amount" name="amount">
+                            <group>
+                                <group string="Amount in Words">
+                                    <field name="words_style"/>
+                                    <field name="words_currency_position"/>
+                                    <field name="words_prefix"/>
+                                    <field name="words_suffix"/>
+                                    <field name="words_top"/>
+                                    <field name="words_left"/>
+                                    <field name="words_line1_chars"/>
+                                    <field name="words_line2_top"/>
+                                    <field name="words_line2_left"/>
+                                    <field name="words_width"/>
+                                </group>
+                                <group string="Amount in Figures">
+                                    <field name="amount_top"/>
+                                    <field name="amount_left"/>
+                                    <field name="amount_font_size"/>
+                                    <field name="amount_bold"/>
+                                    <field name="amount_grouping"/>
+                                    <field name="amount_show_symbol"/>
+                                    <field name="amount_prefix"/>
+                                    <field name="amount_suffix"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Crossing &amp; Extras" name="extras">
+                            <group>
+                                <group string="A/C Payee Crossing">
+                                    <field name="show_ac_payee"/>
+                                    <field name="ac_payee_text" invisible="not show_ac_payee"/>
+                                    <field name="ac_payee_top" invisible="not show_ac_payee"/>
+                                    <field name="ac_payee_left" invisible="not show_ac_payee"/>
+                                    <field name="ac_payee_width" invisible="not show_ac_payee"/>
+                                    <field name="ac_payee_angle" invisible="not show_ac_payee"/>
+                                </group>
+                                <group string="Cheque Number">
+                                    <field name="show_cheque_number"/>
+                                    <field name="cheque_number_top" invisible="not show_cheque_number"/>
+                                    <field name="cheque_number_left" invisible="not show_cheque_number"/>
+                                </group>
+                                <group string="Memo">
+                                    <field name="show_memo"/>
+                                    <field name="memo_top" invisible="not show_memo"/>
+                                    <field name="memo_left" invisible="not show_memo"/>
+                                </group>
+                                <group string="Company / Signature">
+                                    <field name="show_company"/>
+                                    <field name="company_prefix" invisible="not show_company"/>
+                                    <field name="company_top" invisible="not show_company"/>
+                                    <field name="company_left" invisible="not show_company"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Calibration" name="calibration">
+                            <group>
+                                <group>
+                                    <field name="test_show_grid"/>
+                                    <field name="test_show_border"/>
+                                    <field name="test_show_background"/>
+                                </group>
+                                <group>
+                                    <field name="background_image" widget="image" class="w-100"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Journals" name="journals">
+                            <field name="journal_ids" readonly="1">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="code"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_cheque_format" model="ir.actions.act_window">
+        <field name="name">Cheque Formats</field>
+        <field name="res_model">cheque.format</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a cheque format</p>
+            <p>Describe where each element is printed on your bank's cheque leaf,
+               then select "Configurable Cheque Format" as check layout.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_cheque_format"
+              name="Cheque Formats"
+              parent="account.account_account_menu"
+              action="action_cheque_format"
+              sequence="20"/>
+</odoo>

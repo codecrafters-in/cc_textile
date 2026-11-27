@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Key of res.company.account_check_printing_layout: used by the standard "Print Check" button -->
+    <record id="action_report_cheque" model="ir.actions.report">
+        <field name="name">Cheque</field>
+        <field name="model">account.payment</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">account_cheque_print.report_cheque</field>
+        <field name="report_file">account_cheque_print.report_cheque</field>
+        <field name="print_report_name">'Cheque - %s' % (object.partner_id.name or '')</field>
+    </record>
+
+    <record id="action_report_cheque_test" model="ir.actions.report">
+        <field name="name">Cheque Test Print</field>
+        <field name="model">cheque.format</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">account_cheque_print.report_cheque_test</field>
+        <field name="report_file">account_cheque_print.report_cheque_test</field>
+        <field name="print_report_name">'Cheque Test - %s' % object.name</field>
+        <field name="binding_model_id" ref="model_cheque_format"/>
+        <field name="binding_type">report</field>
+    </record>
+</odoo>

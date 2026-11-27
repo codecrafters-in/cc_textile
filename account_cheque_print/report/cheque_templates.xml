@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        One cheque per page. Every element is absolutely positioned in mm
+        relative to the top-left corner of the cheque leaf.
+    -->
+    <template id="cheque_page">
+        <t t-set="page_size" t-value="fmt._get_page_size()"/>
+        <t t-set="W" t-value="fmt.cheque_width"/>
+        <t t-set="H" t-value="fmt.cheque_height"/>
+        <div class="article o_cheque_article" t-att-data-oe-model="record._name" t-att-data-oe-id="record.id">
+            <style>
+                html, body { margin: 0 !important; padding: 0 !important; background: transparent !important; }
+                body.container { max-width: none !important; width: auto !important; }
+                .o_cheque_el { position: absolute; white-space: nowrap; line-height: 1; color: #000; }
+            </style>
+            <div class="o_cheque_page" t-attf-style="zoom: {{ fmt.scale_factor_effective }}; position: relative; overflow: hidden; width: {{ page_size[0] }}mm; height: {{ page_size[1] - 1 }}mm;">
+                <div class="o_cheque" t-attf-style="position: absolute; overflow: hidden; top: {{ fmt.offset_top }}mm; left: {{ fmt.offset_left }}mm; width: {{ W }}mm; height: {{ H }}mm; font-family: {{ fmt.font_family }}; font-size: {{ fmt.font_size }}pt;{{ test_mode and fmt.test_show_border and ' outline: 0.2mm dashed #888;' or '' }}">
+
+                    <!-- Calibration helpers (test print only) -->
+                    <t t-if="test_mode">
+                        <img t-if="fmt.test_show_background and fmt.background_image"
+                             t-att-src="image_data_uri(fmt.background_image)"
+                             t-attf-style="position: absolute; top: 0; left: 0; width: {{ W }}mm; height: {{ H }}mm;"/>
+                        <t t-if="fmt.test_show_grid">
+                            <t t-set="grid" t-value="fmt._get_grid_lines()"/>
+                            <t t-foreach="grid[0]" t-as="x">
+                                <div t-attf-style="position: absolute; top: 0; left: {{ x }}mm; height: {{ H }}mm; border-left: 0.1mm solid {{ '#999' if x % 50 == 0 else '#ddd' }};"/>
+                                <div t-attf-style="position: absolute; top: 0.5mm; left: {{ x + 0.5 }}mm; font-size: 5pt; color: #999;" t-esc="x"/>
+                            </t>
+                            <t t-foreach="grid[1]" t-as="y">
+                                <div t-attf-style="position: absolute; left: 0; top: {{ y }}mm; width: {{ W }}mm; border-top: 0.1mm solid {{ '#999' if y % 50 == 0 else '#ddd' }};"/>
+                                <div t-attf-style="position: absolute; left: 0.5mm; top: {{ y + 0.5 }}mm; font-size: 5pt; color: #999;" t-esc="y"/>
+                            </t>
+                        </t>
+                    </t>
+
+                    <!-- A/C Payee crossing -->
+                    <div t-if="fmt.show_ac_payee" class="o_cheque_el"
+                         t-attf-style="top: {{ fmt.ac_payee_top }}mm; left: {{ fmt.ac_payee_left }}mm; width: {{ fmt.ac_payee_width }}mm; text-align: center; font-weight: bold; font-size: 0.8em; padding: 1mm 0; border-top: 0.35mm solid #000; border-bottom: 0.35mm solid #000; -webkit-transform-origin: 50% 50%; transform-origin: 50% 50%; -webkit-transform: rotate({{ fmt.ac_payee_angle }}deg); transform: rotate({{ fmt.ac_payee_angle }}deg);">
+                        <t t-esc="fmt.ac_payee_text"/>
+                    </div>
+
+                    <!-- Date -->
+                    <div class="o_cheque_el" t-attf-style="top: {{ fmt.date_top }}mm; left: {{ fmt.date_left }}mm;">
+                        <t t-if="chq['date_chars']">
+                            <span t-foreach="chq['date_chars']" t-as="c"
+                                  t-attf-style="display: inline-block; text-align: center; width: {{ fmt.date_char_spacing }}mm;" t-esc="c"/>
+                        </t>
+                        <t t-else="" t-esc="chq['date']"/>
+                    </div>
+
+                    <!-- Payee -->
+                    <div class="o_cheque_el" t-attf-style="top: {{ fmt.payee_top }}mm; left: {{ fmt.payee_left }}mm; max-width: {{ fmt.payee_width }}mm; overflow: hidden;" t-esc="chq['payee']"/>
+
+                    <!-- Strike through the pre-printed "OR BEARER" -->
+                    <div t-if="fmt.show_bearer_strike" class="o_cheque_el" t-attf-style="top: {{ fmt.bearer_top }}mm; left: {{ fmt.bearer_left }}mm; width: {{ fmt.bearer_width }}mm; border-top: 0.4mm solid #000;"/>
+
+                    <!-- Amount in words -->
+                    <div class="o_cheque_el" t-attf-style="top: {{ fmt.words_top }}mm; left: {{ fmt.words_left }}mm; max-width: {{ fmt.words_width }}mm; overflow: hidden;" t-esc="chq['words_line1']"/>
+                    <div t-if="chq['words_line2']" class="o_cheque_el" t-attf-style="top: {{ fmt.words_line2_top }}mm; left: {{ fmt.words_line2_left }}mm; max-width: {{ fmt.words_width }}mm; overflow: hidden;" t-esc="chq['words_line2']"/>
+
+                    <!-- Amount in figures -->
+                    <div class="o_cheque_el" t-attf-style="top: {{ fmt.amount_top }}mm; left: {{ fmt.amount_left }}mm; font-size: {{ fmt.amount_font_size }}pt;{{ fmt.amount_bold and ' font-weight: bold;' or '' }}" t-esc="chq['amount']"/>
+
+                    <!-- Optional elements -->
+                    <div t-if="fmt.show_cheque_number and chq['cheque_number']" class="o_cheque_el" t-attf-style="top: {{ fmt.cheque_number_top }}mm; left: {{ fmt.cheque_number_left }}mm;" t-esc="chq['cheque_number']"/>
+                    <div t-if="fmt.show_memo and chq['memo']" class="o_cheque_el" t-attf-style="top: {{ fmt.memo_top }}mm; left: {{ fmt.memo_left }}mm; font-size: 0.85em;" t-esc="chq['memo']"/>
+                    <div t-if="fmt.show_company and chq['company']" class="o_cheque_el" t-attf-style="top: {{ fmt.company_top }}mm; left: {{ fmt.company_left }}mm; font-weight: bold;" t-esc="chq['company']"/>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="report_cheque">
+        <t t-call="web.html_container">
+            <t t-foreach="cheques" t-as="chq">
+                <t t-call="account_cheque_print.cheque_page">
+                    <t t-set="record" t-value="chq['record']"/>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <template id="report_cheque_test">
+        <t t-call="web.html_container">
+            <t t-foreach="cheques" t-as="chq">
+                <t t-call="account_cheque_print.cheque_page">
+                    <t t-set="record" t-value="chq['record']"/>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>
